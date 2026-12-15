@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Crown, RotateCcw, Trophy } from 'lucide-react';
-import GameHud from './GameHud';
-import { applyMove, countPieces, cpuMove, initialBoard, legalMoves, type Board, type Move, type Pos } from './damasEngine';
+import { Crown, RotateCcw } from 'lucide-react';
+import GameHud, { LevelSwitch } from './GameHud';
+import { applyMove, cpuMove, initialBoard, legalMoves, type Board, type Move, type Pos } from './damasEngine';
 
 const LEVELS = [{ id: 'facil', label: 'Fácil', depth: 2 }, { id: 'medio', label: 'Médio', depth: 4 }, { id: 'dificil', label: 'Difícil', depth: 6 }] as const;
 
@@ -64,31 +64,19 @@ export default function Damas({ onBack }: { onBack: () => void }) {
   const movable = (r: number, c: number) => turn === 'gold' && !winner && moves.some(m => m.from.r === r && m.from.c === c);
 
   const status = winner
-    ? (winner === 'gold' ? 'Você venceu! A arena é sua.' : 'A CPU venceu desta vez. Revanche?')
-    : thinking || turn === 'black'
-      ? 'CPU pensando…'
-      : mustCapture
-        ? 'Captura obrigatória: escolha uma peça destacada.'
-        : 'Sua vez: toque numa peça clara.';
+    ? (winner === 'gold' ? 'Você venceu' : 'CPU venceu')
+    : thinking || turn === 'black' ? 'CPU'
+      : mustCapture ? 'Captura obrigatória' : 'Sua vez';
 
   return (
     <section className="damas game-screen">
       <GameHud title="Damas Arena" onBack={onBack}>
         <span className={`hud-status${winner ? ' winner' : ''}`} role="status">{status}</span>
-        <div className="damas-levels" role="group" aria-label="Nível da CPU">
-          {LEVELS.map(l => (
-            <button key={l.id} className={level.id === l.id ? 'level active' : 'level'} aria-pressed={level.id === l.id} onClick={() => setLevel(l)}>{l.label}</button>
-          ))}
-        </div>
+        <LevelSwitch levels={LEVELS} value={level.id} onChange={id => setLevel(LEVELS.find(l => l.id === id)!)} />
         <button type="button" className="hud-btn" onClick={restart} aria-label="Nova partida" title="Nova partida"><RotateCcw size={18} /></button>
       </GameHud>
 
       <div className="damas-table">
-        <div className="damas-player">
-          <span className="damas-avatar cpu"><Crown size={20} /></span>
-          <div><b>CPU da Arena</b><small>{countPieces(board, 'black')} peças</small></div>
-          <span className="damas-captured">{'●'.repeat(12 - countPieces(board, 'gold'))}</span>
-        </div>
 
         <div className="damas-frame">
           <div className="damas-ranks" aria-hidden="true">{[8,7,6,5,4,3,2,1].map(n => <span key={n}>{n}</span>)}</div>
@@ -116,11 +104,6 @@ export default function Damas({ onBack }: { onBack: () => void }) {
           <div className="damas-files" aria-hidden="true">{'abcdefgh'.split('').map(l => <span key={l}>{l}</span>)}</div>
         </div>
 
-        <div className="damas-player">
-          <span className="damas-avatar you"><Trophy size={20} /></span>
-          <div><b>Você</b><small>{countPieces(board, 'gold')} peças</small></div>
-          <span className="damas-captured dark">{'●'.repeat(12 - countPieces(board, 'black'))}</span>
-        </div>
       </div>
 
     </section>

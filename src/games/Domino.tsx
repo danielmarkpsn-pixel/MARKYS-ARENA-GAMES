@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Crown, Layers, RotateCcw, Trophy } from 'lucide-react';
-import GameHud from './GameHud';
+import { Layers, RotateCcw } from 'lucide-react';
+import GameHud, { LevelSwitch } from './GameHud';
 import {
   applyAction, canPlay, chainEnds, chooseAction, deal, isDouble, legalPlays,
   tileKey, type End, type GameState, type Level, type Play, type Player, type Tile,
@@ -55,13 +55,6 @@ function tileLabel(t: Tile): string {
   return isDouble(t) ? `carroça de ${t.a}` : `${t.a} e ${t.b}`;
 }
 
-function openingNotice(game: GameState): string {
-  const { player, tile, byDouble } = game.opening;
-  const who = player === 'you' ? 'Você abriu' : 'A CPU abriu';
-  return byDouble
-    ? `${who} com a maior carroça: ${tileLabel(tile)}.`
-    : `Ninguém tinha carroça: ${who.toLowerCase()} com a peça mais pesada (${tileLabel(tile)}).`;
-}
 
 type DragState = {
   tile: Tile; x: number; y: number; active: boolean; hoverEnd: End | null;
@@ -70,10 +63,9 @@ type DragState = {
 export default function Domino({ onBack }: { onBack: () => void }) {
   const [game, setGame] = useState<GameState>(() => deal());
   const [scores, setScores] = useState<Record<Player, number>>({ you: 0, cpu: 0 });
-  const [round, setRound] = useState(1);
   const [level, setLevel] = useState<Level>('medio');
   const [selected, setSelected] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string>(() => openingNotice(game));
+  const [notice, setNotice] = useState('');
   const [drag, setDrag] = useState<DragState | null>(null);
   const [tableSize, setTableSize] = useState({ w: 720, h: 420 });
   const gameRef = useRef(game);
@@ -110,7 +102,7 @@ export default function Domino({ onBack }: { onBack: () => void }) {
     setGame(next);
     setSelected(null);
     setDrag(null);
-    if (message) setNotice(message);
+    setNotice(message ?? '');
   };
 
   useEffect(() => {
@@ -119,12 +111,7 @@ export default function Domino({ onBack }: { onBack: () => void }) {
       const action = chooseAction(gameRef.current, 'cpu', level);
       if (!action) return;
       const next = applyAction(gameRef.current, action);
-      const message = action.type === 'play'
-        ? `A CPU jogou ${tileLabel(action.play.tile)} na ponta ${action.play.end === 'left' ? 'esquerda' : 'direita'}.`
-        : action.type === 'draw'
-          ? 'A CPU não tinha jogada e comprou do monte.'
-          : 'A CPU não tinha jogada e passou a vez.';
-      commit(next, message);
+      commit(next);
     }, 800);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -132,17 +119,15 @@ export default function Domino({ onBack }: { onBack: () => void }) {
 
   const startRound = (resetScores: boolean) => {
     const next = deal();
-    if (resetScores) { setScores({ you: 0, cpu: 0 }); setRound(1); }
-    else setRound(r => r + 1);
+    if (resetScores) setScores({ you: 0, cpu: 0 });
     setGame(next);
     setSelected(null);
     setDrag(null);
-    setNotice(openingNotice(next));
+    setNotice('');
   };
 
   const playMine = (play: Play) => {
-    commit(applyAction(gameRef.current, { type: 'play', player: 'you', play }),
-      `Você jogou ${tileLabel(play.tile)} na ponta ${play.end === 'left' ? 'esquerda' : 'direita'}.`);
+    commit(applyAction(gameRef.current, { type: 'play', player: 'you', play }));
   };
 
   const clickTile = (tile: Tile) => {
@@ -151,12 +136,12 @@ export default function Domino({ onBack }: { onBack: () => void }) {
     const plays = myPlays.filter(p => tileKey(p.tile) === tileKey(tile));
     if (plays.length === 0) {
       setSelected(null);
-      if (ends) setNotice(`A peça ${tileLabel(tile)} não encaixa nas pontas ${ends.left} e ${ends.right}.`);
+      if (ends) setNotice(`Não encaixa em ${ends.left} · ${ends.right}`);
       return;
     }
     if (plays.length === 1 || (ends && ends.left === ends.right)) { playMine(plays[0]); return; }
     setSelected(tileKey(tile));
-    setNotice(`A peça ${tileLabel(tile)} serve nas duas pontas: toque numa ponta destacada ou arraste a pedra até ela.`);
+    setNotice('Escolha a ponta');
   };
 
   // --- Cobra + fantasmas das pontas -------------------------------------
@@ -238,27 +223,19 @@ export default function Domino({ onBack }: { onBack: () => void }) {
     if (play) { playMine(play); return; }
     if (ends) {
       setNotice(playableKeys.has(tileKey(start.tile))
-        ? `Solte a pedra sobre uma ponta destacada (${ends.left} ou ${ends.right}) para jogar.`
-        : `A peça ${tileLabel(start.tile)} não encaixa nas pontas ${ends.left} e ${ends.right}.`);
+        ? 'Solte numa ponta destacada'
+        : `Não encaixa em ${ends.left} · ${ends.right}`);
     }
   };
 
   const result = game.result;
-  const status = game.phase === 'roundOver' && result
-    ? result.winner === 'draw'
-      ? `Rodada travada e empatada: ${result.handPoints.you} a ${result.handPoints.cpu} pontos na mão. Ninguém marca.`
-      : result.reason === 'empty'
-        ? `${result.winner === 'you' ? 'Você bateu' : 'A CPU bateu'} e marcou ${result.points} pontos das peças que sobraram ${result.winner === 'you' ? 'na mão da CPU' : 'na sua mão'}.`
-        : `Rodada travada: ${result.winner === 'you' ? 'você tinha' : 'a CPU tinha'} menos pontos na mão (${result.handPoints.you} a ${result.handPoints.cpu}) e marcou a diferença, ${result.points} pontos.`
-    : game.turn === 'cpu'
-      ? 'CPU pensando…'
-      : choosingEnd
-        ? 'Escolha a ponta para jogar.'
-        : mustDraw
-          ? 'Você não tem jogada: compre do monte.'
-          : mustPass
-            ? 'Você não tem jogada e o monte acabou: passe a vez.'
-            : 'Sua vez: arraste uma pedra destacada até a ponta, ou toque nela.';
+  const status = notice || (game.phase === 'roundOver' && result
+    ? result.winner === 'draw' ? 'Empate'
+      : `${result.winner === 'you' ? 'Você venceu' : 'CPU venceu'} · +${result.points}`
+    : game.turn === 'cpu' ? 'CPU'
+      : choosingEnd ? 'Escolha a ponta'
+        : mustDraw ? 'Compre do monte'
+          : mustPass ? 'Passe a vez' : 'Sua vez');
 
   const last = game.lastAction;
   const isLastPlaced = (index: number) =>
@@ -272,19 +249,21 @@ export default function Domino({ onBack }: { onBack: () => void }) {
   return (
     <section className="domino dom2 game-screen">
       <GameHud title="Dominó" onBack={onBack}>
+        <span className={`hud-status${game.phase === 'roundOver' ? ' winner' : ''}`} role="status">{status}</span>
         <span className="hud-score" aria-label={`Placar: você ${scores.you}, CPU ${scores.cpu}`}>{scores.you}<small> × </small>{scores.cpu}</span>
-        <div className="damas-levels" role="group" aria-label="Nível da CPU">
-          {LEVELS.map(l => (
-            <button key={l.id} className={level === l.id ? 'level active' : 'level'} aria-pressed={level === l.id} onClick={() => setLevel(l.id)}>{l.label}</button>
-          ))}
-        </div>
+        {ends && <span className="hud-ends" aria-label={`Pontas ${ends.left} e ${ends.right}`}>{ends.left} · {ends.right}</span>}
+        <LevelSwitch levels={LEVELS} value={level} onChange={setLevel} />
         <button type="button" className="hud-btn" onClick={() => startRound(true)} aria-label="Nova partida (zera o placar)" title="Nova partida (zera o placar)"><RotateCcw size={18} /></button>
       </GameHud>
       <div className="dom2-layout">
         <div className="dom2-table">
-          <div className="dom2-cpu-rack" aria-hidden="true">
+          <div className="dom2-cpu-rack" aria-label={revealCpu ? 'Mão da CPU revelada' : `${game.hands.cpu.length} peças da CPU`}>
             {revealCpu
-              ? <span className="dom2-cpu-rack-label">rodada encerrada</span>
+              ? game.hands.cpu.map(tile => (
+                  <span key={tileKey(tile)} className="dom2-tile mini" title={tileLabel(tile)} aria-label={`Peça da CPU ${tileLabel(tile)}`}>
+                    <Half value={tile.a} /><span className="dom2-divider" /><Half value={tile.b} />
+                  </span>
+                ))
               : game.hands.cpu.map((_, i) => <span key={i} className="dom2-back rack" />)}
           </div>
 
@@ -335,102 +314,42 @@ export default function Domino({ onBack }: { onBack: () => void }) {
                   </button>
                 );
               })}
-              {game.hands.you.length === 0 && <p className="dom2-empty-hand">Mão vazia — você bateu!</p>}
+              {game.hands.you.length === 0 && <p className="dom2-empty-hand">Você bateu</p>}
             </div>
           </div>
         </div>
 
-        <aside className="dom2-side dom2-rail">
-
-          <div className={`dom2-player${game.turn === 'cpu' && game.phase === 'playing' ? ' turn' : ''}`}>
-            <span className="damas-avatar cpu"><Crown size={20} /></span>
-            <div className="dom2-player-info">
-              <b>CPU da Arena</b>
-              <small>{game.hands.cpu.length} {game.hands.cpu.length === 1 ? 'peça' : 'peças'} na mão</small>
-            </div>
-            <span className="dom2-score"><small>Placar</small><b>{scores.cpu}</b></span>
-          </div>
-          {revealCpu && game.hands.cpu.length > 0 && (
-            <div className="dom2-reveal" aria-label="Mão da CPU revelada">
-              <small>Mão da CPU</small>
-              <div className="dom2-reveal-tiles">
-                {game.hands.cpu.map(tile => (
-                  <span key={tileKey(tile)} className="dom2-tile mini" title={tileLabel(tile)}>
-                    <Half value={tile.a} /><span className="dom2-divider" /><Half value={tile.b} />
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
-
-          <div className={`dom2-player${myTurn ? ' turn' : ''}`}>
-            <span className="damas-avatar you"><Trophy size={20} /></span>
-            <div className="dom2-player-info">
-              <b>Você</b>
-              <small>{game.hands.you.length} {game.hands.you.length === 1 ? 'peça' : 'peças'} na mão</small>
-            </div>
-            <span className="dom2-score"><small>Placar</small><b>{scores.you}</b></span>
-          </div>
-
-          <div className="dom2-facts">
-            <span>Rodada <b>{round}</b></span>
-            <span>Pontas <b>{ends ? `${ends.left} · ${ends.right}` : '—'}</b></span>
-            <span>Na mesa <b>{game.chain.length}</b></span>
-          </div>
-
-          <button
-            type="button"
-            className={`dom2-boneyard${mustDraw ? ' must' : ''}`}
-            disabled={!mustDraw}
-            onClick={() => commit(applyAction(game, { type: 'draw', player: 'you' }), 'Você comprou uma peça do monte.')}
-            aria-label={`Monte com ${game.boneyard.length} peças${mustDraw ? ', toque para comprar' : ''}`}
-          >
-            <span className="dom2-boneyard-stack" aria-hidden="true">
-              {Array.from({ length: Math.min(5, game.boneyard.length) }, (_, i) => (
-                <span key={i} className="dom2-back" style={{ transform: `translate(${i * 3}px, ${-i * 2}px) rotate(${-4 + i * 2}deg)` }} />
-              ))}
-              {game.boneyard.length === 0 && <span className="dom2-boneyard-empty">vazio</span>}
-            </span>
-            <span className="dom2-boneyard-label"><Layers size={15} /> Monte <b>{game.boneyard.length}</b></span>
-          </button>
-        
-          <p className={`dom2-status${game.phase === 'roundOver' ? ' winner' : ''}`} role="status">{status}</p>
-          <p className="dom2-notice" role="status">{notice}</p>
-
-          <div className="dom2-actions">
+        <button
+          type="button"
+          className={`dom2-boneyard floating${mustDraw ? ' must' : ''}`}
+          disabled={!mustDraw}
+          onClick={() => commit(applyAction(game, { type: 'draw', player: 'you' }))}
+          aria-label={`Monte com ${game.boneyard.length} peças${mustDraw ? ', toque para comprar' : ''}`}
+          title={`Monte · ${game.boneyard.length}`}
+        >
+          <span className="dom2-boneyard-stack" aria-hidden="true">
+            {Array.from({ length: Math.min(3, game.boneyard.length) }, (_, i) => (
+              <span key={i} className="dom2-back" style={{ transform: `translate(${i * 3}px, ${-i * 2}px) rotate(${-4 + i * 2}deg)` }} />
+            ))}
+          </span>
+          <span className="dom2-boneyard-label"><Layers size={14} /><b>{game.boneyard.length}</b></span>
+        </button>
+        {(choosingEnd || mustPass || game.phase === 'roundOver') && (
+          <div className="dom2-actions floating">
             {choosingEnd && ends && (
               <>
-                <button className="primary" onClick={() => playMine(selectedPlays.find(p => p.end === 'left') as Play)}>
-                  ◀ Ponta esquerda ({ends.left})
-                </button>
-                <button className="primary" onClick={() => playMine(selectedPlays.find(p => p.end === 'right') as Play)}>
-                  Ponta direita ({ends.right}) ▶
-                </button>
+                <button className="primary" onClick={() => playMine(selectedPlays.find(p => p.end === 'left') as Play)}>◀ {ends.left}</button>
+                <button className="primary" onClick={() => playMine(selectedPlays.find(p => p.end === 'right') as Play)}>{ends.right} ▶</button>
               </>
-            )}
-            {mustDraw && (
-              <button className="primary" onClick={() => commit(applyAction(game, { type: 'draw', player: 'you' }), 'Você comprou uma peça do monte.')}>
-                <Layers size={17} /> Comprar do monte ({game.boneyard.length})
-              </button>
             )}
             {mustPass && (
-              <button className="primary" onClick={() => commit(applyAction(game, { type: 'pass', player: 'you' }), 'Você passou a vez.')}>
-                Passar a vez
-              </button>
+              <button className="primary" onClick={() => commit(applyAction(game, { type: 'pass', player: 'you' }))}>Passar</button>
             )}
             {game.phase === 'roundOver' && (
-              <>
-                <button className="primary" onClick={() => startRound(false)}>Próxima rodada</button>
-                <button className="secondary" onClick={() => startRound(true)}>
-                  <RotateCcw size={17} /> Nova partida (zera o placar)
-                </button>
-              </>
+              <button className="primary" onClick={() => startRound(false)}>Próxima rodada</button>
             )}
           </div>
-
-
-
-        </aside>
+        )}
       </div>
       {drag?.active && (
         <span

@@ -50,10 +50,8 @@ export default function Tetris({ onBack }: { onBack: () => void }) {
   return (
     <section className="damas tetris game-screen">
       <GameHud title="Tetris" onBack={onBack}>
-        <span className="hud-score" aria-label={`${state.score} pontos, ${state.lines} linhas, nível ${state.level}`}>{state.score.toLocaleString('pt-BR')}<small> · Nv {state.level}</small></span>
-        {state.over
-          ? <button type="button" className="hud-btn" onClick={restart} aria-label="Jogar de novo" title="Jogar de novo"><RotateCcw size={18} /></button>
-          : <button type="button" className="hud-btn" onClick={() => setRunning(r => !r)} aria-label={running ? 'Pausar' : 'Jogar'} title={running ? 'Pausar' : 'Jogar'}>{running ? <Pause size={18} /> : <Play size={18} />}</button>}
+        {(state.over || !running) && <span className="hud-status" role="status">{state.over ? 'Fim de jogo' : 'Pausado'}</span>}
+        {!state.over && <button type="button" className="hud-btn" onClick={() => setRunning(r => !r)} aria-label={running ? 'Pausar' : 'Jogar'} title={running ? 'Pausar' : 'Jogar'}>{running ? <Pause size={18} /> : <Play size={18} />}</button>}
         <button type="button" className="hud-btn" onClick={restart} aria-label="Nova partida" title="Nova partida"><RotateCcw size={18} /></button>
       </GameHud>
       <div className="damas-table tetris-table">
@@ -65,8 +63,7 @@ export default function Tetris({ onBack }: { onBack: () => void }) {
             )))}
           </div>
           <div className="tetris-side">
-            <div className="tetris-panel">
-              <small>Próxima</small>
+            <div className="tetris-next-wrap" aria-label="Próxima peça">
               <div className="tetris-next" style={{ gridTemplateColumns: `repeat(${nextShape[0]?.length ?? 3}, 16px)` }}>
                 {nextShape.flatMap((row, y) => row.map((v, x) => (
                   <span key={`${x}-${y}`} className="tetris-mini"
@@ -74,15 +71,13 @@ export default function Tetris({ onBack }: { onBack: () => void }) {
                 )))}
               </div>
             </div>
-            <div className="tetris-panel"><small>Pontos</small><b>{state.score.toLocaleString('pt-BR')}</b></div>
-            <div className="tetris-panel"><small>Linhas</small><b>{state.lines}</b></div>
-            <div className="tetris-panel"><small>Nível</small><b>{state.level}</b></div>
+            <div className="tetris-stats" aria-label={`${state.score} pontos, ${state.lines} linhas, nível ${state.level}`}>
+              <b>{state.score.toLocaleString('pt-BR')}</b>
+              <span>{state.lines} linhas</span>
+              <span>Nv {state.level}</span>
+            </div>
           </div>
         </div>
-        <p className="game-status-line" role="status">
-          {state.over ? `Fim de jogo! ${state.score.toLocaleString('pt-BR')} pontos e ${state.lines} linhas no nível ${state.level}.`
-            : !running ? 'Aperte Jogar ou uma direção para começar.' : ''}
-        </p>
         <div className="tetris-pad" aria-label="Controles">
           <button className="secondary" aria-label="Mover para a esquerda" onClick={() => act(s => movePiece(s, -1))}><ArrowLeft size={22} /></button>
           <button className="secondary" aria-label="Girar peça" onClick={() => act(rotatePiece)}><ArrowUp size={22} /></button>

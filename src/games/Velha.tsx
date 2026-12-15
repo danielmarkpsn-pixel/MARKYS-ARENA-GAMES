@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Crown, RotateCcw, Trophy } from 'lucide-react';
-import GameHud from './GameHud';
+import { RotateCcw } from 'lucide-react';
+import GameHud, { LevelSwitch } from './GameHud';
 import { cpuMove, emptyBoard, isDraw, winnerOf, type Board, type Level } from './velhaEngine';
 
 const LEVELS: { id: Level; label: string }[] = [
@@ -10,8 +10,6 @@ const LEVELS: { id: Level; label: string }[] = [
 export default function Velha({ onBack }: { onBack: () => void }) {
   const [board, setBoard] = useState<Board>(emptyBoard);
   const [level, setLevel] = useState<Level>('medio');
-  const [score, setScore] = useState({ you: 0, cpu: 0, draws: 0 });
-  const [round, setRound] = useState(1);
   const [cpuStarts, setCpuStarts] = useState(false);
   const [thinking, setThinking] = useState(false);
 
@@ -21,15 +19,6 @@ export default function Velha({ onBack }: { onBack: () => void }) {
   const played = board.filter(Boolean).length;
   const cpuTurn = !over && (cpuStarts ? played % 2 === 0 : played % 2 === 1);
 
-  // Registra o placar uma única vez ao fechar a rodada.
-  const [countedRound, setCountedRound] = useState(0);
-  useEffect(() => {
-    if (!over || countedRound === round) return;
-    setCountedRound(round);
-    setScore(s => result
-      ? { ...s, [result.winner === 'X' ? 'you' : 'cpu']: s[result.winner === 'X' ? 'you' : 'cpu'] + 1 }
-      : { ...s, draws: s.draws + 1 });
-  }, [over, result, round, countedRound]);
 
   useEffect(() => {
     if (!cpuTurn) return;
@@ -49,45 +38,28 @@ export default function Velha({ onBack }: { onBack: () => void }) {
 
   const nextRound = () => {
     setBoard(emptyBoard());
-    setRound(r => r + 1);
     setCpuStarts(s => !s);
     setThinking(false);
   };
   const newMatch = () => {
     setBoard(emptyBoard());
-    setScore({ you: 0, cpu: 0, draws: 0 });
-    setRound(1);
     setCpuStarts(false);
-    setCountedRound(0);
     setThinking(false);
   };
 
   const status = result
-    ? (result.winner === 'X' ? 'Você venceu! Três em linha.' : 'A CPU venceu desta vez. Revanche?')
-    : draw
-      ? 'Deu velha! Ninguém venceu a rodada.'
-      : cpuTurn || thinking
-        ? 'CPU pensando…'
-        : 'Sua vez: toque numa casa para marcar o X.';
+    ? (result.winner === 'X' ? 'Você venceu' : 'CPU venceu')
+    : draw ? 'Empate' : cpuTurn || thinking ? 'CPU' : 'Sua vez';
 
   return (
     <section className="damas velha game-screen">
       <GameHud title="Jogo da Velha" onBack={onBack}>
         <span className={`hud-status${over ? ' winner' : ''}`} role="status">{status}</span>
-        <div className="damas-levels" role="group" aria-label="Nível da CPU">
-          {LEVELS.map(l => (
-            <button key={l.id} className={level === l.id ? 'level active' : 'level'} aria-pressed={level === l.id} onClick={() => setLevel(l.id)}>{l.label}</button>
-          ))}
-        </div>
-        <button type="button" className="hud-btn" onClick={newMatch} aria-label="Nova partida (zera o placar)" title="Nova partida (zera o placar)"><RotateCcw size={18} /></button>
+        <LevelSwitch levels={LEVELS} value={level} onChange={setLevel} />
+        <button type="button" className="hud-btn" onClick={newMatch} aria-label="Nova partida" title="Nova partida"><RotateCcw size={18} /></button>
       </GameHud>
 
       <div className="damas-table velha-table">
-        <div className="damas-player">
-          <span className="damas-avatar cpu"><Crown size={20} /></span>
-          <div><b>CPU da Arena</b><small>joga com o O</small></div>
-          <span className="dom-score"><small>Vitórias</small><b>{score.cpu}</b></span>
-        </div>
 
         <div className="velha-board" role="grid" aria-label="Tabuleiro do jogo da velha">
           {board.map((cell, i) => (
@@ -100,16 +72,11 @@ export default function Velha({ onBack }: { onBack: () => void }) {
           ))}
         </div>
 
-        <div className="damas-player">
-          <span className="damas-avatar you"><Trophy size={20} /></span>
-          <div><b>Você</b><small>joga com o X · empates: {score.draws} · rodada {round}</small></div>
-          <span className="dom-score"><small>Vitórias</small><b>{score.you}</b></span>
-        </div>
 
         {over && (
           <div className="dom-actions">
             <button className="primary" onClick={nextRound}>Próxima rodada</button>
-            <button className="secondary" onClick={newMatch}><RotateCcw size={17} /> Nova partida (zera o placar)</button>
+
           </div>
         )}
       </div>
