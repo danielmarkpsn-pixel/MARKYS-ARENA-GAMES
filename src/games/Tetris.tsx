@@ -64,7 +64,7 @@ export default function Tetris({ onBack }: { onBack: () => void }) {
           <div className="tetris-side">
             <div className="tetris-panel">
               <small>Próxima</small>
-              <div className="tetris-next" style={{ gridTemplateColumns: `repeat(${nextShape[0]?.length ?? 3}, 20px)` }}>
+              <div className="tetris-next" style={{ gridTemplateColumns: `repeat(${nextShape[0]?.length ?? 3}, 16px)` }}>
                 {nextShape.flatMap((row, y) => row.map((v, x) => (
                   <span key={`${x}-${y}`} className="tetris-mini"
                     style={v ? { background: PIECE_COLORS[state.next] } : undefined} />
