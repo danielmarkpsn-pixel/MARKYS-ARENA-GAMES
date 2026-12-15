@@ -186,9 +186,25 @@ function drawApple(ctx: CanvasRenderingContext2D, x: number, y: number, cell: nu
 
 function drawSerpent(ctx: CanvasRenderingContext2D, pts: XY[], cell: number, dir: Dir, now: number, alive: boolean) {
   if (pts.length === 0) return;
+  // Largura pela distância até a cauda (não pelo tamanho total): corpo
+  // quase uniforme e afunilamento suave nos últimos segmentos, sem
+  // degrau cabeça/corpo/cauda nem em serpente curta.
   const widthAt = (i: number) => {
-    const t = pts.length <= 1 ? 0 : i / (pts.length - 1);
-    return cell * (0.84 - 0.62 * Math.pow(t, 0.82));
+    const fromTail = Math.max(0, pts.length - 1 - i);
+    const u = Math.min(1, fromTail / 7);
+    const smooth = u * u * (3 - 2 * u);
+    const tailTaper = 0.24 + 0.56 * smooth;
+    // Piso perto da cabeça: serpente curta não nasce fina atrás da
+    // cabeça grande; o corpo subdividido interpola a transição.
+    const headFloor = 0.24 + 0.56 * Math.exp(-((i / 1.15) ** 2));
+    return cell * Math.max(tailTaper, headFloor);
+  };
+  const colorAt = (i: number) => {
+    const t = pts.length <= 1 ? 0 : Math.min(1, Math.max(0, i / (pts.length - 1)));
+    const r = Math.round(238 - t * 92);
+    const g = Math.round(196 - t * 66);
+    const b = Math.round(105 - t * 48);
+    return `rgb(${r},${g},${b})`;
   };
 
   // Sombra contínua sob o corpo.
@@ -197,40 +213,60 @@ function drawSerpent(ctx: CanvasRenderingContext2D, pts: XY[], cell: number, dir
   strokeBody(ctx, pts, widthAt, () => '#173d1e55');
   ctx.restore();
 
-  // Corpo ligado, afunilando da cabeça para a cauda.
-  strokeBody(ctx, pts, widthAt, i => {
-    const t = pts.length <= 1 ? 0 : i / (pts.length - 1);
-    const r = Math.round(238 - t * 92);
-    const g = Math.round(196 - t * 66);
-    const b = Math.round(105 - t * 48);
-    return `rgb(${r},${g},${b})`;
-  });
+  // Contorno escuro fino + corpo ligado afunilando para a cauda.
+  strokeBody(ctx, pts, i => widthAt(i) + Math.max(2, cell * 0.055), () => '#6e4a12aa');
+  strokeBody(ctx, pts, widthAt, colorAt);
 
-  // Brilho dorsal e escamas douradas sobre o corpo.
+  // Escamas douradas: fileiras amostradas ao longo do corpo, três por
+  // fileira, arco abrindo para a cabeça e bojando para a cauda, com
+  // traço escuro legível e luz logo acima. Sem ruído: param onde o
+  // corpo afina demais.
   ctx.save();
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const rowStep = cell * 0.46;
+  let travelled = cell * 0.55; // primeira fileira atrás da cabeça
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i], b = pts[i + 1]; // a = lado da cabeça, b = cauda
+    const segLen = Math.hypot(b.x - a.x, b.y - a.y);
+    if (segLen < 0.5) continue;
+    const angle = Math.atan2(a.y - b.y, a.x - b.x); // sentido da cabeça
+    const nx = Math.cos(angle + Math.PI / 2), ny = Math.sin(angle + Math.PI / 2);
+    for (let d = travelled; d < segLen; d += rowStep) {
+      const f = d / segLen;
+      const cx = a.x + (b.x - a.x) * f, cy = a.y + (b.y - a.y) * f;
+      const w = widthAt(i + f);
+      if (w < cell * 0.36) continue;
+      for (const side of [-0.27, 0, 0.27]) {
+        const sx = cx + nx * w * side, sy = cy + ny * w * side;
+        const r = w * 0.24;
+        ctx.strokeStyle = '#fff3c455';
+        ctx.lineWidth = Math.max(1.2, cell * 0.04);
+        ctx.beginPath();
+        ctx.arc(sx + Math.cos(angle) * cell * 0.045, sy + Math.sin(angle) * cell * 0.045, r, angle + Math.PI / 2, angle + Math.PI * 1.5);
+        ctx.stroke();
+        ctx.strokeStyle = '#6e4a12b8';
+        ctx.lineWidth = Math.max(1.7, cell * 0.052);
+        ctx.beginPath();
+        ctx.arc(sx, sy, r, angle + Math.PI / 2, angle + Math.PI * 1.5);
+        ctx.stroke();
+      }
+    }
+    travelled = (travelled - segLen) % rowStep;
+    if (travelled < 0) travelled += rowStep;
+  }
+
+  // Brilho dorsal discreto por cima das escamas.
   for (let i = pts.length - 2; i >= 0; i--) {
     const a = pts[i + 1], b = pts[i];
     const angle = Math.atan2(b.y - a.y, b.x - a.x);
     const nx = Math.cos(angle - Math.PI / 2), ny = Math.sin(angle - Math.PI / 2);
-    const w = widthAt(i);
-    ctx.strokeStyle = '#fff0bd88';
-    ctx.lineWidth = Math.max(1.4, w * 0.16);
+    const w = widthAt(i + 0.5);
+    ctx.strokeStyle = '#fff0bd66';
+    ctx.lineWidth = Math.max(1.3, w * 0.13);
     ctx.beginPath();
-    ctx.moveTo(a.x + nx * w * 0.18, a.y + ny * w * 0.18);
-    ctx.lineTo(b.x + nx * w * 0.18, b.y + ny * w * 0.18);
+    ctx.moveTo(a.x + nx * w * 0.2, a.y + ny * w * 0.2);
+    ctx.lineTo(b.x + nx * w * 0.2, b.y + ny * w * 0.2);
     ctx.stroke();
-
-    if (i > 0) {
-      const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-      ctx.strokeStyle = '#7a551f66';
-      ctx.lineWidth = Math.max(1, cell * 0.035);
-      for (const side of [-0.2, 0.2]) {
-        ctx.beginPath();
-        ctx.arc(mx + nx * w * side, my + ny * w * side, w * 0.2, angle + Math.PI * 0.15, angle + Math.PI * 0.85);
-        ctx.stroke();
-      }
-    }
   }
   ctx.restore();
 
@@ -239,16 +275,32 @@ function drawSerpent(ctx: CanvasRenderingContext2D, pts: XY[], cell: number, dir
 }
 
 function strokeBody(ctx: CanvasRenderingContext2D, pts: XY[], widthAt: (i: number) => number, colorAt: (i: number) => string) {
+  // Subdivide cada segmento interpolando posição, largura e cor:
+  // junções sem degrau de espessura.
+  const SUB = 5;
   ctx.save();
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   for (let i = pts.length - 2; i >= 0; i--) {
-    ctx.strokeStyle = colorAt(i);
-    ctx.lineWidth = (widthAt(i) + widthAt(i + 1)) / 2;
-    ctx.beginPath();
-    ctx.moveTo(pts[i + 1].x, pts[i + 1].y);
-    ctx.lineTo(pts[i].x, pts[i].y);
-    ctx.stroke();
+    for (let k = SUB - 1; k >= 0; k--) {
+      const f0 = k / SUB, f1 = (k + 1) / SUB;
+      const x0 = pts[i].x + (pts[i + 1].x - pts[i].x) * f0;
+      const y0 = pts[i].y + (pts[i + 1].y - pts[i].y) * f0;
+      const x1 = pts[i].x + (pts[i + 1].x - pts[i].x) * f1;
+      const y1 = pts[i].y + (pts[i + 1].y - pts[i].y) * f1;
+      ctx.strokeStyle = colorAt(i + (f0 + f1) / 2);
+      ctx.lineWidth = (widthAt(i + f0) + widthAt(i + f1)) / 2;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x0, y0);
+      ctx.stroke();
+    }
   }
+  // Ponta da cauda arredondada na largura final.
+  const tail = pts[pts.length - 1];
+  ctx.fillStyle = colorAt(pts.length - 1);
+  ctx.beginPath();
+  ctx.arc(tail.x, tail.y, widthAt(pts.length - 1) / 2, 0, Math.PI * 2);
+  ctx.fill();
   ctx.restore();
 }
 
@@ -258,12 +310,18 @@ function drawTail(ctx: CanvasRenderingContext2D, pts: XY[], cell: number) {
   const before = pts[pts.length - 2];
   const angle = Math.atan2(tail.y - before.y, tail.x - before.x);
   const px = Math.cos(angle + Math.PI / 2), py = Math.sin(angle + Math.PI / 2);
-  const half = cell * 0.11;
+  const half = cell * 0.12; // metade da largura final do corpo (0.24)
   ctx.fillStyle = '#8f6428';
   ctx.beginPath();
   ctx.moveTo(tail.x + px * half, tail.y + py * half);
-  ctx.lineTo(tail.x + Math.cos(angle) * cell * 0.42, tail.y + Math.sin(angle) * cell * 0.42);
-  ctx.lineTo(tail.x - px * half, tail.y - py * half);
+  ctx.quadraticCurveTo(
+    tail.x + Math.cos(angle) * cell * 0.3, tail.y + Math.sin(angle) * cell * 0.3,
+    tail.x + Math.cos(angle) * cell * 0.44, tail.y + Math.sin(angle) * cell * 0.44,
+  );
+  ctx.quadraticCurveTo(
+    tail.x + Math.cos(angle) * cell * 0.3, tail.y + Math.sin(angle) * cell * 0.3,
+    tail.x - px * half, tail.y - py * half,
+  );
   ctx.closePath(); ctx.fill();
 }
 
@@ -295,7 +353,8 @@ function drawHead(ctx: CanvasRenderingContext2D, pts: XY[], cell: number, dir: D
   grad.addColorStop(0, '#fff0bd'); grad.addColorStop(0.48, '#e7c77f'); grad.addColorStop(1, '#a67c35');
   ctx.fillStyle = grad;
   ctx.beginPath();
-  ctx.ellipse(head.x + fx * cell * 0.08, head.y + fy * cell * 0.08, cell * 0.52, cell * 0.42, angle, 0, Math.PI * 2);
+  // Altura da cabeça = largura do corpo (0.80 da casa): sem degrau no pescoço.
+  ctx.ellipse(head.x + fx * cell * 0.08, head.y + fy * cell * 0.08, cell * 0.5, cell * 0.4, angle, 0, Math.PI * 2);
   ctx.fill();
   ctx.strokeStyle = '#7a551f88'; ctx.lineWidth = Math.max(1, cell * 0.035); ctx.stroke();
 

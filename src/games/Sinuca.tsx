@@ -322,10 +322,6 @@ export default function Sinuca({ onBack }: { onBack: () => void }) {
     for (const b of s.balls) {
       if (!b.active) continue;
       drawBall(ctx, M + b.x, M + b.y, b.id, b.id === 0 ? roll.a : 0);
-      if (aiming && legal.includes(b.id)) {
-        ctx.beginPath(); ctx.arc(M + b.x, M + b.y, BALL_R + 5, 0, Math.PI * 2);
-        ctx.strokeStyle = '#e7c77f99'; ctx.lineWidth = 2; ctx.setLineDash([4, 5]); ctx.stroke(); ctx.setLineDash([]);
-      }
     }
     if (s.ballInHand && s.turn === 'you' && !s.winner && ghostRef.current) {
       const g = ghostRef.current;
@@ -601,11 +597,16 @@ function drawCushions(ctx: CanvasRenderingContext2D, feltA: string, feltB: strin
 }
 
 function drawCue(ctx: CanvasRenderingContext2D, cx: number, cy: number, angle: number, back: number) {
-  const len = 360;
   const bx = cx - Math.cos(angle) * back;
   const by = cy - Math.sin(angle) * back;
-  const tx = cx - Math.cos(angle) * (back + len);
-  const ty = cy - Math.sin(angle) * (back + len);
+  // Só o desenho encurta quando o cabo sairia do canvas (ex.: saída);
+  // ponta, distância e ângulo da mira não mudam.
+  const dx = -Math.cos(angle), dy = -Math.sin(angle);
+  const roomX = dx > 0.001 ? (CW - 8 - bx) / dx : dx < -0.001 ? (8 - bx) / dx : Infinity;
+  const roomY = dy > 0.001 ? (CH - 8 - by) / dy : dy < -0.001 ? (8 - by) / dy : Infinity;
+  const len = Math.min(360, Math.max(110, Math.min(roomX, roomY)));
+  const tx = bx + dx * len;
+  const ty = by + dy * len;
   const px = Math.cos(angle + Math.PI / 2), py = Math.sin(angle + Math.PI / 2);
   ctx.save();
   // Sombra do taco sobre o feltro
