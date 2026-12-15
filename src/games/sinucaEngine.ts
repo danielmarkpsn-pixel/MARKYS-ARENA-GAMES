@@ -6,7 +6,9 @@
 // - sem chamada de caçapa, sem regra de tabela após o contato, sem 3 faltas;
 // - bola 8 encaçapada na saída volta ao ponto e a partida segue;
 // - bola na mão pode ser colocada em qualquer lugar da mesa;
-// - efeito simples: alto/baixo age após o primeiro contato, lateral nas tabelas.
+// - efeito contínuo pelo ponto de contato na branca (estilo Side Pocket):
+//   alto/baixo proporcional após o primeiro contato, lateral curva a branca
+//   rolando e chuta nas tabelas; reseta a cada tacada (quem chama zera).
 
 export const TABLE_W = 1000;
 export const TABLE_H = 500;
@@ -108,24 +110,67 @@ export interface ShotSession {
   spin: Spin;
   spinApplied: boolean;
   dirX: number; dirY: number;
+  shotSpeed: number;
   done: boolean;
+}
+
+/**
+ * Curva de força com toque suave de verdade: o começo do controle é fino
+ * (5% anda só ~4% da mesa, para encostar e controlar a branca) e a força
+ * cresce até a saída cheia em 100%, na mesma velocidade máxima de antes.
+ */
+export function shotSpeed(power: number): number {
+  const p = Math.max(0, Math.min(1, power));
+  return 90 + Math.pow(p, 1.35) * 1340;
 }
 
 export function beginShot(state: MatchState, angle: number, power: number, spin: Spin = { x: 0, y: 0 }): ShotSession {
   const cue = state.balls[0];
-  const speed = 180 + Math.max(0, Math.min(1, power)) * 1250;
+  const speed = shotSpeed(power);
   cue.vx = Math.cos(angle) * speed;
   cue.vy = Math.sin(angle) * speed;
+  // Ponto de contato contínuo, limitado ao raio útil da branca.
+  const mag = Math.hypot(spin.x, spin.y);
+  const k = mag > 0.85 ? 0.85 / mag : 1;
   return {
-    state, spin, spinApplied: false,
-    dirX: Math.cos(angle), dirY: Math.sin(angle),
+    state, spin: { x: spin.x * k, y: spin.y * k }, spinApplied: false,
+    dirX: Math.cos(angle), dirY: Math.sin(angle), shotSpeed: speed,
     events: { firstContact: null, pocketed: [], cuePocketed: false },
     done: false,
   };
 }
 
+// Tabelas como segmentos com boca nas caçapas: as pontas dos segmentos são
+// as mandíbulas — raspar a boca quica na ponta, como na mesa de verdade,
+// em vez do empurrão artificial de volta para dentro do feltro.
+interface Cushion { x1: number; y1: number; x2: number; y2: number; nx: number; ny: number }
+const CORNER_GAP = 46; // onde a tabela termina antes da caçapa de canto
+const SIDE_GAP = 42;   // idem na caçapa do meio
+const CUSHIONS: Cushion[] = [
+  { x1: CORNER_GAP, y1: 0, x2: TABLE_W / 2 - SIDE_GAP, y2: 0, nx: 0, ny: 1 },
+  { x1: TABLE_W / 2 + SIDE_GAP, y1: 0, x2: TABLE_W - CORNER_GAP, y2: 0, nx: 0, ny: 1 },
+  { x1: CORNER_GAP, y1: TABLE_H, x2: TABLE_W / 2 - SIDE_GAP, y2: TABLE_H, nx: 0, ny: -1 },
+  { x1: TABLE_W / 2 + SIDE_GAP, y1: TABLE_H, x2: TABLE_W - CORNER_GAP, y2: TABLE_H, nx: 0, ny: -1 },
+  { x1: 0, y1: CORNER_GAP, x2: 0, y2: TABLE_H - CORNER_GAP, nx: 1, ny: 0 },
+  { x1: TABLE_W, y1: CORNER_GAP, x2: TABLE_W, y2: TABLE_H - CORNER_GAP, nx: -1, ny: 0 },
+];
+
 function physicsStep(session: ShotSession, dt: number): void {
   const { balls } = session.state;
+  // Efeito lateral curva a branca enquanto rola (english), decaindo com o
+  // atrito — sutil em força normal, visível em tacada lenta com efeito.
+  const cueBall = balls[0];
+  if (cueBall.active && session.spin.x !== 0) {
+    const sp = Math.hypot(cueBall.vx, cueBall.vy);
+    if (sp > 30) {
+      const accel = session.spin.x * 60 * Math.min(1, sp / 450);
+      const rx = -cueBall.vy / sp, ry = cueBall.vx / sp;
+      cueBall.vx += rx * accel * dt;
+      cueBall.vy += ry * accel * dt;
+    }
+    session.spin.x *= Math.exp(-dt * 0.5);
+    if (Math.abs(session.spin.x) < 0.01) session.spin.x = 0;
+  }
   for (const b of balls) {
     if (!b.active) continue;
     const sp = Math.hypot(b.vx, b.vy);
@@ -146,24 +191,36 @@ function physicsStep(session: ShotSession, dt: number): void {
       else session.events.pocketed.push(b.id);
     }
   }
-  // Tabelas (com boca de caçapa: perto do canto a bola pode entrar)
+  // Tabelas e mandíbulas: colisão do centro da bola com cada segmento.
+  // No meio do segmento é a face da tabela; na ponta, a mandíbula da
+  // caçapa, que devolve a bola com menos energia e em ângulo de verdade.
   for (const b of balls) {
     if (!b.active) continue;
-    const nearPocketX = b.y < POCKET_R + BALL_R || b.y > TABLE_H - POCKET_R - BALL_R;
-    const nearPocketY = b.x < POCKET_R + BALL_R || b.x > TABLE_W - POCKET_R - BALL_R ||
-      Math.abs(b.x - TABLE_W / 2) < POCKET_R + BALL_R;
-    if (b.x < BALL_R && !nearPocketX) { b.x = BALL_R; b.vx = Math.abs(b.vx) * RAIL_RESTITUTION; applySideSpin(session, b, 0, 1); }
-    if (b.x > TABLE_W - BALL_R && !nearPocketX) { b.x = TABLE_W - BALL_R; b.vx = -Math.abs(b.vx) * RAIL_RESTITUTION; applySideSpin(session, b, 0, -1); }
-    if (b.y < BALL_R && !nearPocketY) { b.y = BALL_R; b.vy = Math.abs(b.vy) * RAIL_RESTITUTION; applySideSpin(session, b, 1, 0); }
-    if (b.y > TABLE_H - BALL_R && !nearPocketY) { b.y = TABLE_H - BALL_R; b.vy = -Math.abs(b.vy) * RAIL_RESTITUTION; applySideSpin(session, b, -1, 0); }
-    // Nunca fora da mesa: se escapou da boca sem cair, a mandíbula devolve.
-    b.x = Math.max(-BALL_R, Math.min(TABLE_W + BALL_R, b.x));
-    b.y = Math.max(-BALL_R, Math.min(TABLE_H + BALL_R, b.y));
-    if ((b.x < 0 || b.x > TABLE_W || b.y < 0 || b.y > TABLE_H) && b.active) {
-      // Fora do feltro e não capturada: empurra de volta pra dentro.
+    for (const c of CUSHIONS) {
+      const dx = c.x2 - c.x1, dy = c.y2 - c.y1;
+      const len2 = dx * dx + dy * dy;
+      const t = Math.max(0, Math.min(1, ((b.x - c.x1) * dx + (b.y - c.y1) * dy) / len2));
+      const px = c.x1 + t * dx, py = c.y1 + t * dy;
+      let ox = b.x - px, oy = b.y - py;
+      const d = Math.hypot(ox, oy);
+      if (d >= BALL_R) continue;
+      if (d < 0.001) { ox = c.nx; oy = c.ny; } else { ox /= d; oy /= d; }
+      const jaw = t === 0 || t === 1;
+      b.x = px + ox * BALL_R;
+      b.y = py + oy * BALL_R;
+      const vn = b.vx * ox + b.vy * oy;
+      if (vn < 0) {
+        const rest = jaw ? 0.58 : RAIL_RESTITUTION;
+        b.vx -= (1 + rest) * vn * ox;
+        b.vy -= (1 + rest) * vn * oy;
+        if (!jaw) applySideSpin(session, b, c.nx, c.ny);
+      }
+    }
+    // Rede de segurança: bola que escapou da boca sem cair não sai da mesa.
+    if (b.x < -BALL_R || b.x > TABLE_W + BALL_R || b.y < -BALL_R || b.y > TABLE_H + BALL_R) {
       b.x = Math.max(BALL_R, Math.min(TABLE_W - BALL_R, b.x));
       b.y = Math.max(BALL_R, Math.min(TABLE_H - BALL_R, b.y));
-      b.vx *= -0.4; b.vy *= -0.4;
+      b.vx *= -0.5; b.vy *= -0.5;
     }
   }
   // Colisões bola-bola (elásticas, massas iguais)
@@ -203,16 +260,21 @@ function applyFollowDraw(session: ShotSession): void {
   if (session.spinApplied || session.spin.y === 0) return;
   session.spinApplied = true;
   const cue = session.state.balls[0];
-  const boost = session.spin.y * 260;
+  // Proporcional ao ponto de contato e à força: puxada suave em tacada
+  // leve, avanço/puxada fortes quando a tacada é firme.
+  const factor = Math.max(0.25, Math.min(1.2, session.shotSpeed / 900));
+  const boost = session.spin.y * 330 * factor;
   cue.vx += session.dirX * boost;
   cue.vy += session.dirY * boost;
 }
 
-function applySideSpin(session: ShotSession, b: Ball, tx: number, ty: number): void {
+function applySideSpin(session: ShotSession, b: Ball, nx: number, ny: number): void {
   if (b.id !== 0 || session.spin.x === 0) return;
-  b.vx += tx * session.spin.x * 90;
-  b.vy += ty * session.spin.x * 90;
-  session.spin.x *= 0.4;
+  // Chute lateral na tabela, proporcional ao efeito que ainda resta.
+  const kick = session.spin.x * 150;
+  b.vx += -ny * kick;
+  b.vy += nx * kick;
+  session.spin.x *= 0.45;
 }
 
 /** Avança a tacada; retorna true quando todas as bolas pararam. */
@@ -327,7 +389,7 @@ export function resolveShot(before: MatchState, session: ShotSession): MatchStat
 
 // ---------- Mira da CPU ----------
 
-export interface CpuShot { angle: number; power: number; place?: { x: number; y: number }; defensive: boolean }
+export interface CpuShot { angle: number; power: number; spin: Spin; place?: { x: number; y: number }; defensive: boolean }
 
 const AIM_ERROR: Record<Level, number> = { facil: 0.034, medio: 0.015, dificil: 0.0055 };
 
@@ -346,14 +408,26 @@ function segmentClear(s: MatchState, x1: number, y1: number, x2: number, y2: num
 
 export function cpuShot(s: MatchState, level: Level, rng: () => number = Math.random): CpuShot {
   const err = () => (rng() + rng() - 1) * AIM_ERROR[level];
+  // Quanto efeito a CPU sabe usar: Fácil quase nada, Difícil joga posição.
+  const spinSkill = level === 'dificil' ? 1 : level === 'medio' ? 0.6 : 0.15;
   if (s.breakShot) {
     const apex = s.balls.find(b => b.id === 1)!;
     const cue = s.balls[0];
-    return { angle: Math.atan2(apex.y - cue.y, apex.x - cue.x) + err() * 0.4, power: 1, defensive: false };
+    return {
+      angle: Math.atan2(apex.y - cue.y, apex.x - cue.x) + err() * 0.4, power: 1,
+      spin: { x: 0, y: 0.35 * spinSkill }, defensive: false,
+    };
   }
   const targets = legalTargets(s, s.turn);
   const cue = s.balls[0];
-  interface Cand { angle: number; power: number; score: number; place?: { x: number; y: number } }
+  interface Cand { angle: number; power: number; spin: Spin; score: number; place?: { x: number; y: number } }
+  // Efeito da CPU: bola quase reta pede puxada (não seguir atrás e cair
+  // junto), corte pede avanço para a branca não morrer no contato; um
+  // toque lateral leve ajuda a sair da tabela. Escala com o nível.
+  const spinFor = (cosCut: number): Spin => ({
+    x: (rng() - 0.5) * 0.5 * spinSkill,
+    y: (cosCut > 0.92 ? -0.45 : cosCut > 0.7 ? -0.1 : 0.35) * spinSkill,
+  });
   const candidates: Cand[] = [];
 
   for (const id of targets) {
@@ -373,7 +447,8 @@ export function cpuShot(s: MatchState, level: Level, rng: () => number = Math.ra
           if (!segmentClear(s, px, py, gx, gy, [0, id])) continue;
           candidates.push({
             angle: Math.atan2(gy - py, gx - px),
-            power: Math.min(0.85, 0.3 + (dist + pd) / 1600),
+            power: Math.min(0.88, 0.34 + (dist + pd) / 1500),
+            spin: spinFor(1),
             score: dist + pd, place: { x: px, y: py },
           });
           break;
@@ -387,7 +462,8 @@ export function cpuShot(s: MatchState, level: Level, rng: () => number = Math.ra
         if (cosCut < 0.25) continue; // corte fino demais
         candidates.push({
           angle: Math.atan2(cdy, cdx),
-          power: Math.min(0.9, 0.28 + (cd + pd) / 1500 + (1 - cosCut) * 0.25),
+          power: Math.min(0.92, 0.34 + (cd + pd) / 1400 + (1 - cosCut) * 0.25),
+          spin: spinFor(cosCut),
           score: cd + pd + (1 - cosCut) * 500,
         });
       }
@@ -399,7 +475,7 @@ export function cpuShot(s: MatchState, level: Level, rng: () => number = Math.ra
     const pick = level === 'facil' && candidates.length > 2 && rng() < 0.4
       ? candidates[Math.floor(rng() * Math.min(3, candidates.length))]
       : candidates[0];
-    return { angle: pick.angle + err(), power: pick.power, place: pick.place, defensive: false };
+    return { angle: pick.angle + err(), power: pick.power, spin: pick.spin, place: pick.place, defensive: false };
   }
 
   // Defensiva: contato fino e suave na bola legal mais próxima.
@@ -409,7 +485,7 @@ export function cpuShot(s: MatchState, level: Level, rng: () => number = Math.ra
     const d = Math.hypot(t.x - cue.x, t.y - cue.y);
     if (d < bestD) { bestD = d; best = t; }
   }
-  if (!best) return { angle: 0, power: 0.3, defensive: true };
+  if (!best) return { angle: 0, power: 0.35, spin: { x: 0, y: 0 }, defensive: true };
   if (s.ballInHand) {
     // Coloca a branca perto e alinhada para um contato seguro.
     for (const dist of [150, 220, 300]) {
@@ -417,14 +493,23 @@ export function cpuShot(s: MatchState, level: Level, rng: () => number = Math.ra
         const ang = (a / 12) * Math.PI * 2;
         const px = best.x + Math.cos(ang) * dist, py = best.y + Math.sin(ang) * dist;
         if (validPlacement(s, px, py) && segmentClear(s, px, py, best.x, best.y, [0, best.id])) {
-          return { angle: Math.atan2(best.y - py, best.x - px) + err(), power: 0.32, place: { x: px, y: py }, defensive: true };
+          return {
+            angle: Math.atan2(best.y - py, best.x - px) + err(), power: 0.38,
+            spin: { x: 0, y: -0.5 * spinSkill }, place: { x: px, y: py }, defensive: true,
+          };
         }
       }
     }
   }
   const base = Math.atan2(best.y - cue.y, best.x - cue.x);
   const thin = Math.asin(Math.min(0.92, (BALL_R * 1.55) / Math.max(bestD, BALL_R * 2)));
-  return { angle: base + (rng() < 0.5 ? thin : -thin) + err(), power: 0.3, defensive: true };
+  return {
+    angle: base + (rng() < 0.5 ? thin : -thin) + err(),
+    // Força pela distância na curva nova: chega sem espalhar a mesa.
+    power: Math.max(0.3, Math.min(0.78, 0.24 + bestD / 1300)),
+    spin: { x: (rng() - 0.5) * 0.4 * spinSkill, y: -0.45 * spinSkill },
+    defensive: true,
+  };
 }
 
 // ---------- Linha guia (UI) ----------
