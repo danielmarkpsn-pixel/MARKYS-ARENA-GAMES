@@ -1615,3 +1615,62 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
   .minado-flag-btn span { display: none; }
   .minado .minado-counter { padding: 5px 6px; gap: 4px; }
 }
+
+/* ===== Correções do preview PR #11: HUD legível, sem corte ===== */
+/* Bandeira: .hud-btn é grid (empilhava ícone+texto e cortava o rótulo
+   na borda do HUD). Linha flex centrada, altura do HUD, sem overflow. */
+.game-hud { overflow: visible; }
+.hud-slot { align-items: center; }
+.minado-flag-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  height: 36px; line-height: 1; white-space: nowrap;
+}
+.minado-flag-btn svg { flex: 0 0 auto; display: block; }
+.minado-flag-btn span { line-height: 1; }
+
+/* Níveis legíveis: nome inteiro no desktop, abreviação clara no mobile. */
+.level-switch .level {
+  width: auto; min-width: 30px; height: 32px; padding: 0 9px;
+  display: inline-flex; align-items: center; justify-content: center;
+  line-height: 1; white-space: nowrap; font-size: 11.5px;
+}
+.level-label-short { display: none; }
+.minado-levels .level { padding: 0 8px; }
+@media (max-width: 640px) {
+  .level-switch .level { padding: 0 7px; font-size: 11px; }
+  .level-label-full { display: none; }
+  .level-label-short { display: inline; }
+  /* Ícone+texto da bandeira também no mobile: contadores só com o
+     número (aria mantém o sentido) e HUD do Minado mais compacto. */
+  .minado .game-hud { gap: 4px; padding: 4px 6px; }
+  .minado .hud-slot { gap: 4px; }
+  .minado .minado-counter { padding: 5px 6px; font-size: 13px; }
+  .minado .minado-counter svg { display: none; }
+  .minado-flag-btn { width: auto; padding: 0 8px; gap: 4px; font-size: 12px; }
+  .minado-flag-btn span { display: inline; }
+  .minado-levels .level { padding: 0 4px; font-size: 10px; }
+}
+
+/* Tetris: próxima peça em caixa própria compacta e rotulada. */
+.tetris { --tetris-mini: 19px; }
+.tetris .tetris-side { min-width: 108px; align-items: center; }
+.tetris-next-wrap {
+  display: grid; justify-items: center; align-content: center; gap: 5px;
+  min-width: 96px; min-height: 78px; padding: 8px 10px;
+  border: 1px solid var(--gold-border-soft); border-radius: 12px;
+  background: linear-gradient(165deg, #1c1609, #0d0d0d 65%);
+}
+.tetris-next-label {
+  font-family: Oxanium, sans-serif; font-size: 10px; font-weight: 800;
+  letter-spacing: 1.6px; text-transform: uppercase; color: var(--gold);
+  line-height: 1;
+}
+.tetris-next { min-height: calc(var(--tetris-mini) * 2 + 2px); padding-top: 0; align-content: center; }
+.tetris-mini { width: var(--tetris-mini); height: var(--tetris-mini); border-radius: 4px; }
+.tetris .tetris-board { width: min(calc((100dvh - 132px) / 2), calc(100vw - 156px), 470px); }
+@media (max-width: 640px) {
+  .tetris { --tetris-mini: 15px; }
+  .tetris .tetris-side { min-width: 84px; }
+  .tetris-next-wrap { min-width: 78px; min-height: 64px; padding: 6px 7px; }
+  .tetris .tetris-board { width: min(calc((100dvh - 124px) / 2), calc(100vw - 118px)); }
+}
