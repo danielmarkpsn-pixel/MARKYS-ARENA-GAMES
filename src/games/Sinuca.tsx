@@ -337,6 +337,7 @@ export default function Sinuca({ onBack }: { onBack: () => void }) {
   return (
     <section className="damas sinuca" ref={sectionRef}>
       <div className="damas-top">
+        <div className="damas-heading"><span className="eyebrow subdued">JOGOS CLÁSSICOS</span><h2>Sinuca</h2><p>Bola 8 completa, com mira guiada, força e efeito.</p></div>
         <button className="secondary" onClick={onBack}><ArrowLeft size={17} /> Voltar ao catálogo</button>
         <div className="damas-levels" role="group" aria-label="Nível da CPU">
           {LEVELS.map(l => (

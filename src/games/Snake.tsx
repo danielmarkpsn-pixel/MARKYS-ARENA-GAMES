@@ -75,7 +75,7 @@ export default function Snake({ onBack }: { onBack: () => void }) {
     // cobrinha
     state.snake.forEach((p, i) => {
       const t = i / Math.max(1, state.snake.length - 1);
-      ctx.fillStyle = i === 0 ? '#1d6fb8' : `rgb(${40 + t * 30}, ${130 - t * 40}, ${200 - t * 60})`;
+      ctx.fillStyle = i === 0 ? '#e7c77f' : `rgb(${217 - t * 110}, ${182 - t * 60}, ${109 - t * 50})`;
       const inset = i === 0 ? cell * 0.04 : cell * (0.08 + t * 0.1);
       ctx.beginPath();
       ctx.roundRect(p.x * cell + inset, p.y * cell + inset, cell - inset * 2, cell - inset * 2, cell * 0.32);
@@ -87,7 +87,7 @@ export default function Snake({ onBack }: { onBack: () => void }) {
     ctx.fillStyle = '#fff';
     ctx.beginPath(); ctx.arc((head.x + off[0]) * cell, (head.y + off[1]) * cell, eye * 1.5, 0, Math.PI * 2); ctx.fill();
     ctx.beginPath(); ctx.arc((head.x + off[2]) * cell, (head.y + off[3]) * cell, eye * 1.5, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#12222e';
+    ctx.fillStyle = '#171106';
     ctx.beginPath(); ctx.arc((head.x + off[0]) * cell, (head.y + off[1]) * cell, eye, 0, Math.PI * 2); ctx.fill();
     ctx.beginPath(); ctx.arc((head.x + off[2]) * cell, (head.y + off[3]) * cell, eye, 0, Math.PI * 2); ctx.fill();
   }, [state]);

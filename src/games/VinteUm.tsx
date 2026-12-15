@@ -126,6 +126,7 @@ export default function VinteUm({ onBack }: { onBack: () => void }) {
   return (
     <section className="damas vinteum">
       <div className="damas-top">
+        <div className="damas-heading"><span className="eyebrow subdued">JOGOS CLÁSSICOS</span><h2>21</h2><p>Contra a banca, com fichas fictícias da Arena.</p></div>
         <button className="secondary" onClick={onBack}><ArrowLeft size={17} /> Voltar ao catálogo</button>
         <span className="vinteum-chips"><Coins size={18} /> {chips.toLocaleString('pt-BR')} fichas da Arena</span>
         <button className="secondary" onClick={() => { setChips(START_CHIPS); setPhase('betting'); setPlayer([]); setDealer([]); setMessage('Saldo recarregado: 1.000 fichas da Arena.'); }}>

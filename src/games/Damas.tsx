@@ -73,6 +73,7 @@ export default function Damas({ onBack }: { onBack: () => void }) {
   return (
     <section className="damas">
       <div className="damas-top">
+        <div className="damas-heading"><span className="eyebrow subdued">JOGOS CLÁSSICOS</span><h2>Damas Arena</h2><p>Regras brasileiras: captura obrigatória e dama voadora.</p></div>
         <button className="secondary" onClick={onBack}><ArrowLeft size={17} /> Voltar ao catálogo</button>
         <div className="damas-levels" role="group" aria-label="Nível da CPU">
           {LEVELS.map(l => (

@@ -141,6 +141,7 @@ export default function Domino({ onBack }: { onBack: () => void }) {
   return (
     <section className="damas domino">
       <div className="damas-top">
+        <div className="damas-heading"><span className="eyebrow subdued">JOGOS CLÁSSICOS</span><h2>Dominó</h2><p>O clássico das mesas: duplo-seis, monte e placar por rodadas.</p></div>
         <button className="secondary" onClick={onBack}><ArrowLeft size={17} /> Voltar ao catálogo</button>
         <div className="damas-levels" role="group" aria-label="Nível da CPU">
           {LEVELS.map(l => (

@@ -72,6 +72,7 @@ export default function Velha({ onBack }: { onBack: () => void }) {
   return (
     <section className="damas velha">
       <div className="damas-top">
+        <div className="damas-heading"><span className="eyebrow subdued">JOGOS CLÁSSICOS</span><h2>Jogo da Velha</h2><p>Três em linha contra a CPU em 3 níveis.</p></div>
         <button className="secondary" onClick={onBack}><ArrowLeft size={17} /> Voltar ao catálogo</button>
         <div className="damas-levels" role="group" aria-label="Nível da CPU">
           {LEVELS.map(l => (
