@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Coins, Crown, Hand, Plus, RotateCcw, Trophy } from 'lucide-react';
+import { Coins, Crown, Hand, Plus, RotateCcw, Trophy } from 'lucide-react';
+import GameHud from './GameHud';
 import {
   dealerShouldHit, handValue, isBlackjack, isBust, newDeck, settle,
   type Card, type Outcome,
@@ -124,15 +125,14 @@ export default function VinteUm({ onBack }: { onBack: () => void }) {
     : null;
 
   return (
-    <section className="damas vinteum">
-      <div className="damas-top">
-        <div className="damas-heading"><span className="eyebrow subdued">JOGOS CLÁSSICOS</span><h2>21</h2><p>Contra a banca, com fichas fictícias da Arena.</p></div>
-        <button className="secondary" onClick={onBack}><ArrowLeft size={17} /> Voltar ao catálogo</button>
-        <span className="vinteum-chips"><Coins size={18} /> {chips.toLocaleString('pt-BR')} fichas da Arena</span>
-        <button className="secondary" onClick={() => { setChips(START_CHIPS); setPhase('betting'); setPlayer([]); setDealer([]); setMessage('Saldo recarregado: 1.000 fichas da Arena.'); }}>
-          <RotateCcw size={17} /> Recarregar fichas
+    <section className="damas vinteum game-screen">
+      <GameHud title="21" onBack={onBack}>
+        <span className="vinteum-chips"><Coins size={17} /> {chips.toLocaleString('pt-BR')}</span>
+        <button type="button" className="hud-btn" aria-label="Recarregar fichas" title="Recarregar fichas"
+          onClick={() => { setChips(START_CHIPS); setPhase('betting'); setPlayer([]); setDealer([]); setMessage('Saldo recarregado: 1.000 fichas da Arena.'); }}>
+          <RotateCcw size={18} />
         </button>
-      </div>
+      </GameHud>
 
       <div className="damas-table vinteum-table">
         <div className="damas-player">
@@ -185,7 +185,6 @@ export default function VinteUm({ onBack }: { onBack: () => void }) {
         </div>
       </div>
 
-      <p className="damas-rules">21 clássico contra a banca: ás vale 1 ou 11, a banca compra até 17 e para, blackjack paga 3:2. As fichas são fictícias, só da brincadeira — sem dinheiro real e sem aposta de verdade; zerou, recarrega grátis.</p>
     </section>
   );
 }

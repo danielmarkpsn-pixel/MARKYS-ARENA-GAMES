@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, Crown, RotateCcw, Trophy } from 'lucide-react';
+import { Crown, RotateCcw, Trophy } from 'lucide-react';
+import GameHud from './GameHud';
 import { applyMove, countPieces, cpuMove, initialBoard, legalMoves, type Board, type Move, type Pos } from './damasEngine';
 
 const LEVELS = [{ id: 'facil', label: 'Fácil', depth: 2 }, { id: 'medio', label: 'Médio', depth: 4 }, { id: 'dificil', label: 'Difícil', depth: 6 }] as const;
@@ -71,17 +72,16 @@ export default function Damas({ onBack }: { onBack: () => void }) {
         : 'Sua vez: toque numa peça clara.';
 
   return (
-    <section className="damas">
-      <div className="damas-top">
-        <div className="damas-heading"><span className="eyebrow subdued">JOGOS CLÁSSICOS</span><h2>Damas Arena</h2><p>Regras brasileiras: captura obrigatória e dama voadora.</p></div>
-        <button className="secondary" onClick={onBack}><ArrowLeft size={17} /> Voltar ao catálogo</button>
+    <section className="damas game-screen">
+      <GameHud title="Damas Arena" onBack={onBack}>
+        <span className={`hud-status${winner ? ' winner' : ''}`} role="status">{status}</span>
         <div className="damas-levels" role="group" aria-label="Nível da CPU">
           {LEVELS.map(l => (
             <button key={l.id} className={level.id === l.id ? 'level active' : 'level'} aria-pressed={level.id === l.id} onClick={() => setLevel(l)}>{l.label}</button>
           ))}
         </div>
-        <button className="secondary" onClick={restart}><RotateCcw size={17} /> Nova partida</button>
-      </div>
+        <button type="button" className="hud-btn" onClick={restart} aria-label="Nova partida" title="Nova partida"><RotateCcw size={18} /></button>
+      </GameHud>
 
       <div className="damas-table">
         <div className="damas-player">
@@ -123,8 +123,6 @@ export default function Damas({ onBack }: { onBack: () => void }) {
         </div>
       </div>
 
-      <p className={`damas-status${winner ? ' winner' : ''}`} role="status">{status}</p>
-      <p className="damas-rules">Regras brasileiras: captura obrigatória pela maior quantidade, captura para frente e para trás, dama voadora. Login e partidas com amigos chegam nos próximos passos — por enquanto, você contra a CPU, grátis.</p>
     </section>
   );
 }
