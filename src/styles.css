@@ -852,3 +852,166 @@ span.pac-slot { cursor: default; }
 .game-cover { transition: transform .45s ease; }
 .game-card:hover .game-cover { transform: scale(1.045); }
 .product-svg { width: 120px; height: 90px; border-radius: 8px; }
+
+/* ===== Unificação visual da casa (feedback de dan, 2026-12-15) =====
+   Preto e dourado luxuoso em TODAS as telas de jogo; o clássico de
+   cada jogo (madeira, feltro verde, cartas) vive emoldurado pela casa. */
+:root {
+  --house-panel-a: #1d180e;
+  --house-panel-b: #0d0d0d;
+  --house-gold-line: linear-gradient(90deg, transparent, #d9b66d, transparent);
+}
+.damas { position: relative; }
+.damas::before {
+  content: ""; position: absolute; inset: -30px -20px auto; height: 340px; pointer-events: none;
+  background: radial-gradient(60% 100% at 50% 0%, #d9b66d1f, transparent 70%);
+}
+.damas-top {
+  position: relative; border: 1px solid var(--gold-border-soft); border-radius: 16px;
+  background: linear-gradient(160deg, var(--house-panel-a), var(--house-panel-b) 70%);
+  padding: 16px 18px; box-shadow: 0 18px 44px #00000080, inset 0 1px 0 #d9b66d2e;
+}
+.damas-heading { order: -1; flex: 1 1 100%; text-align: center; }
+.damas-heading .eyebrow { justify-content: center; }
+.damas-heading h2 {
+  font-family: Oxanium, sans-serif; font-size: clamp(26px, 4vw, 36px); margin: 6px 0 4px; letter-spacing: .4px;
+  background: linear-gradient(180deg, #fff4d6, #e7c77f 55%, #b48b40); color: transparent; background-clip: text;
+}
+.damas-heading h2::after { content: ""; display: block; height: 1px; margin: 10px auto 0; max-width: 320px; background: var(--house-gold-line); }
+.damas-heading p { margin: 8px 0 0; color: var(--text-soft); font-size: 13px; }
+.damas .level { box-shadow: inset 0 1px 0 #ffffff14; transition: filter .15s, box-shadow .15s; }
+.damas .level:hover { filter: brightness(1.25); }
+.damas .level.active { box-shadow: 0 6px 18px #d9b66d33, inset 0 1px 0 #ffffff80; }
+.damas-table { position: relative; }
+.damas-player {
+  border: 1px solid #d9b66d2e; border-radius: 12px; padding: 10px 14px !important;
+  background: linear-gradient(160deg, #00000055, #00000030); box-shadow: inset 0 1px 0 #d9b66d1f;
+  margin-bottom: 14px;
+}
+.damas-player:last-child { margin: 14px 0 0; }
+.damas-avatar { box-shadow: 0 6px 16px #00000080, inset 0 1px 0 #ffffff30; }
+.damas-status {
+  border: 1px solid var(--gold-border-soft); border-radius: 12px; padding: 12px 16px;
+  background: linear-gradient(160deg, var(--house-panel-a), var(--house-panel-b));
+  box-shadow: inset 0 1px 0 #d9b66d2e, 0 12px 30px #00000066;
+}
+.damas-rules {
+  border: 1px solid #d9b66d1f; border-radius: 12px; padding: 12px 16px; margin-top: 16px;
+  background: #0d0d0d99;
+}
+.damas .primary { box-shadow: 0 10px 26px #d9b66d2e, inset 0 1px 0 #ffffff90; }
+.damas .secondary { background: linear-gradient(160deg, #221c10, #141414); box-shadow: inset 0 1px 0 #d9b66d26; }
+
+/* Xadrez com presença: moldura trabalhada, peças com relevo */
+.xad-frame {
+  border: 1px solid var(--gold-border); border-radius: 14px; padding: 14px 14px 6px 4px;
+  background:
+    repeating-linear-gradient(93deg, #00000018 0 3px, transparent 3px 11px),
+    linear-gradient(160deg, #3a2a12, var(--xad-frame-b) 55%, #2c2110);
+  box-shadow: inset 0 0 0 2px #00000080, inset 0 0 0 4px #d9b66d33, inset 0 2px 0 #ffffff1f, 0 26px 56px #000000a6;
+}
+.xad-board { border: 2px solid #0d0a05; outline: 2px solid #d9b66d88; outline-offset: -6px; box-shadow: inset 0 0 34px #00000055; }
+.xad-cell.light { background: repeating-linear-gradient(91deg, #00000007 0 2px, transparent 2px 8px), linear-gradient(145deg, #f4e8c8, var(--xad-light-b)); }
+.xad-cell.dark { background: repeating-linear-gradient(89deg, #00000022 0 2px, transparent 2px 8px), linear-gradient(145deg, #5a4423, var(--xad-dark-b)); }
+.xad-piece { font-size: clamp(30px, 8vw, 58px); filter: drop-shadow(0 5px 5px #00000090); transition: transform .12s; }
+.xad-cell:hover .xad-piece { transform: translateY(-2px) scale(1.05); }
+.xad-piece.white {
+  background: linear-gradient(180deg, #fffaf0 20%, #f0dcab 60%, #c9a85c); color: transparent; background-clip: text;
+  text-shadow: none; -webkit-text-stroke: 1.5px #6e521f;
+}
+.xad-piece.black {
+  background: linear-gradient(180deg, #4a4034 15%, #171106 60%, #000); color: transparent; background-clip: text;
+  text-shadow: none; -webkit-text-stroke: 1.5px #d9b66daa;
+}
+.xad-cell.selected { box-shadow: inset 0 0 0 3px #e7c77f, inset 0 0 26px #e7c77faa; }
+.xad-cell.last { box-shadow: inset 0 0 0 3px #d9b66d99, inset 0 0 20px #d9b66d66; }
+.xad-cell.check { background: radial-gradient(circle, #ff6b5e 0%, #a11f26 72%); box-shadow: inset 0 0 0 3px #ffb3ab; }
+.xad-ring { border-color: #e7c77f; box-shadow: 0 0 18px #e7c77faa, inset 0 0 14px #e7c77f55; }
+.xad-ranks span, .xad-files span { text-shadow: 0 1px 2px #000; }
+.xad-side .xad-status { text-align: center; }
+.xad-moves { background: linear-gradient(160deg, var(--house-panel-a), var(--house-panel-b)); box-shadow: inset 0 1px 0 #d9b66d2e; }
+.xad-promotion { background: #080808e6; backdrop-filter: blur(3px); }
+.xad-promotion > div button { background: linear-gradient(160deg, #2c2110, #0d0d0d); box-shadow: inset 0 0 0 1px #d9b66d44, 0 14px 30px #00000090; }
+
+/* Damas com presença: madeira envernizada, peças com relevo real */
+.damas-frame {
+  border-radius: 14px; padding: 14px 14px 6px 4px;
+  background:
+    repeating-linear-gradient(93deg, #0000001c 0 3px, transparent 3px 12px),
+    linear-gradient(160deg, #6e4420, var(--dam-frame-b) 60%, #4a2c14);
+  box-shadow: inset 0 0 0 2px #00000070, inset 0 0 0 4px #d9b66d33, inset 0 2px 0 #ffffff26, 0 26px 56px #000000a6;
+}
+.damas-board { outline: 2px solid #d9b66d88; outline-offset: -6px; box-shadow: inset 0 0 34px #00000055; }
+.damas-cell.light { background: repeating-linear-gradient(93deg, #0000000a 0 3px, transparent 3px 10px), linear-gradient(145deg, #f0cd96, var(--dam-light-b)); }
+.damas-cell.dark { background: repeating-linear-gradient(87deg, #00000026 0 3px, transparent 3px 10px), linear-gradient(145deg, #9a652f, var(--dam-dark-b)); }
+.damas-cell::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(125deg, #ffffff14, transparent 45%);
+}
+.damas-piece { width: 82%; height: 82%; position: relative; z-index: 1; }
+.damas-piece.gold {
+  background:
+    radial-gradient(circle at 50% 42%, transparent 46%, #00000014 47%, transparent 54%, #00000010 55%, transparent 63%),
+    radial-gradient(circle at 35% 28%, #fff3d6, var(--dam-piece-light-a) 38%, var(--dam-piece-light-b) 68%, #8a5f2c);
+  border-color: #6e4420;
+  box-shadow: 0 8px 14px #00000090, inset 0 -6px 10px #00000040, inset 0 4px 7px #ffffff90, inset 0 0 0 5px #00000010;
+}
+.damas-piece.black {
+  background:
+    radial-gradient(circle at 50% 42%, transparent 46%, #ffffff10 47%, transparent 54%, #ffffff0a 55%, transparent 63%),
+    radial-gradient(circle at 35% 28%, #8a5a2e, var(--dam-piece-dark-a) 42%, var(--dam-piece-dark-b) 72%, #140a03);
+  box-shadow: 0 8px 14px #000000a6, inset 0 -6px 10px #000000a6, inset 0 4px 7px #ffffff30, inset 0 0 0 5px #ffffff08;
+}
+.damas-piece svg { filter: drop-shadow(0 2px 2px #00000080); }
+.damas-dot { background: radial-gradient(circle at 40% 35%, #fff4d6, #e7c77f); box-shadow: 0 0 16px #e7c77fcc; z-index: 1; }
+
+/* Dominó e Sinuca: feltro clássico dentro da moldura da casa */
+.domino .damas-table, .vinteum-table, .paciencia-table {
+  outline: 1px solid var(--gold-border); outline-offset: -18px;
+}
+.sinuca-table { border: 1px solid var(--gold-border); box-shadow: inset 0 0 0 1px #000, inset 0 1px 0 #d9b66d33, 0 30px 70px #00000090; }
+.sinuca-canvas { outline: 1px solid #d9b66d55; outline-offset: -1px; }
+.sin-minis i { border-color: #d9b66d66; }
+
+/* Velha: quadro clássico emoldurado pela casa */
+.velha-table { border: 1px solid var(--gold-border); box-shadow: inset 0 0 0 1px #000, inset 0 1px 0 #d9b66d33, 0 30px 70px #00000090; }
+.velha-board { outline: 2px solid #d9b66d66; outline-offset: -8px; }
+
+/* 21 e Paciência: cartas com presença sobre o feltro */
+.card21, .pac-card { box-shadow: 0 12px 24px #00000090, inset 0 0 0 3px #ffffff, inset 0 0 0 4px #d9b66d55; }
+.vinteum-badge { box-shadow: inset 0 0 0 3px #00000040, 0 0 22px #e7c77f44; }
+
+/* Snake: campo escuro da casa, cobrinha dourada */
+.snake { --snk-field-a: #14532d; --snk-field-b: #0f4425; --snk-frame-a: #3a2a12; --snk-frame-b: #171106; }
+.snake-table, .tetris-table, .minado-table {
+  border: 1px solid var(--gold-border);
+  background: radial-gradient(120% 130% at 50% 0%, var(--house-panel-a), var(--house-panel-b) 65%);
+  box-shadow: inset 0 1px 0 #d9b66d33, 0 30px 70px #00000090;
+}
+.snake-canvas { outline: 1px solid #d9b66d66; outline-offset: -1px; }
+
+/* Tetris: poço escuro com moldura dourada, painéis da casa */
+.tetris { --tet-frame-a: #3a2a12; --tet-frame-b: #171106; --tet-well: #0a0a0a; }
+.tetris-board { outline: 1px solid #d9b66d66; outline-offset: -1px; }
+.tetris-panel { background: linear-gradient(160deg, var(--house-panel-a), var(--house-panel-b)); border-color: var(--gold-border-soft); box-shadow: inset 0 1px 0 #d9b66d2e; }
+.tetris-panel b { color: var(--gold); }
+
+/* Campo Minado: grade clássica dentro do padrão da casa */
+.minado { --min-frame-a: #3a2a12; --min-frame-b: #171106; }
+.minado-board { outline: 1px solid #d9b66d66; outline-offset: -1px; }
+.minado-counter { border-color: var(--gold-border-soft); box-shadow: inset 0 0 14px #000, 0 0 16px #ff5f4d22; }
+
+/* Home/cards no mesmo padrão */
+.game-card { box-shadow: inset 0 1px 0 #d9b66d1f; }
+.game-footer button { padding: 7px 12px; border: 1px solid var(--gold-border-soft); border-radius: 999px; background: #d9b66d12; }
+.game-footer button:hover { border-color: var(--gold); background: #d9b66d26; }
+.platform-card { box-shadow: inset 0 0 0 1px #000, 0 18px 40px #00000070; }
+.modal { border-color: var(--gold-border); box-shadow: 0 30px 80px #000000c0, inset 0 1px 0 #d9b66d33; }
+.modal h2 { background: linear-gradient(180deg, #fff4d6, #e7c77f 60%, #b48b40); color: transparent; background-clip: text; }
+
+@media (max-width: 560px) {
+  .damas-top { padding: 12px; }
+  .damas-heading h2 { font-size: 25px; }
+  .damas-player { padding: 8px 10px !important; }
+  .domino .damas-table, .vinteum-table, .paciencia-table { outline-offset: -11px; }
+}
