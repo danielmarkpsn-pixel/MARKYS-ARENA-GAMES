@@ -1,16 +1,20 @@
 import { useState } from 'react';
-import { House, Dice5, Joystick, Monitor, ShoppingBag, HeartHandshake, Menu, X, CircleUserRound, ArrowLeft, Share2 } from 'lucide-react';
+import { Menu, X, CircleUserRound, ArrowLeft, Share2 } from 'lucide-react';
+function ArenaIcon({kind}:{kind:string}){
+ const paths:Record<string,string>={inicio:'M4 11L12 4L20 11V20H14V14H10V20H4Z',tabuleiro:'M4 4H20V20H4ZM4 12H20M12 4V20M8 8H9M15 15H16',fliperama:'M7 3H17L19 12L16 15V21H8V15L5 12ZM8 6H16V11H8ZM9 16H15M12 12V15',retro:'M3 5H21V17H3ZM6 8H18V14H6ZM8 21H16M12 17V21',loja:'M5 8H19L21 21H3ZM8 8V6A4 4 0 0 1 16 6V8',apoio:'M12 20L4 12C-1 5 8 2 12 8C16 2 25 5 20 12Z'};
+ return <svg aria-hidden="true" width="24" height="26" viewBox="0 0 24 26" fill="none"><path d="M12 1L23 5V15L12 25L1 15V5Z" stroke="#806336" fill="#17130e"/><path d={paths[kind]} stroke="#e8c880" strokeWidth="1.35" strokeLinejoin="round" transform="translate(3 3) scale(.75)"/></svg>;
+}
 
 const platforms = [
-  {id:'tabuleiro',name:'Tabuleiro',icon:Dice5},
-  {id:'fliperama',name:'Fliperama',icon:Joystick},
-  {id:'retro',name:'Retrô',icon:Monitor},
+  {id:'tabuleiro',name:'Tabuleiro'},
+  {id:'fliperama',name:'Fliperama'},
+  {id:'retro',name:'Retrô'},
 ] as const;
 type Section = 'inicio' | 'tabuleiro' | 'fliperama' | 'retro' | 'loja' | 'apoio' | 'entrar';
 const groups = [
-  {name:'Arena',items:[{id:'inicio',name:'Início',icon:House},...platforms]},
-  {name:'Personalização',items:[{id:'loja',name:'Markys Store',icon:ShoppingBag}]},
-  {name:'Projeto',items:[{id:'apoio',name:'Ajude a manter o projeto',icon:HeartHandshake}]}
+  {name:'Arena',items:[{id:'inicio',name:'Início'},...platforms]},
+  {name:'Personalização',items:[{id:'loja',name:'Markys Store'}]},
+  {name:'Projeto',items:[{id:'apoio',name:'Ajude a manter o projeto'}]}
 ] as const;
 export default function App(){
   const [section,setSection]=useState<Section>('inicio');
@@ -25,7 +29,7 @@ export default function App(){
   return <div className="shell">
     <aside id="arena-menu" className={mobileOpen?'sidebar open':'sidebar'}>
       <div className="brand"><button className="brand-home" onClick={()=>change('inicio')}><img src="/artes/logo.webp" alt="MARKYS ARENA GAMES"/></button><button className="mobile-close" onClick={()=>setMobileOpen(false)} aria-label="Fechar menu"><X/></button></div>
-      <nav aria-label="Menu principal">{groups.map(g=><section className="nav-group" key={g.name}><h2>{g.name}</h2>{g.items.map(n=><button key={n.id} className={'nav-item '+(section===n.id?'active':'')} aria-current={section===n.id?'page':undefined} onClick={()=>change(n.id)}><n.icon size={19}/><span>{n.name}</span></button>)}</section>)}</nav>
+      <nav aria-label="Menu principal">{groups.map(g=><section className="nav-group" key={g.name}><h2>{g.name}</h2>{g.items.map(n=><button key={n.id} className={'nav-item '+(section===n.id?'active':'')} aria-current={section===n.id?'page':undefined} onClick={()=>change(n.id)}><ArenaIcon kind={n.id}/><span>{n.name}</span></button>)}</section>)}</nav>
       <div className="sidebar-bottom"><button className="forge-button" onClick={share}><Share2 size={17}/> Compartilhar</button><small role="status">{shareStatus}</small></div>
     </aside>
     {mobileOpen&&<button className="overlay" onClick={()=>setMobileOpen(false)} aria-label="Fechar menu"/>}
