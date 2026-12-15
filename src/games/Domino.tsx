@@ -141,6 +141,7 @@ export default function Domino({ onBack }: { onBack: () => void }) {
   return (
     <section className="damas domino">
       <div className="damas-top">
+        <div className="damas-heading"><span className="eyebrow subdued">JOGOS CLÁSSICOS</span><h2>Dominó</h2><p>O clássico das mesas: duplo-seis, monte e placar por rodadas.</p></div>
         <button className="secondary" onClick={onBack}><ArrowLeft size={17} /> Voltar ao catálogo</button>
         <div className="damas-levels" role="group" aria-label="Nível da CPU">
           {LEVELS.map(l => (
@@ -153,7 +154,7 @@ export default function Domino({ onBack }: { onBack: () => void }) {
       <div className="damas-table">
         <div className="damas-player">
           <span className="damas-avatar cpu"><Crown size={20} /></span>
-          <div><b>CPU da Arena</b><small>{game.hands.cpu.length} peças na mão</small></div>
+          <div><b>CPU da Arena</b><small>{game.hands.cpu.length} {game.hands.cpu.length === 1 ? 'peça' : 'peças'} na mão</small></div>
           <span className="dom-backs" aria-hidden="true">
             {game.hands.cpu.map((_, i) => <span key={i} className="dom-back" />)}
           </span>
@@ -184,7 +185,7 @@ export default function Domino({ onBack }: { onBack: () => void }) {
 
         <div className="damas-player">
           <span className="damas-avatar you"><Trophy size={20} /></span>
-          <div><b>Você</b><small>{game.hands.you.length} peças na mão</small></div>
+          <div><b>Você</b><small>{game.hands.you.length} {game.hands.you.length === 1 ? 'peça' : 'peças'} na mão</small></div>
           <span className="dom-score"><small>Placar</small><b>{scores.you}</b></span>
         </div>
 
