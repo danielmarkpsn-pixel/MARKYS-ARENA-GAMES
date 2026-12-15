@@ -763,7 +763,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
 }
 
 /* ===== Jogos Clássicos (definição de dan, 2026-12-15) =====
-   Categoria única; Snake, Tetris, Campo Minado e Paciência clássicos,
+   Categoria única; Snake, Tetris e Campo Minado clássicos,
    temas trocam só as variáveis. */
 .platform-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (max-width: 560px) { .platform-grid { grid-template-columns: repeat(1, minmax(0, 1fr)); } }
@@ -821,31 +821,6 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
 .minado-cell.exploded { background: var(--min-accent); color: #fff; }
 .minado-flag { color: var(--min-accent); }
 @media (max-width: 560px) { .minado-table { padding: 10px; } .minado-counter { min-width: 72px; font-size: 16px; } }
-
-/* Paciência clássica: feltro verde, baralho tradicional */
-.paciencia { --pac-felt-a:#177a52; --pac-felt-b:#0b4a31; --pac-felt-c:#07301f; --pac-wood-a:#5a3a1e; --pac-wood-b:#3a2410; --pac-accent:#e7c77f; }
-.paciencia-table { background: radial-gradient(120% 130% at 50% 30%, var(--pac-felt-a), var(--pac-felt-b) 55%, var(--pac-felt-c)); border: 14px solid transparent; border-image: linear-gradient(160deg, var(--pac-wood-a), var(--pac-wood-b)) 1; border-radius: 22px; box-shadow: inset 0 0 60px #00000070, inset 0 0 0 2px #00000055, 0 30px 70px #00000090; padding: 20px; }
-.paciencia-table .damas-status { color: #fff; }
-.pac-board { --pac-gap:10px; --pac-card-w:calc((min(960px, 100%) - 6 * var(--pac-gap)) / 7); --pac-card-h:calc(var(--pac-card-w) * 1.4); --pac-offset:26px; width: min(960px, 100%); margin: 0 auto; }
-.pac-top { display: grid; grid-template-columns: repeat(7, 1fr); gap: var(--pac-gap); padding-bottom: 16px; }
-.pac-spacer { display: block; }
-.pac-tableau { display: grid; grid-template-columns: repeat(7, 1fr); gap: var(--pac-gap); align-items: start; }
-.pac-column { position: relative; min-height: var(--pac-card-h); }
-.pac-column .pac-card { position: absolute; left: 0; }
-.pac-card { position: relative; width: 100%; aspect-ratio: 5 / 7; border-radius: 8px; background: linear-gradient(160deg, #fffdf6, #f3ead2); border: 1px solid #b9a678; box-shadow: 0 6px 14px #00000070, inset 0 0 0 2px #ffffff; color: #1c1c1c; cursor: pointer; padding: 0; font-family: Georgia, serif; }
-.pac-card.red { color: #c0272d; }
-.pac-card.selected { outline: 3px solid var(--pac-accent); outline-offset: 1px; box-shadow: 0 10px 22px #00000090, 0 0 0 5px #e7c77f44; z-index: 5; }
-.pac-card.back { background: #fdfaf2; padding: 4px; }
-.pac-corner { position: absolute; top: 4px; left: 6px; display: flex; flex-direction: column; align-items: center; font-weight: bold; font-size: clamp(12px, 2.4vw, 19px); line-height: 1.05; }
-.pac-corner i { font-style: normal; font-size: clamp(10px, 2vw, 15px); }
-.pac-suit { position: absolute; inset: 0; display: grid; place-items: center; font-size: clamp(22px, 4.6vw, 44px); }
-.pac-slot { width: 100%; aspect-ratio: 5 / 7; border-radius: 8px; border: 2px dashed #ffffff55; background: #00000030; color: #ffffffaa; display: grid; place-items: center; font-family: Georgia, serif; font-weight: bold; font-size: clamp(15px, 3vw, 24px); cursor: pointer; padding: 0; }
-span.pac-slot { cursor: default; }
-@media (max-width: 640px) {
-  .paciencia-table { border-width: 9px; padding: 12px 8px; }
-  .pac-board { --pac-gap:5px; --pac-offset:17px; }
-  .pac-corner { top: 2px; left: 3px; }
-}
 
 /* Capas premium: cena SVG com filete dourado; leve zoom no hover do card */
 .game-art { overflow: hidden; }
@@ -966,7 +941,7 @@ span.pac-slot { cursor: default; }
 .damas-dot { background: radial-gradient(circle at 40% 35%, #fff4d6, #e7c77f); box-shadow: 0 0 16px #e7c77fcc; z-index: 1; }
 
 /* Dominó e Sinuca: feltro clássico dentro da moldura da casa */
-.domino .damas-table, .vinteum-table, .paciencia-table {
+.domino .damas-table, .vinteum-table {
   outline: 1px solid var(--gold-border); outline-offset: -18px;
 }
 .sinuca-table { border: 1px solid var(--gold-border); box-shadow: inset 0 0 0 1px #000, inset 0 1px 0 #d9b66d33, 0 30px 70px #00000090; }
@@ -977,8 +952,8 @@ span.pac-slot { cursor: default; }
 .velha-table { border: 1px solid var(--gold-border); box-shadow: inset 0 0 0 1px #000, inset 0 1px 0 #d9b66d33, 0 30px 70px #00000090; }
 .velha-board { outline: 2px solid #d9b66d66; outline-offset: -8px; }
 
-/* 21 e Paciência: cartas com presença sobre o feltro */
-.card21, .pac-card { box-shadow: 0 12px 24px #00000090, inset 0 0 0 3px #ffffff, inset 0 0 0 4px #d9b66d55; }
+/* 21: cartas com presença sobre o feltro */
+.card21 { box-shadow: 0 12px 24px #00000090, inset 0 0 0 3px #ffffff, inset 0 0 0 4px #d9b66d55; }
 .vinteum-badge { box-shadow: inset 0 0 0 3px #00000040, 0 0 22px #e7c77f44; }
 
 /* Snake: campo escuro da casa, cobrinha dourada */
@@ -1013,11 +988,11 @@ span.pac-slot { cursor: default; }
   .damas-top { padding: 12px; }
   .damas-heading h2 { font-size: 25px; }
   .damas-player { padding: 8px 10px !important; }
-  .domino .damas-table, .vinteum-table, .paciencia-table { outline-offset: -11px; }
+  .domino .damas-table, .vinteum-table { outline-offset: -11px; }
 }
 
 /* Capas como imagem gerada: emblema inteiro visível sobre preto */
-.game-art { aspect-ratio: 1 / 1; background: #000; }
+.game-art { height: auto; aspect-ratio: 1 / 1; background: #000; }
 .game-cover { object-fit: contain; background: #000; }
 .modal-cover { background: #000; }
 .modal-cover .game-cover { aspect-ratio: auto; width: 100%; max-height: 420px; }
