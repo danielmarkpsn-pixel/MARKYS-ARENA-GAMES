@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Pause, Play, RotateCcw } from 'lucide-react';
 import GameHud from './GameHud';
-import { createSnake, intervalForScore, setDirection, stepSnake, type Dir, type SnakeState } from './snakeEngine';
+import { createSnake, intervalForScore, setDirection, stepSnake, type Dir, type Pt, type SnakeState } from './snakeEngine';
 
 const SIZE = 20;
 const RECORD_KEY = 'markys-snake-recorde';
@@ -9,6 +9,9 @@ const KEY_DIRS: Record<string, Dir> = {
   ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
   w: 'up', s: 'down', a: 'left', d: 'right', W: 'up', S: 'down', A: 'left', D: 'right',
 };
+const DIR_ANGLE: Record<Dir, number> = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 };
+
+type XY = { x: number; y: number };
 
 export default function Snake({ onBack }: { onBack: () => void }) {
   const [state, setState] = useState<SnakeState>(() => createSnake(SIZE, SIZE));
@@ -18,21 +21,40 @@ export default function Snake({ onBack }: { onBack: () => void }) {
   });
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const touchRef = useRef<{ x: number; y: number } | null>(null);
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  const runningRef = useRef(running);
+  runningRef.current = running;
+  const prevSnakeRef = useRef<Pt[] | null>(null);
+  const stepStartedRef = useRef(0);
+  const stepIntervalRef = useRef(180);
+  const fieldColorsRef = useRef<{ a: string; b: string } | null>(null);
   const over = !state.alive || state.won;
 
   const turn = useCallback((dir: Dir) => {
     setState(s => (s.alive && !s.won ? setDirection(s, dir) : s));
-    setRunning(r => r || true);
+    setRunning(true);
   }, []);
 
   const restart = useCallback(() => {
+    prevSnakeRef.current = null;
     setState(createSnake(SIZE, SIZE));
     setRunning(false);
   }, []);
 
   useEffect(() => {
     if (!running || over) return;
-    const timer = window.setTimeout(() => setState(s => stepSnake(s)), intervalForScore(state.score));
+    const interval = intervalForScore(state.score);
+    const timer = window.setTimeout(() => {
+      const current = stateRef.current;
+      const next = stepSnake(current);
+      if (next.snake !== current.snake) {
+        prevSnakeRef.current = current.snake;
+        stepStartedRef.current = performance.now();
+        stepIntervalRef.current = interval;
+      }
+      setState(next);
+    }, interval);
     return () => window.clearTimeout(timer);
   }, [running, over, state]);
 
@@ -54,61 +76,68 @@ export default function Snake({ onBack }: { onBack: () => void }) {
   }, [turn, over]);
 
   useEffect(() => {
+    let raf = 0;
+    const frame = (now: number) => {
+      draw(now);
+      raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
+    // draw lê tudo de refs; o loop é único durante a tela.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const interpolatedPoints = (now: number, cell: number): XY[] => {
+    const current = stateRef.current.snake;
+    const prev = prevSnakeRef.current;
+    const center = (p: Pt): XY => ({ x: (p.x + 0.5) * cell, y: (p.y + 0.5) * cell });
+    if (!runningRef.current || !prev || !stateRef.current.alive) return current.map(center);
+    const t = Math.min(1, Math.max(0, (now - stepStartedRef.current) / stepIntervalRef.current));
+    const aligned = current.map((_, i) => prev[Math.min(i, prev.length - 1)]);
+    return current.map((p, i) => {
+      const a = center(aligned[i]);
+      const b = center(p);
+      return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+    });
+  };
+
+  const draw = (now: number) => {
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext('2d');
     if (!canvas || !ctx) return;
+    const s = stateRef.current;
     const cell = canvas.width / SIZE;
-    const styles = getComputedStyle(canvas);
-    const fieldA = styles.getPropertyValue('--snk-field-a').trim() || '#9ccb5e';
-    const fieldB = styles.getPropertyValue('--snk-field-b').trim() || '#8fbf52';
+    if (!fieldColorsRef.current) {
+      const styles = getComputedStyle(canvas);
+      fieldColorsRef.current = {
+        a: styles.getPropertyValue('--snk-field-a').trim() || '#9ccb5e',
+        b: styles.getPropertyValue('--snk-field-b').trim() || '#8fbf52',
+      };
+    }
+    const { a: fieldA, b: fieldB } = fieldColorsRef.current;
     for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
       ctx.fillStyle = (x + y) % 2 ? fieldA : fieldB;
       ctx.fillRect(x * cell, y * cell, cell, cell);
     }
-    // maçã
-    const fx = (state.food.x + 0.5) * cell, fy = (state.food.y + 0.58) * cell;
-    ctx.fillStyle = '#d23b2e';
-    ctx.beginPath(); ctx.arc(fx, fy, cell * 0.36, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#5a3a1e'; ctx.lineWidth = cell * 0.09; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(fx, fy - cell * 0.3); ctx.quadraticCurveTo(fx + cell * 0.08, fy - cell * 0.48, fx + cell * 0.2, fy - cell * 0.52); ctx.stroke();
-    ctx.fillStyle = '#2e7d32';
-    ctx.beginPath(); ctx.ellipse(fx + cell * 0.24, fy - cell * 0.42, cell * 0.18, cell * 0.09, -0.6, 0, Math.PI * 2); ctx.fill();
-    // cobrinha
-    state.snake.forEach((p, i) => {
-      const t = i / Math.max(1, state.snake.length - 1);
-      ctx.fillStyle = i === 0 ? '#e7c77f' : `rgb(${217 - t * 110}, ${182 - t * 60}, ${109 - t * 50})`;
-      const inset = i === 0 ? cell * 0.04 : cell * (0.08 + t * 0.1);
-      ctx.beginPath();
-      ctx.roundRect(p.x * cell + inset, p.y * cell + inset, cell - inset * 2, cell - inset * 2, cell * 0.32);
-      ctx.fill();
-    });
-    const head = state.snake[0];
-    const eye = cell * 0.09;
-    const off = { right: [0.62, 0.3, 0.62, 0.7], left: [0.38, 0.3, 0.38, 0.7], up: [0.3, 0.38, 0.7, 0.38], down: [0.3, 0.62, 0.7, 0.62] }[state.dir];
-    ctx.fillStyle = '#fff';
-    ctx.beginPath(); ctx.arc((head.x + off[0]) * cell, (head.y + off[1]) * cell, eye * 1.5, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc((head.x + off[2]) * cell, (head.y + off[3]) * cell, eye * 1.5, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#171106';
-    ctx.beginPath(); ctx.arc((head.x + off[0]) * cell, (head.y + off[1]) * cell, eye, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc((head.x + off[2]) * cell, (head.y + off[3]) * cell, eye, 0, Math.PI * 2); ctx.fill();
-  }, [state]);
 
-  const status = state.won ? 'Você venceu: a cobrinha tomou o campo inteiro!'
-    : !state.alive ? `Fim de jogo! Placar ${state.score}.`
-    : !running ? 'Toque numa direção ou aperte Jogar para começar.'
-    : 'Coma as maçãs e não bata nas paredes nem no próprio corpo.';
+    drawApple(ctx, (s.food.x + 0.5) * cell, (s.food.y + 0.54) * cell, cell);
+    drawSerpent(ctx, interpolatedPoints(now, cell), cell, s.dir, now, s.alive);
+  };
+
+  const status = state.won ? 'Você venceu'
+    : !state.alive ? 'Fim de jogo'
+    : !running ? 'Pausado' : '';
 
   return (
     <section className="damas snake game-screen">
       <GameHud title="Snake" onBack={onBack}>
         <span className="hud-score" aria-label={`Placar ${state.score}, recorde ${record}`}>{state.score}<small> / {record}</small></span>
-        {over
-          ? <button type="button" className="hud-btn" onClick={restart} aria-label="Jogar de novo" title="Jogar de novo"><RotateCcw size={18} /></button>
-          : <button type="button" className="hud-btn" onClick={() => setRunning(r => !r)} aria-label={running ? 'Pausar' : 'Jogar'} title={running ? 'Pausar' : 'Jogar'}>{running ? <Pause size={18} /> : <Play size={18} />}</button>}
+        {status && <span className="hud-status" role="status">{status}</span>}
+        {!over && <button type="button" className="hud-btn" onClick={() => setRunning(r => !r)} aria-label={running ? 'Pausar' : 'Jogar'} title={running ? 'Pausar' : 'Jogar'}>{running ? <Pause size={18} /> : <Play size={18} />}</button>}
         <button type="button" className="hud-btn" onClick={restart} aria-label="Nova partida" title="Nova partida"><RotateCcw size={18} /></button>
       </GameHud>
       <div className="damas-table snake-table">
-        <canvas ref={canvasRef} className="snake-canvas" width={560} height={560} aria-label="Campo do Snake"
+        <canvas ref={canvasRef} className="snake-canvas" width={800} height={800} aria-label="Campo do Snake"
           onTouchStart={e => { const t = e.touches[0]; touchRef.current = { x: t.clientX, y: t.clientY }; }}
           onTouchEnd={e => {
             const start = touchRef.current; touchRef.current = null;
@@ -118,7 +147,6 @@ export default function Snake({ onBack }: { onBack: () => void }) {
             if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
             turn(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'));
           }} />
-        <p className="game-status-line" role="status">{status}</p>
         <div className="snake-pad" aria-label="Direções">
           <span />
           <button className="secondary" aria-label="Para cima" onClick={() => turn('up')}><ArrowUp size={22} /></button>
@@ -130,4 +158,155 @@ export default function Snake({ onBack }: { onBack: () => void }) {
       </div>
     </section>
   );
+}
+
+function drawApple(ctx: CanvasRenderingContext2D, x: number, y: number, cell: number) {
+  ctx.save();
+  ctx.fillStyle = '#00000038';
+  ctx.beginPath(); ctx.ellipse(x, y + cell * 0.34, cell * 0.34, cell * 0.11, 0, 0, Math.PI * 2); ctx.fill();
+  const body = ctx.createRadialGradient(x - cell * 0.14, y - cell * 0.16, cell * 0.05, x, y, cell * 0.46);
+  body.addColorStop(0, '#ff8a76'); body.addColorStop(0.42, '#e23b2e'); body.addColorStop(1, '#8f140d');
+  ctx.fillStyle = body;
+  ctx.beginPath();
+  ctx.moveTo(x, y - cell * 0.25);
+  ctx.bezierCurveTo(x - cell * 0.1, y - cell * 0.42, x - cell * 0.42, y - cell * 0.3, x - cell * 0.4, y + cell * 0.02);
+  ctx.bezierCurveTo(x - cell * 0.38, y + cell * 0.34, x - cell * 0.14, y + cell * 0.44, x, y + cell * 0.38);
+  ctx.bezierCurveTo(x + cell * 0.14, y + cell * 0.44, x + cell * 0.38, y + cell * 0.34, x + cell * 0.4, y + cell * 0.02);
+  ctx.bezierCurveTo(x + cell * 0.42, y - cell * 0.3, x + cell * 0.1, y - cell * 0.42, x, y - cell * 0.25);
+  ctx.fill();
+  ctx.fillStyle = '#ffffffb8';
+  ctx.beginPath(); ctx.ellipse(x - cell * 0.17, y - cell * 0.12, cell * 0.08, cell * 0.15, -0.55, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#5a3a1e'; ctx.lineWidth = cell * 0.08; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x, y - cell * 0.28);
+  ctx.quadraticCurveTo(x + cell * 0.05, y - cell * 0.46, x + cell * 0.18, y - cell * 0.52); ctx.stroke();
+  ctx.fillStyle = '#2e8b3a';
+  ctx.beginPath(); ctx.ellipse(x + cell * 0.27, y - cell * 0.42, cell * 0.19, cell * 0.09, -0.55, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+function drawSerpent(ctx: CanvasRenderingContext2D, pts: XY[], cell: number, dir: Dir, now: number, alive: boolean) {
+  if (pts.length === 0) return;
+  const widthAt = (i: number) => {
+    const t = pts.length <= 1 ? 0 : i / (pts.length - 1);
+    return cell * (0.84 - 0.62 * Math.pow(t, 0.82));
+  };
+
+  // Sombra contínua sob o corpo.
+  ctx.save();
+  ctx.translate(cell * 0.07, cell * 0.1);
+  strokeBody(ctx, pts, widthAt, () => '#173d1e55');
+  ctx.restore();
+
+  // Corpo ligado, afunilando da cabeça para a cauda.
+  strokeBody(ctx, pts, widthAt, i => {
+    const t = pts.length <= 1 ? 0 : i / (pts.length - 1);
+    const r = Math.round(238 - t * 92);
+    const g = Math.round(196 - t * 66);
+    const b = Math.round(105 - t * 48);
+    return `rgb(${r},${g},${b})`;
+  });
+
+  // Brilho dorsal e escamas douradas sobre o corpo.
+  ctx.save();
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (let i = pts.length - 2; i >= 0; i--) {
+    const a = pts[i + 1], b = pts[i];
+    const angle = Math.atan2(b.y - a.y, b.x - a.x);
+    const nx = Math.cos(angle - Math.PI / 2), ny = Math.sin(angle - Math.PI / 2);
+    const w = widthAt(i);
+    ctx.strokeStyle = '#fff0bd88';
+    ctx.lineWidth = Math.max(1.4, w * 0.16);
+    ctx.beginPath();
+    ctx.moveTo(a.x + nx * w * 0.18, a.y + ny * w * 0.18);
+    ctx.lineTo(b.x + nx * w * 0.18, b.y + ny * w * 0.18);
+    ctx.stroke();
+
+    if (i > 0) {
+      const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+      ctx.strokeStyle = '#7a551f66';
+      ctx.lineWidth = Math.max(1, cell * 0.035);
+      for (const side of [-0.2, 0.2]) {
+        ctx.beginPath();
+        ctx.arc(mx + nx * w * side, my + ny * w * side, w * 0.2, angle + Math.PI * 0.15, angle + Math.PI * 0.85);
+        ctx.stroke();
+      }
+    }
+  }
+  ctx.restore();
+
+  drawTail(ctx, pts, cell);
+  drawHead(ctx, pts, cell, dir, now, alive);
+}
+
+function strokeBody(ctx: CanvasRenderingContext2D, pts: XY[], widthAt: (i: number) => number, colorAt: (i: number) => string) {
+  ctx.save();
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (let i = pts.length - 2; i >= 0; i--) {
+    ctx.strokeStyle = colorAt(i);
+    ctx.lineWidth = (widthAt(i) + widthAt(i + 1)) / 2;
+    ctx.beginPath();
+    ctx.moveTo(pts[i + 1].x, pts[i + 1].y);
+    ctx.lineTo(pts[i].x, pts[i].y);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawTail(ctx: CanvasRenderingContext2D, pts: XY[], cell: number) {
+  if (pts.length < 2) return;
+  const tail = pts[pts.length - 1];
+  const before = pts[pts.length - 2];
+  const angle = Math.atan2(tail.y - before.y, tail.x - before.x);
+  const px = Math.cos(angle + Math.PI / 2), py = Math.sin(angle + Math.PI / 2);
+  const half = cell * 0.11;
+  ctx.fillStyle = '#8f6428';
+  ctx.beginPath();
+  ctx.moveTo(tail.x + px * half, tail.y + py * half);
+  ctx.lineTo(tail.x + Math.cos(angle) * cell * 0.42, tail.y + Math.sin(angle) * cell * 0.42);
+  ctx.lineTo(tail.x - px * half, tail.y - py * half);
+  ctx.closePath(); ctx.fill();
+}
+
+function drawHead(ctx: CanvasRenderingContext2D, pts: XY[], cell: number, dir: Dir, now: number, alive: boolean) {
+  const head = pts[0];
+  const neck = pts[1] ?? head;
+  const angle = Math.hypot(head.x - neck.x, head.y - neck.y) > 0.5
+    ? Math.atan2(head.y - neck.y, head.x - neck.x)
+    : DIR_ANGLE[dir];
+  const fx = Math.cos(angle), fy = Math.sin(angle);
+  const px = Math.cos(angle + Math.PI / 2), py = Math.sin(angle + Math.PI / 2);
+
+  // Língua bifurcada, piscando em intervalos.
+  if (alive && now % 1100 < 300) {
+    const baseX = head.x + fx * cell * 0.48, baseY = head.y + fy * cell * 0.48;
+    const tipX = head.x + fx * cell * 0.82, tipY = head.y + fy * cell * 0.82;
+    ctx.strokeStyle = '#c92f45'; ctx.lineWidth = Math.max(1.6, cell * 0.055); ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(baseX, baseY); ctx.lineTo(tipX, tipY);
+    ctx.lineTo(tipX + fx * cell * 0.16 + px * cell * 0.11, tipY + fy * cell * 0.16 + py * cell * 0.11);
+    ctx.moveTo(tipX, tipY);
+    ctx.lineTo(tipX + fx * cell * 0.16 - px * cell * 0.11, tipY + fy * cell * 0.16 - py * cell * 0.11);
+    ctx.stroke();
+  }
+
+  const grad = ctx.createRadialGradient(
+    head.x - fx * cell * 0.12 - px * cell * 0.12, head.y - fy * cell * 0.12 - py * cell * 0.12, cell * 0.05,
+    head.x, head.y, cell * 0.58,
+  );
+  grad.addColorStop(0, '#fff0bd'); grad.addColorStop(0.48, '#e7c77f'); grad.addColorStop(1, '#a67c35');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.ellipse(head.x + fx * cell * 0.08, head.y + fy * cell * 0.08, cell * 0.52, cell * 0.42, angle, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#7a551f88'; ctx.lineWidth = Math.max(1, cell * 0.035); ctx.stroke();
+
+  for (const side of [-1, 1]) {
+    const ex = head.x + fx * cell * 0.2 + px * side * cell * 0.23;
+    const ey = head.y + fy * cell * 0.2 + py * side * cell * 0.23;
+    ctx.fillStyle = '#fffdf4';
+    ctx.beginPath(); ctx.arc(ex, ey, cell * 0.13, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#171106';
+    ctx.beginPath(); ctx.arc(ex + fx * cell * 0.045, ey + fy * cell * 0.045, alive ? cell * 0.065 : cell * 0.045, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(ex + fx * cell * 0.025 - px * side * cell * 0.025, ey + fy * cell * 0.025 - py * side * cell * 0.025, cell * 0.022, 0, Math.PI * 2); ctx.fill();
+  }
 }
