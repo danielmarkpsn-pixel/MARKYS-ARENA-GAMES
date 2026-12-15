@@ -137,50 +137,89 @@ function WoodVeins({ d, opacity = 0.35 }: { d: string[]; opacity?: number }) {
 function Scene({ id, p, accent }: { id: string; p: string; accent: string }) {
   switch (id) {
     case 'chess': return (<g>
-      <polygon points="58,0 142,0 186,140 14,140" fill="#f7e3ae" opacity="0.1" />
-      <PerspectiveBoard light="#f7f1de" dark="#262626" top={92} />
-      <rect y="88" width="200" height="5" fill="#332507" opacity="0.55" />
-      {/* rei claro, protagonista */}
-      <g stroke={INK} strokeWidth="2" strokeLinejoin="round">
-        <ellipse cx="76" cy="122" rx="30" ry="7" fill="#000000" opacity="0.45" stroke="none" />
-        <path d="M52 122 h48 l-4-10 H56 z" fill={`url(#${p}-ivory)`} />
-        <path d="M58 112 c-2-16 4-24 10-32 h16 c6 8 12 16 10 32 z" fill={`url(#${p}-ivory)`} />
-        <rect x="60" y="74" width="32" height="8" rx="3" fill={GOLD} />
-        <path d="M62 74 c-4-12 2-20 8-24 l6 7 6-7 c6 4 12 12 8 24 z" fill={`url(#${p}-ivory)`} />
-        <path d="M76 30 v16 M68 37 h16" stroke={GOLD_D} strokeWidth="4.5" strokeLinecap="round" fill="none" />
-        <path d="M64 84 c3 8 3 16 1 24" fill="none" stroke="#b08d35" strokeWidth="2.4" />
+      {/* tabuleiro quadriculado branco/preto ocupando a metade inferior */}
+      <polygon points="24,80 176,80 198,140 2,140" fill="#332507" stroke="#b08d35" strokeWidth="2" />
+      <PerspectiveBoard light="#f7f1de" dark="#141414" top={84} bottom={138} insetTop={30} insetBottom={-8} rows={4} cols={8} />
+      <polygon points="58,0 142,0 178,84 22,84" fill="#f7e3ae" opacity="0.09" />
+      {/* torre preta ao fundo, ameias bem visíveis */}
+      <g stroke="#b08d35" strokeWidth="2" strokeLinejoin="round">
+        <ellipse cx="30" cy="120" rx="20" ry="5" fill="#000000" opacity="0.5" stroke="none" />
+        <path d="M16 72 V50 h7 v8 h3.5 v-8 h7 v8 h3.5 v-8 h7 V72 z" fill="#141414" />
+        <rect x="14" y="72" width="32" height="7" rx="2.5" fill="#9c7a26" />
+        <path d="M19 79 h22 l3 29 H16 z" fill="#1c1c1c" />
+        <path d="M12 120 h36 l-3-12 H15 z" fill="#141414" />
+        <path d="M24 84 v20 M36 84 v20" stroke="#e7c77f" strokeOpacity="0.55" strokeWidth="2" fill="none" />
       </g>
-      {/* cavalo escuro */}
-      <g stroke="#241a04" strokeWidth="2" strokeLinejoin="round">
-        <ellipse cx="140" cy="124" rx="26" ry="6" fill="#000000" opacity="0.5" stroke="none" />
-        <path d="M120 124 l5-20 c-4-7-2-16 5-22 l11-22 c2-5 9-6 12-1 l4-9 6 10 c11 6 18 17 17 30 l-1 9-16-4 c-5 6-7 13-5 19 l5 10 z" fill={`url(#${p}-ebony)`} />
-        <rect x="114" y="122" width="54" height="8" rx="3" fill={GOLD_D} />
-        <circle cx="147" cy="66" r="3" fill={GOLD} stroke="none" />
-        <path d="M130 82 c7 5 9 14 5 22 M152 58 c6 6 9 14 8 23" fill="none" stroke={GOLD} strokeOpacity="0.55" strokeWidth="2.4" />
+      {/* rainha branca: coroa de pontas com esferas douradas */}
+      <g stroke="#332507" strokeWidth="2" strokeLinejoin="round">
+        <ellipse cx="68" cy="126" rx="28" ry="6" fill="#000000" opacity="0.5" stroke="none" />
+        <path d="M48 56 L44 30 L56 44 L68 24 L80 44 L92 30 L88 56 z" fill="#fffaf0" />
+        <circle cx="44" cy="27" r="4" fill="#e7c77f" /><circle cx="68" cy="20" r="4.6" fill="#e7c77f" /><circle cx="92" cy="27" r="4" fill="#e7c77f" />
+        <rect x="46" y="56" width="44" height="9" rx="3.5" fill="#e7c77f" />
+        <path d="M52 65 c-1 14 2 24 6 34 H78 c4-10 7-20 6-34 z" fill="#fffaf0" />
+        <path d="M60 70 c-1 10 0 19 2 27 M76 70 c1 10 0 19-2 27" fill="none" stroke="#b08d35" strokeWidth="2.2" />
+        <rect x="50" y="99" width="36" height="7" rx="3" fill="#e7c77f" />
+        <path d="M44 126 h48 l-4-20 H48 z" fill="#fffaf0" />
       </g>
-      {/* peão ao fundo */}
-      <g stroke={INK} strokeWidth="1.8" opacity="0.92">
-        <circle cx="112" cy="66" r="8" fill={`url(#${p}-ivory)`} />
-        <path d="M103 92 c1-10 4-14 9-14 s8 4 9 14 z" fill={`url(#${p}-ivory)`} />
-        <rect x="100" y="92" width="24" height="5" rx="2" fill={GOLD_D} />
+      {/* rei preto: cruz dourada no topo, o mais alto da cena */}
+      <g stroke="#b08d35" strokeWidth="2" strokeLinejoin="round">
+        <ellipse cx="124" cy="128" rx="28" ry="6" fill="#000000" opacity="0.55" stroke="none" />
+        <path d="M124 6 v20 M114 13 h20" stroke="#e7c77f" strokeWidth="5.5" strokeLinecap="round" fill="none" />
+        <path d="M104 58 c0-20 8-30 20-30 s20 10 20 30 l-4 8 h-32 z" fill="#141414" />
+        <path d="M112 40 c2-6 6-9 12-9" fill="none" stroke="#e7c77f" strokeOpacity="0.7" strokeWidth="2.4" strokeLinecap="round" />
+        <rect x="102" y="66" width="44" height="9" rx="3.5" fill="#9c7a26" />
+        <path d="M108 75 c-1 12 1 21 4 30 h24 c3-9 5-18 4-30 z" fill="#1c1c1c" />
+        <path d="M116 80 c-1 8 0 16 2 23 M132 80 c1 8 0 16-2 23" fill="none" stroke="#e7c77f" strokeOpacity="0.55" strokeWidth="2.2" />
+        <rect x="106" y="105" width="36" height="7" rx="3" fill="#9c7a26" />
+        <path d="M100 128 h48 l-4-16 h-40 z" fill="#141414" />
+      </g>
+      {/* cavalo branco de perfil, focinho e crina bem desenhados */}
+      <g stroke="#332507" strokeWidth="2" strokeLinejoin="round">
+        <ellipse cx="166" cy="130" rx="24" ry="5.5" fill="#000000" opacity="0.5" stroke="none" />
+        <path d="M150 122 l3-18 c-6-3-9-10-6-16 l-9-8 c-3-3-1-8 3-8 l13 1 5-17 7 12 c10 4 17 14 18 26 l1 16-15-5 c-3 5-4 11-2 17 z" fill="#fffaf0" />
+        <path d="M166 68 c7 5 11 13 12 22 M160 62 c8 4 14 12 16 22" fill="none" stroke="#b08d35" strokeWidth="2.4" />
+        <circle cx="159" cy="71" r="2.8" fill="#0d0d0d" stroke="none" />
+        <circle cx="142" cy="82" r="1.8" fill="#86651a" stroke="none" />
+        <path d="M140 88 q6 3 11 1" fill="none" stroke="#b08d35" strokeWidth="2" strokeLinecap="round" />
+        <rect x="144" y="122" width="46" height="8" rx="3" fill="#e7c77f" />
       </g>
     </g>);
     case 'checkers': return (<g>
-      <PerspectiveBoard light="#efe7d2" dark="#333333" top={80} />
-      <WoodVeins d={['M8 104 C60 98 140 108 194 100', 'M4 124 C70 116 130 128 198 120', 'M30 88 C80 84 130 90 176 86']} opacity={0.28} />
-      {([['#fffaf0', '#e6dfcc', '#86651a', 62, 108, 27, true], ['#262626', '#141414', '#b08d35', 132, 100, 25, false],
-         ['#fffaf0', '#e6dfcc', '#86651a', 98, 76, 19, false], ['#262626', '#141414', '#b08d35', 158, 66, 16, true]] as const).map(([a, b, s, x, y, r, crown], i) => (
+      {/* tabuleiro quadriculado bem visível sob as peças */}
+      <polygon points="18,62 182,62 198,140 2,140" fill="#332507" stroke="#b08d35" strokeWidth="2" />
+      <PerspectiveBoard light="#f7f1de" dark="#141414" top={66} bottom={138} insetTop={24} insetBottom={-10} rows={4} cols={8} />
+      {/* peças soltas ao fundo */}
+      {([['#fffaf0', '#e6dfcc', '#86651a', 44, 74, 19], ['#262626', '#141414', '#b08d35', 156, 70, 18]] as const).map(([a, b, s, x, y, r], i) => (
         <g key={i}>
-          <ellipse cx={x} cy={y + r * 0.42} rx={r * 1.06} ry={r * 0.4} fill="#000000" opacity="0.45" />
-          <ellipse cx={x} cy={y + r * 0.3} rx={r} ry={r * 0.44} fill={b} stroke={s} strokeWidth="1.6" />
-          <ellipse cx={x} cy={y + r * 0.16} rx={r} ry={r * 0.44} fill={b} stroke={s} strokeWidth="1.2" opacity="0.85" />
-          <ellipse cx={x} cy={y} rx={r} ry={r * 0.46} fill={a} stroke={s} strokeWidth="2" />
-          <ellipse cx={x} cy={y} rx={r * 0.68} ry={r * 0.3} fill="none" stroke={s} strokeWidth="2" opacity="0.75" />
-          <ellipse cx={x} cy={y} rx={r * 0.4} ry={r * 0.17} fill="none" stroke={s} strokeWidth="1.6" opacity="0.6" />
-          <ellipse cx={x - r * 0.34} cy={y - r * 0.2} rx={r * 0.34} ry={r * 0.13} fill="#ffffff" opacity="0.4" />
-          {crown && <path d={`M${x - 9} ${y + 3} l3-9 6 7 6-7 3 9 z`} fill={GOLD} stroke={GOLD_D} strokeWidth="1" />}
+          <ellipse cx={x} cy={y + r * 0.5} rx={r * 1.05} ry={r * 0.36} fill="#000000" opacity="0.45" />
+          <ellipse cx={x} cy={y + r * 0.28} rx={r} ry={r * 0.44} fill={b} stroke={s} strokeWidth="1.8" />
+          <ellipse cx={x} cy={y} rx={r} ry={r * 0.46} fill={a} stroke={s} strokeWidth="2.2" />
+          <ellipse cx={x} cy={y} rx={r * 0.66} ry={r * 0.29} fill="none" stroke={s} strokeWidth="2.2" />
+          <ellipse cx={x} cy={y} rx={r * 0.38} ry={r * 0.16} fill="none" stroke={s} strokeWidth="1.8" opacity="0.7" />
         </g>
       ))}
+      {/* pilha branca na frente, com coroa dourada de dama */}
+      <g>
+        <ellipse cx="60" cy="128" rx="38" ry="9" fill="#000000" opacity="0.5" />
+        {[15, 7.5, 0].map((dy, i) => (
+          <ellipse key={i} cx="60" cy={104 + dy} rx="34" ry="15" fill={i === 2 ? '#fffaf0' : '#e6dfcc'} stroke="#86651a" strokeWidth="2.2" />
+        ))}
+        <ellipse cx="60" cy="104" rx="23" ry="9.6" fill="none" stroke="#86651a" strokeWidth="2.6" />
+        <ellipse cx="60" cy="104" rx="13" ry="5.2" fill="none" stroke="#b08d35" strokeWidth="2.2" />
+        <path d="M46 110 l3-17 11 11 11-11 3 17 z" fill="#e7c77f" stroke="#57400c" strokeWidth="1.8" strokeLinejoin="round" /><circle cx="49" cy="90" r="2.6" fill="#e7c77f" stroke="#57400c" /><circle cx="71" cy="90" r="2.6" fill="#e7c77f" stroke="#57400c" />
+        <ellipse cx="46" cy="97" rx="11" ry="4" fill="#ffffff" opacity="0.55" transform="rotate(-14 46 97)" />
+      </g>
+      {/* pilha preta na frente */}
+      <g>
+        <ellipse cx="140" cy="126" rx="36" ry="9" fill="#000000" opacity="0.55" />
+        {[12, 4.5, -3].map((dy, i) => (
+          <ellipse key={i} cx="140" cy={104 + dy} rx="32" ry="14" fill={i === 2 ? '#262626' : '#141414'} stroke="#b08d35" strokeWidth="2.2" />
+        ))}
+        <ellipse cx="140" cy="101" rx="21" ry="8.8" fill="none" stroke="#e7c77f" strokeWidth="2.6" />
+        <ellipse cx="140" cy="101" rx="12" ry="4.8" fill="none" stroke="#b08d35" strokeWidth="2.2" />
+        <path d="M127 107 l2.8-16 10.2 10 10.2-10 2.8 16 z" fill="#e7c77f" stroke="#57400c" strokeWidth="1.8" strokeLinejoin="round" /><circle cx="129.8" cy="88" r="2.4" fill="#e7c77f" stroke="#57400c" /><circle cx="150.2" cy="88" r="2.4" fill="#e7c77f" stroke="#57400c" />
+        <ellipse cx="127" cy="94" rx="10" ry="3.6" fill="#ffffff" opacity="0.28" transform="rotate(-14 127 94)" />
+      </g>
     </g>);
     case 'domino': return (<g>
       <ellipse cx="100" cy="72" rx="96" ry="58" fill="#ffffff" opacity="0.07" />
@@ -263,59 +302,73 @@ function Scene({ id, p, accent }: { id: string; p: string; accent: string }) {
       ))}
     </g>);
     case 'sinuca': return (<g>
-      <polygon points="16,38 184,38 198,122 2,122" fill={`url(#${p}-wood)`} stroke="#332507" strokeWidth="2.5" />
-      <polygon points="30,48 170,48 180,112 20,112" fill="#141414" stroke="#141414" strokeWidth="2" />
-      <polygon points="30,48 170,48 180,112 20,112" fill={`url(#${p}-felt)`} />
-      <line x1="62" y1="50" x2="56" y2="110" stroke="#ffffff55" strokeWidth="1.6" />
-      <path d="M56 80 a24 24 0 0 1 4-30" fill="none" stroke="#ffffff55" strokeWidth="1.6" />
-      {[[26, 46], [100, 45], [174, 46], [18, 114], [100, 115], [182, 114]].map(([x, y], i) => (
-        <g key={i}><circle cx={x} cy={y} r="8" fill="#070707" stroke={GOLD} strokeWidth="2.2" />
-          <circle cx={x} cy={y} r="4.6" fill="#0d0d0d" /></g>
+      {/* mesa inteira em perspectiva leve: tabela, feltro e 6 caçapas */}
+      <polygon points="12,28 188,28 197,120 3,120" fill={`url(#${p}-wood)`} stroke="#332507" strokeWidth="2.5" />
+      <polygon points="12,28 188,28 197,120 3,120" fill="none" stroke="#e7c77f" strokeOpacity="0.65" strokeWidth="1.6" />
+      <polygon points="27,41 173,41 181,107 19,107" fill="#141414" stroke="#070707" strokeWidth="2" />
+      <polygon points="27,41 173,41 181,107 19,107" fill={`url(#${p}-felt)`} />
+      <polygon points="27,41 173,41 181,107 19,107" fill="none" stroke="#b08d35" strokeOpacity="0.8" strokeWidth="1.6" />
+      <line x1="66" y1="42" x2="62" y2="106" stroke="#ffffff" strokeOpacity="0.35" strokeWidth="1.6" />
+      <path d="M64 92 a18 18 0 0 1 1-36" fill="none" stroke="#ffffff" strokeOpacity="0.35" strokeWidth="1.6" />
+      {/* losangos dourados nas tabelas */}
+      {[[62, 34.5], [100, 34.5], [138, 34.5], [58, 113.5], [100, 113.5], [142, 113.5]].map(([x, y], i) => (
+        <path key={i} d={`M${x} ${y - 3.4} L${x + 3.4} ${y} L${x} ${y + 3.4} L${x - 3.4} ${y} z`} fill="#e7c77f" />
       ))}
-      <PoolBall x={66} y={80} r={9} color="#ffffff" />
-      <circle cx="69" cy="76" r="1.8" fill="#9c7a26" />
-      <PoolBall x={126} y={80} r={9} color="#c4a24a" n={1} />
-      <PoolBall x={143} y={70} r={9} color="#262626" n={10} stripe />
-      <PoolBall x={143} y={90} r={9} color="#f7f1de" n={3} />
-      <PoolBall x={159} y={60} r={9} color="#b08d35" n={12} stripe />
-      <PoolBall x={159} y={80} r={9} color="#070707" n={8} />
-      <PoolBall x={159} y={100} r={9} color="#454545" n={13} stripe />
+      {[[27, 41], [100, 39], [173, 41], [19, 107], [100, 109], [181, 107]].map(([x, y], i) => (
+        <g key={i}><circle cx={x} cy={y} r="8.6" fill="#070707" stroke="#e7c77f" strokeWidth="2.4" />
+          <circle cx={x} cy={y} r="5" fill="#000000" /></g>
+      ))}
+      {/* triângulo de bolas numeradas */}
+      <PoolBall x={124} y={74} r={8.6} color="#c4a24a" n={1} />
+      <PoolBall x={139} y={65.5} r={8.6} color="#262626" n={9} stripe />
+      <PoolBall x={139} y={82.5} r={8.6} color="#f7f1de" n={3} />
+      <PoolBall x={154} y={57} r={8.6} color="#b08d35" n={11} stripe />
+      <PoolBall x={154} y={74} r={8.6} color="#070707" n={8} />
+      <PoolBall x={154} y={91} r={8.6} color="#454545" n={5} />
+      {/* bola branca e linha de mira */}
+      <path d="M60 73 L114 74" stroke="#ffffff" strokeWidth="1.8" strokeDasharray="4.5 4" opacity="0.85" />
+      <PoolBall x={50} y={74} r={8.6} color="#ffffff" />
+      <circle cx="53" cy="70" r="1.7" fill="#9c7a26" />
+      {/* taco mirando na bola branca */}
       <g strokeLinecap="round">
-        <path d="M6 132 L58 88" stroke="#d9b66d" strokeWidth="5" />
-        <path d="M6 132 L30 112" stroke="#45320a" strokeWidth="7.5" />
-        <path d="M52 93 L58 88" stroke="#f7e3ae" strokeWidth="5" />
+        <path d="M4 134 L42 82" stroke="#d9b66d" strokeWidth="5.5" />
+        <path d="M4 134 L22 110" stroke="#332507" strokeWidth="8" />
+        <path d="M36 90 L42 82" stroke="#fffaf0" strokeWidth="5.5" />
       </g>
-      <path d="M74 78 L118 79" stroke="#ffffff" strokeWidth="1.6" strokeDasharray="4 4" opacity="0.75" />
     </g>);
     case 'snake': return (<g>
+      {/* campo quadriculado escuro e discreto */}
       {[0, 1, 2, 3, 4, 5].map(r => [0, 1, 2, 3, 4, 5, 6, 7].map(c => (
-        <rect key={`${r}-${c}`} x={c * 25} y={r * 24 - 2} width="25" height="24" fill={(r + c) % 2 ? '#1c1c1c' : '#0d0d0d'} />
+        <rect key={`${r}-${c}`} x={c * 25} y={r * 24 - 2} width="25" height="24" fill={(r + c) % 2 ? '#161616' : '#0d0d0d'} />
       )))}
-      <ellipse cx="100" cy="66" rx="100" ry="62" fill="#efe7d2" opacity="0.08" />
-      {[[30, 112], [52, 112], [74, 112], [74, 90], [74, 68], [96, 68], [118, 68], [118, 46], [140, 46]].map(([x, y], i, a) => (
-        <g key={i}>
-          <circle cx={x} cy={y + 4} r={13 - (a.length - i) * 0.55} fill="#000000" opacity="0.3" />
-          <circle cx={x} cy={y} r={13 - (a.length - i) * 0.55} fill={i % 2 ? '#9c7a26' : '#86651a'} stroke="#141414" strokeWidth="1.6" />
-          <ellipse cx={x - 3.5} cy={y - 4} rx="4.6" ry="2.8" fill="#efe7d2" opacity="0.65" transform={`rotate(-30 ${x - 3.5} ${y - 4})`} />
-        </g>
-      ))}
+      <ellipse cx="96" cy="70" rx="98" ry="60" fill="#e7c77f" opacity="0.08" />
+      {/* maçã branca com folha dourada, o alvo */}
+      <circle cx="170" cy="102" r="24" fill="#e7c77f" opacity="0.14" />
       <g>
-        <circle cx="152" cy="42" r="14.5" fill="#9c7a26" stroke="#141414" strokeWidth="2" />
-        <ellipse cx="147" cy="36" rx="5.4" ry="3.2" fill="#f7f1de" opacity="0.8" transform="rotate(-30 147 36)" />
-        <circle cx="157" cy="37" r="3.6" fill="#ffffff" /><circle cx="158" cy="37.6" r="1.9" fill="#0d0d0d" />
-        <circle cx="147" cy="33" r="3.2" fill="#ffffff" /><circle cx="148" cy="33.6" r="1.7" fill="#0d0d0d" />
-        <path d="M166 46 q9 1 12-4 M178 42 l5-4 M178 42 l6 1" stroke="#e7c77f" strokeWidth="2.4" fill="none" strokeLinecap="round" />
+        <ellipse cx="170" cy="120" rx="15" ry="4.6" fill="#000000" opacity="0.4" />
+        <path d="M170 92 c-3-4.4-13-4.4-16.4 3.2 c-3.2 8.6 4.4 20.8 11 20.8 c2.2 0 3.2-1.1 5.4-1.1 s3.2 1.1 5.4 1.1 c6.6 0 14.2-12.2 11-20.8 c-3.4-7.6-13.4-7.6-16.4-3.2z" fill="#fffaf0" stroke="#86651a" strokeWidth="2" />
+        <ellipse cx="161" cy="102" rx="4.4" ry="7.6" fill="#e6dfcc" opacity="0.8" transform="rotate(18 161 102)" />
+        <path d="M170 92 q1-8.6 7.6-12" stroke="#57400c" strokeWidth="3.2" fill="none" strokeLinecap="round" />
+        <path d="M177.6 80 q12-6.6 17.6 2.2 q-9.8 7.6-17.6-2.2z" fill="#d9b66d" stroke="#86651a" strokeWidth="1.4" />
       </g>
-      <g>
-        <ellipse cx="164" cy="106" rx="14" ry="4.6" fill="#000000" opacity="0.35" />
-        <path d="M164 88 c-3-4-12-4-15 3 c-3 8 4 19 10 19 c2 0 3-1 5-1 s3 1 5 1 c6 0 13-11 10-19 c-3-7-12-7-15-3z" fill="#fffaf0" stroke="#86651a" strokeWidth="1.8" />
-        <ellipse cx="156" cy="97" rx="4" ry="7" fill="#e6dfcc" opacity="0.75" transform="rotate(18 156 97)" />
-        <path d="M164 88 q1-8 7-11" stroke="#57400c" strokeWidth="3" fill="none" strokeLinecap="round" />
-        <path d="M171 77 q11-6 16 2 q-9 7-16-2z" fill="#d9b66d" stroke="#86651a" />
+      {/* serpente dourada: corpo longo em S, com sombra */}
+      <path d="M20 124 C52 128 62 106 50 90 C38 74 58 58 84 62 C110 66 114 46 140 40" fill="none" stroke="#000000" strokeOpacity="0.45" strokeWidth="19" strokeLinecap="round" transform="translate(0 5)" />
+      <path d="M14 130 L34 114 L38 134 z" fill="#9c7a26" stroke="#57400c" strokeWidth="1.6" strokeLinejoin="round" />
+      <path d="M20 124 C52 128 62 106 50 90 C38 74 58 58 84 62 C110 66 114 46 140 40" fill="none" stroke={`url(#${p}-gold)`} strokeWidth="18" strokeLinecap="round" />
+      {/* anéis de escamas ao longo do corpo */}
+      <path d="M20 124 C52 128 62 106 50 90 C38 74 58 58 84 62 C110 66 114 46 140 40" fill="none" stroke="#57400c" strokeOpacity="0.5" strokeWidth="18" strokeDasharray="2.6 10.4" />
+      <path d="M20 124 C52 128 62 106 50 90 C38 74 58 58 84 62 C110 66 114 46 140 40" fill="none" stroke="#fff3cf" strokeOpacity="0.55" strokeWidth="5" strokeLinecap="round" transform="translate(-2.5 -3.5)" />
+      {/* cabeça de serpente: focinho, olho, língua bífida */}
+      <g transform="rotate(-14 150 38)">
+        <ellipse cx="150" cy="38" rx="21" ry="12.5" fill={`url(#${p}-gold)`} stroke="#57400c" strokeWidth="2" />
+        <path d="M134 32 q8-6 18-5 M136 45 q9 5 19 3" fill="none" stroke="#86651a" strokeWidth="1.8" opacity="0.8" />
+        <ellipse cx="143" cy="31" rx="7" ry="3.4" fill="#fff3cf" opacity="0.75" transform="rotate(-18 143 31)" />
+        <circle cx="156" cy="33" r="4.6" fill="#ffffff" stroke="#57400c" strokeWidth="1.4" />
+        <ellipse cx="157.4" cy="33" rx="1.7" ry="3.4" fill="#0d0d0d" />
+        <circle cx="166" cy="41" r="1.7" fill="#57400c" />
+        <path d="M158 47 q8 2 13-2" fill="none" stroke="#57400c" strokeWidth="2" strokeLinecap="round" />
       </g>
-      {[[18, 128], [186, 22], [96, 128]].map(([x, y], i) => (
-        <path key={i} d={`M${x} ${y} q-2-10-7-13 M${x} ${y} q0-11 3-15 M${x} ${y} q3-9 9-12`} stroke="#9c7a26" strokeWidth="2.4" fill="none" strokeLinecap="round" opacity="0.8" />
-      ))}
+      <path d="M169 42 q10 3 17-1 M186 41 l7-6 M186 41 l8 2" fill="none" stroke="#fff3cf" strokeWidth="2.8" strokeLinecap="round" />
     </g>);
     case 'paciencia': return (<g>
       <ellipse cx="100" cy="66" rx="98" ry="60" fill="#ffffff" opacity="0.07" />
