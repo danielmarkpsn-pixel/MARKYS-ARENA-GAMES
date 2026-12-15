@@ -105,7 +105,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
   width: min(410px, 45vw);
   padding: 11px 14px;
 }
-.search input { border: 0; outline: none; color: #fff; background: transparent; width: 100%; font-size: 12px; }
+.search input { border: 0; outline: none; color: #fff; background: transparent; width: 100%; min-width: 0; font-size: 12px; }
 .search input::placeholder { color: #77728f; }
 .top-actions { display: flex; align-items: center; gap: 13px; }
 .coins, .icon-btn, .login, .menu-toggle, .mobile-close {
@@ -305,7 +305,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
 }
 .favorite svg { color: var(--gold); }
 .game-info { padding: 17px; }
-.category { font-size: 10px; text-transform: uppercase; letter-spacing: 1.1px; color: var(--gold); font-weight: 800; }
+.category { display: block; min-height: 12px; line-height: 1.2; white-space: nowrap; font-size: 10px; text-transform: uppercase; letter-spacing: 1.1px; color: var(--gold); font-weight: 800; }
 .game-info h3 { font-size: 15px; margin: 8px 0 6px; }
 .game-info p { font-size: 11px; color: var(--text-soft); margin: 0; }
 .game-footer {
@@ -482,9 +482,10 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
   .games-grid, .products { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 640px) {
-  .topbar { height: 68px; }
-  .search { flex: 1; width: auto; }
+  .topbar { height: 68px; padding: 0 12px; gap: 8px; }
+  .search { flex: 1; width: auto; min-width: 0; gap: 7px; padding: 10px 11px; }
   .search input { font-size: 11px; }
+  .top-actions { gap: 7px; }
   .coins span, .icon-btn { display: none; }
   .coins { padding: 8px; }
   .login { padding: 9px; }
@@ -576,21 +577,22 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
 .dom-pip.empty { background: transparent; }
 .dom-divider { flex: 0 0 2px; margin: 2px 1px; background: #b3965c; border-radius: 2px; position: relative; }
 .dom-tile.double .dom-divider, .dom-tile.hand .dom-divider { flex-basis: 2px; margin: 1px 2px; }
-.dom-hand { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; padding: 6px 0 2px; }
-.dom-tile.hand { flex-direction: column; width: 54px; height: 104px; cursor: pointer; transition: transform .15s, box-shadow .15s, opacity .15s; font: inherit; }
+.dom-hand { display: grid; grid-template-columns: repeat(7, minmax(0, 54px)); gap: 8px; justify-content: center; padding: 6px 0 2px; }
+.dom-tile.hand { flex-direction: column; width: 100%; height: 104px; cursor: pointer; transition: transform .15s, box-shadow .15s, opacity .15s; font: inherit; }
 .dom-tile.hand .dom-pip { max-width: 10px; }
 .dom-tile.hand.playable { outline: 2px solid #e7c77f; animation: damas-pulse 1.6s ease-in-out infinite; }
 .dom-tile.hand.playable:hover { transform: translateY(-6px); }
 .dom-tile.hand.selected { transform: translateY(-10px); outline: 3px solid #e7c77f; box-shadow: 0 14px 24px #000000a0, 0 0 0 5px #e7c77f55; }
 .dom-tile.hand.dimmed { opacity: .45; cursor: default; }
-.dom-empty-hand { color: var(--gold); font-family: Oxanium, sans-serif; font-weight: 700; margin: 18px 0; }
+.dom-empty-hand { grid-column: 1 / -1; text-align: center; color: var(--gold); font-family: Oxanium, sans-serif; font-weight: 700; margin: 18px 0; }
 .dom-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; padding-top: 16px; }
 .dom-actions:empty { padding-top: 0; }
 .dom-notice { text-align: center; color: var(--text-soft); font-size: 13px; margin: 2px 0 8px; min-height: 18px; }
 @media (max-width: 560px) {
   .dom-tile.placed { width: 44px; height: 25px; }
   .dom-tile.placed.double { width: 25px; height: 44px; }
-  .dom-tile.hand { width: 46px; height: 90px; }
+  .dom-hand { gap: 5px; }
+  .dom-tile.hand { height: 86px; }
   .dom-backs { display: none; }
   .dom-chain-wrap { padding: 14px 8px 10px; }
 }
@@ -680,9 +682,15 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
 .dom-divider::after { content: ''; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; border-radius: 50%; transform: translate(-50%, -50%); background: radial-gradient(circle at 35% 30%, #d9b66d, #8a6d35); box-shadow: 0 1px 2px #00000070; }
 .dom-back { background: repeating-linear-gradient(45deg, #7a1f2b 0 4px, #5c1620 4px 8px); border-color: #e9dcbc; box-shadow: inset 0 0 0 2px #f7efdb; }
 @media (max-width: 560px) {
-  .dom-backs { display: flex; max-width: 86px; }
-  .dom-back { width: 10px; height: 20px; }
+  .domino .damas-player { gap: 8px; }
+  .domino .damas-player b { white-space: nowrap; font-size: 14px; }
+  .domino .damas-player small { white-space: nowrap; font-size: 10px; }
+  .domino .damas-avatar { width: 36px; height: 36px; flex: 0 0 auto; }
+  .domino .dom-score b { font-size: 20px; }
+  .dom-backs { display: flex; max-width: 68px; margin-left: 2px; gap: 2px; }
+  .dom-back { width: 8px; height: 16px; }
   .domino .damas-table { border-width: 9px; padding: 14px 10px; }
+  .domino .dom-chain-wrap { min-height: 150px; }
   .platform-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
@@ -780,10 +788,25 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
 .tetris-panel small { display: block; color: var(--text-soft); font-size: 11px; letter-spacing: 1.4px; text-transform: uppercase; }
 .tetris-panel b { font-family: Oxanium, sans-serif; font-size: 24px; color: #f2e6c8; }
 .tetris-next { display: grid; gap: 2px; justify-content: center; padding-top: 6px; min-height: 44px; align-content: center; }
-.tetris-mini { width: 20px; height: 20px; border-radius: 4px; }
+.tetris-mini { width: 16px; height: 16px; border-radius: 4px; }
 .tetris-pad { display: flex; gap: 8px; justify-content: center; padding-top: 14px; flex-wrap: wrap; }
 .tetris-pad button { padding: 14px 18px; display: grid; place-items: center; }
-@media (max-width: 560px) { .tetris-table { padding: 10px; } .tetris-side { min-width: 108px; } .tetris-panel b { font-size: 19px; } }
+@media (max-width: 560px) {
+  .tetris .damas-top { margin-bottom: 10px; gap: 8px; }
+  .tetris .damas-heading p { display: none; }
+  .tetris-table { padding: 8px; }
+  .tetris-layout { gap: 10px; }
+  .tetris-board { width: min(238px, 57vw); border-width: 7px; }
+  .tetris-side { min-width: 94px; gap: 6px; }
+  .tetris-panel { padding: 6px 8px; }
+  .tetris-panel b { font-size: 17px; }
+  .tetris-next { min-height: 32px; padding-top: 3px; }
+  .tetris-mini { width: 14px; height: 14px; }
+  .tetris .damas-status { margin: 10px 0 2px; font-size: 14px; }
+  .tetris-pad { padding-top: 8px; gap: 6px; }
+  .tetris-pad button { padding: 10px 14px; }
+  .tetris .damas-rules { font-size: 11px; line-height: 1.45; padding-top: 6px; }
+}
 
 /* Campo Minado clássico: grade prateada, números coloridos */
 .minado { --min-cell-a:#f4f4f4; --min-cell-b:#c9c9c9; --min-open:#e8e8e8; --min-frame-a:#5a5a5a; --min-frame-b:#2e2e2e; --min-accent:#d23b2e; }
@@ -823,3 +846,9 @@ span.pac-slot { cursor: default; }
   .pac-board { --pac-gap:5px; --pac-offset:17px; }
   .pac-corner { top: 2px; left: 3px; }
 }
+
+/* Capas premium: cena SVG com filete dourado; leve zoom no hover do card */
+.game-art { overflow: hidden; }
+.game-cover { transition: transform .45s ease; }
+.game-card:hover .game-cover { transform: scale(1.045); }
+.product-svg { width: 120px; height: 90px; border-radius: 8px; }
