@@ -155,13 +155,13 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, #080808 0%, #080808f2 46%, #08080866 68%, transparent 92%);
+  background: linear-gradient(90deg, #080808 0%, #080808fa 52%, #08080899 72%, #08080840 100%);
   z-index: -1;
 }
 .glow { position: absolute; z-index: -1; filter: blur(30px); border-radius: 50%; background: #d9b66d20; }
 .glow-one { width: 350px; height: 350px; right: 9%; top: -120px; }
 .glow-two { width: 260px; height: 260px; right: 3%; bottom: -170px; }
-.hero-copy { position: relative; z-index: 1; max-width: 660px; }
+.hero-copy { position: relative; z-index: 1; max-width: 600px; padding: 30px 34px; border: 1px solid var(--gold-border); border-radius: 14px; background: linear-gradient(150deg, #0a0a0ae8, #0a0a0ab8); backdrop-filter: blur(7px); box-shadow: 0 24px 60px #00000080; }
 .eyebrow {
   display: flex;
   align-items: center;
@@ -230,6 +230,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
 }
 .platform-card h3 { font-family: Oxanium, sans-serif; color: #e7c77f; font-size: clamp(16px, 2vw, 28px); margin: 0; }
 .platform-card p { font-size: 12px; margin: 6px 0 0; }
+.platform-count { display: inline-block; margin-top: 10px; padding: 4px 10px; border: 1px solid var(--gold-border); border-radius: 999px; color: var(--gold); font-size: 11px; font-weight: 700; letter-spacing: .6px; }
 .platform-card:hover { transform: translateY(-4px); box-shadow: 0 0 24px #d9b66d55; }
 
 /* Catálogo */
@@ -261,6 +262,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
 .fav-filter svg { color: var(--gold); }
 .fav-filter.active { border-color: var(--gold); color: #f0d79c; background: #d9b66d1f; }
 .games-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
+.home-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(230px, 1fr); gap: 18px; overflow-x: auto; padding-bottom: 8px; scrollbar-width: thin; }
 .game-card, .product {
   min-width: 0;
   border: 1px solid #3c3529;
