@@ -998,3 +998,190 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
 .modal-cover .game-cover { aspect-ratio: auto; width: 100%; max-height: 420px; }
 .product-icon { height: auto; aspect-ratio: 1 / 1; background: #000; overflow: hidden; padding: 0; }
 .product-svg { width: 100%; height: 100%; object-fit: contain; background: #000; border-radius: 11px; }
+
+/* ===== Dominó realista (revisão 2026-12-15) =====
+   Mesa larga com laterais de informação, cadeia em cobra, pedra com
+   volume e arrastar. Preto/dourado da casa nas informações. */
+.domino.dom2 { max-width: none; }
+.dom2-layout {
+  display: grid; grid-template-columns: 238px minmax(0, 1fr) 248px; gap: 16px;
+  height: calc(100dvh - 168px); min-height: 540px;
+}
+.dom2-side {
+  display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow-y: auto;
+  border: 1px solid var(--gold-border-soft); border-radius: 16px; padding: 16px;
+  background: linear-gradient(165deg, #1c1609, #0d0d0d 60%);
+  box-shadow: inset 0 1px 0 #ffffff14, 0 24px 50px #00000080;
+  scrollbar-width: thin;
+}
+.dom2-brand h2 { font-family: Oxanium, sans-serif; font-size: 30px; margin: 4px 0 2px; }
+.dom2-brand p { margin: 0; color: var(--text-soft); font-size: 12px; line-height: 1.55; }
+.dom2-player {
+  display: flex; align-items: center; gap: 11px; padding: 12px;
+  border: 1px solid var(--gold-border-soft); border-radius: 13px;
+  background: #00000055; transition: border-color .2s, box-shadow .2s;
+}
+.dom2-player.turn { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold), 0 0 22px #d9b66d33; }
+.dom2-player-info { min-width: 0; }
+.dom2-player-info b { display: block; font-family: Oxanium, sans-serif; letter-spacing: .3px; white-space: nowrap; }
+.dom2-player-info small { color: var(--text-soft); font-size: 11px; white-space: nowrap; }
+.dom2-score { margin-left: auto; text-align: right; }
+.dom2-score small { display: block; color: var(--text-soft); font-size: 9px; letter-spacing: 1.4px; text-transform: uppercase; }
+.dom2-score b { font-family: Oxanium, sans-serif; font-size: 27px; color: var(--gold); line-height: 1.05; }
+.dom2-reveal small { color: var(--text-soft); font-size: 10px; letter-spacing: 1.2px; text-transform: uppercase; }
+.dom2-reveal-tiles { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+.dom2-facts { display: flex; flex-wrap: wrap; gap: 6px; }
+.dom2-facts span {
+  border: 1px solid var(--gold-border-soft); border-radius: 999px; padding: 5px 11px;
+  font-size: 11px; color: var(--text-soft); background: #00000055;
+}
+.dom2-facts b { color: var(--gold); font-family: Oxanium, sans-serif; }
+.dom2-boneyard {
+  margin-top: auto; display: flex; align-items: center; gap: 14px; width: 100%;
+  border: 1px solid var(--gold-border-soft); border-radius: 13px; padding: 14px;
+  background: #00000055; color: #fff; text-align: left;
+}
+.dom2-boneyard:disabled { cursor: default; opacity: .85; }
+.dom2-boneyard.must { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold), 0 0 22px #d9b66d33; cursor: pointer; }
+.dom2-boneyard-stack { position: relative; width: 52px; height: 46px; flex: 0 0 auto; }
+.dom2-boneyard-empty { color: var(--text-soft); font-size: 12px; }
+.dom2-boneyard-label { display: inline-flex; align-items: center; gap: 7px; font-family: Oxanium, sans-serif; font-weight: 700; }
+.dom2-boneyard-label b { color: var(--gold); font-size: 20px; }
+.dom2-back {
+  display: block; width: 24px; height: 44px; border-radius: 5px;
+  border: 1px solid #d9b66d88;
+  background:
+    radial-gradient(circle at 50% 50%, #d9b66d55 0 3px, transparent 4px),
+    repeating-linear-gradient(45deg, #123528 0 5px, #0a241a 5px 10px);
+  box-shadow: inset 0 0 0 2px #00000088, inset 0 1px 0 #ffffff33, 0 4px 8px #00000090;
+}
+.dom2-boneyard-stack .dom2-back { position: absolute; left: 8px; top: 2px; }
+.dom2-back.rack { width: 19px; height: 36px; }
+
+/* Mesa: feltro verde contínuo, moldura de madeira com veio */
+.dom2-table {
+  position: relative; display: flex; flex-direction: column; min-height: 0;
+  border-radius: 26px; padding: 14px 18px 12px;
+  border: 16px solid transparent;
+  background:
+    radial-gradient(90% 70% at 50% 38%, #ffffff14, transparent 55%),
+    radial-gradient(130% 120% at 50% 30%, var(--dom-felt-a), var(--dom-felt-b) 55%, var(--dom-felt-c));
+  background-clip: padding-box;
+  box-shadow:
+    inset 0 0 90px #00000080, inset 0 0 0 2px #00000066,
+    inset 0 2px 0 #ffffff22, 0 34px 80px #000000a0;
+  outline: 1px solid var(--gold-border);
+  outline-offset: -9px;
+}
+.dom2-table::before {
+  content: ''; position: absolute; inset: -16px; border-radius: 26px; z-index: -1;
+  background:
+    repeating-linear-gradient(93deg, #00000022 0 3px, transparent 3px 11px),
+    repeating-linear-gradient(178deg, #ffffff10 0 2px, transparent 2px 14px),
+    linear-gradient(160deg, #6e4525, var(--dom-wood-a) 40%, var(--dom-wood-b) 75%, #241407);
+  box-shadow: inset 0 2px 0 #ffffff30, inset 0 -3px 6px #00000090;
+}
+.dom2-cpu-rack { display: flex; gap: 5px; justify-content: center; min-height: 38px; align-items: flex-start; }
+.dom2-cpu-rack-label { color: #d8efe2aa; font-size: 12px; letter-spacing: 1.2px; text-transform: uppercase; padding-top: 8px; }
+.dom2-chain { position: relative; flex: 1; min-height: 0; }
+.dom2-hand-rack {
+  border-radius: 14px; padding: 10px 12px 8px;
+  background:
+    repeating-linear-gradient(93deg, #00000026 0 3px, transparent 3px 11px),
+    linear-gradient(180deg, #6e4525, #3a2410 70%, #241407);
+  box-shadow: inset 0 2px 0 #ffffff2a, inset 0 -4px 8px #00000090, 0 14px 30px #00000080;
+}
+.dom2-hand { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.dom2-empty-hand { color: var(--gold); font-family: Oxanium, sans-serif; font-weight: 700; margin: 22px 0; }
+
+/* Pedra realista: marfim com volume, bisel, sombra e pips furados */
+.dom2-tile {
+  display: inline-flex; align-items: stretch; padding: 4%;
+  background:
+    linear-gradient(155deg, #ffffff 0%, var(--dom-ivory-a) 28%, var(--dom-ivory-b) 68%, #cdb586 100%);
+  border: 1px solid #9a7c46; border-radius: 9%;
+  box-shadow:
+    0 2px 0 #b39b66, 0 5px 6px #00000070, 0 10px 18px #00000055,
+    inset 0 1px 0 #ffffff, inset 0 -3px 5px #8a6d3533, inset 2px 0 4px #ffffff88;
+  color: #241a08;
+}
+.dom2-tile.placed { position: absolute; padding: 3px; border-radius: 6px; }
+.dom2-tile.placed.last { outline: 2px solid #e7c77f; box-shadow: 0 0 0 4px #e7c77f44, 0 2px 0 #b39b66, 0 10px 18px #00000070; z-index: 2; }
+.dom2-tile.placed.ghost {
+  opacity: .55; cursor: pointer; z-index: 3; font: inherit;
+  outline: 2px dashed #e7c77f; outline-offset: 2px;
+  animation: damas-pulse 1.3s ease-in-out infinite;
+}
+.dom2-tile.mini { width: 44px; height: 23px; padding: 2px; border-radius: 4px; }
+.dom2-half { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); place-items: center; padding: 2%; }
+.dom2-pip {
+  width: 76%; aspect-ratio: 1; border-radius: 50%;
+  background: radial-gradient(circle at 38% 32%, #5a4630, #241a08 62%, #0d0802);
+  box-shadow: inset 0 2px 3px #000000cc, inset 0 -1px 1px #ffffff66, 0 1px 0 #ffffff99;
+}
+.dom2-pip.empty { background: transparent; box-shadow: none; }
+.dom2-divider {
+  flex: 0 0 2px; margin: 3% 1px; border-radius: 2px; position: relative;
+  background: linear-gradient(180deg, #8a6d35, #b3965c, #8a6d35);
+  box-shadow: inset 0 1px 2px #00000070, 0 1px 0 #ffffff88;
+}
+.dom2-divider::after {
+  content: ''; position: absolute; left: 50%; top: 50%; width: 5px; height: 5px;
+  border-radius: 50%; transform: translate(-50%, -50%);
+  background: radial-gradient(circle at 35% 30%, #ffe9b0, #b98c3e 70%);
+  box-shadow: 0 1px 2px #00000090, inset 0 -1px 2px #00000070;
+}
+.dom2-tile.hand {
+  flex-direction: column; width: 56px; height: 108px; padding: 5px;
+  cursor: grab; font: inherit; touch-action: none; user-select: none; -webkit-user-select: none;
+  transition: transform .15s, box-shadow .15s, opacity .15s;
+}
+.dom2-tile.hand .dom2-divider { margin: 1px 3%; background: linear-gradient(90deg, #8a6d35, #b3965c, #8a6d35); }
+.dom2-tile.hand.playable { outline: 2px solid #e7c77f; animation: damas-pulse 1.6s ease-in-out infinite; }
+.dom2-tile.hand.playable:hover { transform: translateY(-7px); }
+.dom2-tile.hand.selected { transform: translateY(-11px); outline: 3px solid #e7c77f; box-shadow: 0 16px 26px #000000a0, 0 0 0 5px #e7c77f55; }
+.dom2-tile.hand.dimmed { opacity: .45; cursor: default; }
+.dom2-tile.hand.dragging { opacity: .25; }
+.dom2-tile.drag-float {
+  position: fixed; z-index: 90; width: 58px; height: 112px; padding: 5px;
+  flex-direction: column; pointer-events: none;
+  box-shadow: 0 26px 44px #000000b0, 0 3px 0 #b39b66, inset 0 1px 0 #ffffff;
+  transition: transform .14s ease;
+}
+.dom2-tile.drag-float .dom2-divider { margin: 1px 3%; }
+.dom2-tile.drag-float.snap { outline: 3px solid #e7c77f; box-shadow: 0 0 0 6px #e7c77f44, 0 26px 44px #000000b0; }
+
+.dom2-status { font-family: Oxanium, sans-serif; font-size: 17px; font-weight: 700; line-height: 1.45; margin: 2px 0 0; color: #fff; }
+.dom2-status.winner { color: var(--gold); font-size: 19px; }
+.dom2-notice { color: var(--text-soft); font-size: 13px; line-height: 1.55; margin: 0; min-height: 20px; }
+.dom2-actions { display: flex; flex-direction: column; gap: 9px; }
+.dom2-actions:empty { display: none; }
+.dom2-actions .primary, .dom2-actions .secondary { width: 100%; }
+.dom2-levels small { display: block; color: var(--text-soft); font-size: 10px; letter-spacing: 1.4px; text-transform: uppercase; margin-bottom: 7px; }
+.dom2-levels > div { display: flex; gap: 6px; }
+.dom2-levels .level { flex: 1; }
+.dom2-new, .dom2-back-btn { width: 100%; }
+.dom2-rules { color: var(--text-soft); font-size: 12px; line-height: 1.65; margin: auto 0 0; }
+
+@media (max-width: 1180px) {
+  .dom2-layout { grid-template-columns: 208px minmax(0, 1fr) 218px; gap: 12px; }
+}
+@media (max-width: 950px) {
+  .dom2-layout { grid-template-columns: 1fr; height: auto; min-height: 0; }
+  .dom2-side { overflow: visible; }
+  .dom2-side-left { order: 1; }
+  .dom2-table { order: 2; height: 62dvh; min-height: 440px; }
+  .dom2-side-right { order: 3; }
+  .dom2-brand h2 { font-size: 24px; }
+  .dom2-boneyard { margin-top: 0; }
+  .dom2-rules { margin-top: 0; }
+}
+@media (max-width: 560px) {
+  .dom2-table { border-width: 10px; padding: 10px 8px 8px; height: 58dvh; min-height: 400px; }
+  .dom2-table::before { inset: -10px; }
+  .dom2-tile.hand { width: 44px; height: 86px; padding: 4px; }
+  .dom2-hand { gap: 5px; }
+  .dom2-back.rack { width: 15px; height: 29px; }
+  .dom2-cpu-rack { min-height: 31px; }
+  .dom2-side { padding: 13px; }
+}
