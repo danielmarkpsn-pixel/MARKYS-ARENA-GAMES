@@ -73,7 +73,7 @@ const gameDetails: Record<string, GameDetails> = {
     rules:['Fichas fictícias, sem dinheiro real. Será liberado quando estiver pronto, um passo por vez.'] },
   sinuca: { section:'sinuca',
     objective:'Encaçapar todas as bolas do seu grupo (lisas ou listradas) e só então a bola 8.',
-    how:['Mire com o mouse ou o dedo sobre a mesa; os botões de mira fina ajustam o ângulo segurando.','Ajuste a força (o toque suave anda pouco, a saída abre o triângulo) e o efeito pelo ponto de contato na bola branca: alto avança, baixo puxa, lateral curva e chuta na tabela.','Aperte "Tacar". Força e efeito voltam ao padrão a cada tacada.'],
+    how:['Mire com o mouse ou o dedo sobre a mesa e clique para travar o taco; clique de novo para destravar. Com o taco travado, ajuste força e efeito sem perder a mira, e os botões de mira fina refinam o ângulo segurando.','Ajuste a força (o toque suave anda pouco, a saída abre o triângulo) e o efeito pelo ponto de contato na bola branca: alto avança, baixo puxa, lateral curva e chuta na tabela.','Aperte "Tacar". Força e efeito voltam ao padrão a cada tacada.'],
     rules:['Bola 8 clássica contra a CPU em 3 níveis: mesa aberta até a primeira encaçapada definir os grupos.','Encaçapar do seu grupo mantém você na mesa; falta dá bola na mão ao adversário.','Simplificações: sem chamada de caçapa, a 8 na saída volta ao ponto e a bola na mão vai para qualquer lugar da mesa.'] },
   snake: { section:'snake',
     objective:'Comer maçãs para crescer e pontuar, sem bater nas paredes nem no próprio corpo.',

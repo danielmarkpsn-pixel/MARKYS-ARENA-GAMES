@@ -1260,6 +1260,8 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
 .sin2-spin-center { padding: 5px 16px; }
 .sin2-aim { display: flex; gap: 8px; }
 .sin2-aim .secondary { flex: 1; touch-action: none; user-select: none; -webkit-user-select: none; }
+.sin2-lock { width: 100%; justify-content: center; }
+.sin2-lock.active { border-color: #d9b66d; color: #f3d68b; background: #d9b66d22; }
 .sin2-shoot { width: 100%; padding: 16px; font-size: 17px; }
 .sin2-side-right .dom2-rules { margin-top: auto; }
 
@@ -1496,4 +1498,120 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
   .sinuca .sin2-spin-pad { width: 84px; height: 84px; }
   .sinuca .dom2-player { padding: 6px 8px; }
   .tetris .tetris-board { width: min(calc((100dvh - 185px) / 2), calc(100vw - 132px)); }
+}
+
+/* ===== Segunda limpeza: somente o necessário para jogar ===== */
+.game-hud { flex-basis: 44px; padding: 4px 8px; gap: 8px; }
+.hud-btn { width: 36px; height: 36px; }
+.hud-btn.active { border-color: var(--gold); color: #171106; background: linear-gradient(160deg, #f3d68b, #d9b66d); }
+.hud-status { flex: 0 1 auto; margin-right: auto; font-size: 13px; }
+.hud-slot { justify-content: flex-end; }
+.level-switch { display: flex; gap: 3px; flex: 0 0 auto; }
+.level-switch .level { width: 30px; height: 32px; padding: 0; display: grid; place-items: center; font-weight: 800; }
+.hud-ends { font-family: Oxanium, sans-serif; font-weight: 800; color: #fff; white-space: nowrap; }
+.game-screen .damas-table { margin: 6px; padding: 8px; }
+.game-screen .damas-frame, .game-screen .xad-frame { width: min(100%, calc(100dvh - 72px), 820px); }
+.velha .velha-board { width: min(96vw, calc(100dvh - 72px), 760px); }
+.velha .dom-actions { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); padding: 0; }
+.velha-table { position: relative; }
+.xadrez .xad-layout { padding: 6px; justify-content: center; }
+.xadrez .xad-table { flex: 0 1 auto; width: min(100%, calc(100dvh - 72px), 820px); }
+.xadrez .xad-frame { width: min(100%, calc(100dvh - 124px)); }
+.xad-captured-row { min-height: 24px; display: flex; align-items: center; padding: 0 4px; }
+.xad-captured { margin-left: 0; min-height: 20px; font-size: 19px; line-height: 1; }
+.vinteum .vinteum-table { padding: 8px 12px; }
+.vinteum-total { min-height: 28px; display: grid; place-items: center; font-family: Oxanium, sans-serif; font-size: 22px; font-weight: 800; color: var(--gold); }
+.vinteum-result { margin: 0; text-align: center; font-family: Oxanium, sans-serif; font-size: 17px; font-weight: 800; color: #fff; }
+.vinteum .card21 { height: clamp(112px, 29dvh, 210px); }
+.snake .snake-canvas { width: min(calc(100dvh - 232px), calc(100vw - 28px), 820px); }
+.tetris .tetris-board { width: min(calc((100dvh - 132px) / 2), calc(100vw - 118px), 470px); }
+.tetris .tetris-side { min-width: 82px; gap: 14px; }
+.tetris-next-wrap { display: grid; place-items: center; min-height: 54px; }
+.tetris-stats { display: grid; gap: 2px; text-align: center; color: var(--text-soft); font-size: 12px; }
+.tetris-stats b { font-family: Oxanium, sans-serif; font-size: 24px; color: var(--gold); line-height: 1; }
+.minado .minado-board { width: min(100%, calc((100dvh - 68px) * var(--min-ratio, 1))); }
+.minado .minado-counter { min-width: 0; padding: 5px 8px; font-size: 15px; }
+.domino .dom2-layout { position: relative; grid-template-columns: minmax(0, 1fr); padding: 6px; }
+.domino .dom2-table { border-width: 12px; padding: 8px 12px; }
+.dom2-boneyard.floating {
+  position: absolute; z-index: 5; top: 18px; right: 18px; width: auto;
+  margin: 0; padding: 7px 10px; gap: 8px; border-radius: 12px;
+  background: #071a12cc; backdrop-filter: blur(3px);
+}
+.dom2-boneyard.floating .dom2-boneyard-stack { width: 34px; height: 38px; }
+.dom2-boneyard.floating .dom2-back { width: 20px; height: 36px; }
+.dom2-actions.floating {
+  position: absolute; z-index: 6; left: 50%; bottom: calc(clamp(78px, 14dvh, 108px) + 34px);
+  transform: translateX(-50%); flex-direction: row; gap: 8px;
+}
+.dom2-actions.floating .primary { width: auto; min-width: 92px; box-shadow: 0 14px 30px #00000090; }
+.sinuca .sin2-layout { grid-template-columns: minmax(0, 1fr) 208px; padding: 6px; gap: 8px; }
+.sin2-controls {
+  display: flex; flex-direction: column; justify-content: center; gap: 10px;
+  min-height: 0; overflow-y: auto; padding: 10px;
+  border: 1px solid var(--gold-border-soft); border-radius: 16px;
+  background: linear-gradient(165deg, #1c1609, #0d0d0d 60%);
+  scrollbar-width: thin;
+}
+.sin2-remaining { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; min-height: 22px; }
+.sin2-remaining i {
+  width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center;
+  font: 800 10px Oxanium, sans-serif; font-style: normal; color: #171106;
+  border: 1px solid #00000088; box-shadow: inset 0 -3px 5px #00000044, inset 0 2px 3px #ffffff99;
+}
+.sinuca .sin2-stage .sinuca-canvas { width: min(100%, calc((100dvh - 62px) * 1.828)); }
+.sinuca .sin2-spin-pad { width: 104px; height: 104px; }
+.sinuca .sin2-power-head { font-size: 10px; }
+.sinuca .sin2-power-head b { font-size: 17px; }
+@media (max-width: 950px) {
+  .domino .dom2-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+  .sinuca .sin2-layout { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+  .sin2-controls { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: center; overflow: visible; }
+  .sin2-remaining { flex: 1 1 100%; }
+  .sinuca .sin2-power { flex: 1 1 180px; }
+  .sinuca .sin2-spin { flex: 0 0 auto; }
+  .sinuca .sin2-aim { flex: 1 1 140px; }
+  .sinuca .sin2-lock { flex: 1 1 130px; width: auto; }
+  .sinuca .sin2-shoot { flex: 1 1 130px; width: auto; }
+  .sinuca .dom2-actions { flex: 1 1 100%; flex-direction: row; }
+}
+@media (max-width: 640px) {
+  .game-hud { gap: 5px; padding: 4px 6px; }
+  .hud-score { display: inline; font-size: 16px; }
+  .level-switch .level { width: 27px; }
+  .game-screen .damas-table { margin: 4px; padding: 6px; }
+  .game-screen .damas-frame, .game-screen .xad-frame { width: min(100%, calc(100dvh - 64px)); }
+  .xadrez .xad-frame { width: min(100%, calc(100dvh - 112px)); }
+  .velha .velha-board { width: min(96vw, calc(100dvh - 64px)); }
+  .snake .snake-canvas { width: min(calc(100dvh - 224px), calc(100vw - 20px)); }
+  .tetris .tetris-side { min-width: 72px; }
+  .tetris .tetris-board { width: min(calc((100dvh - 124px) / 2), calc(100vw - 104px)); }
+  .domino .dom2-layout, .sinuca .sin2-layout { padding: 4px; }
+  .dom2-boneyard.floating { top: 12px; right: 12px; }
+  .sinuca .sin2-spin-pad { width: 84px; height: 84px; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .sinuca .sin2-layout { grid-template-columns: minmax(0, 1fr) 196px; grid-template-rows: 1fr; }
+  .sin2-controls { flex-direction: column; flex-wrap: nowrap; justify-content: center; }
+  .sinuca .sin2-spin-pad { width: 76px; height: 76px; }
+  .domino .dom2-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: 1fr; }
+}
+
+/* Campo Minado: toque longo sem menu/seleção e casas no palco máximo */
+.minado-flag-btn { width: auto; padding: 0 10px; gap: 6px; font-weight: 800; }
+.minado .minado-table { margin: 4px; padding: 4px; }
+.minado .minado-board { gap: 1px; padding: 4px; border-radius: 10px; }
+.minado-cell {
+  touch-action: none; user-select: none; -webkit-user-select: none;
+  -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+  font-size: min(19px, calc(94vw / var(--min-cols, 9) * .62));
+}
+.minado-cell svg { width: 72%; height: 72%; max-width: 20px; max-height: 20px; pointer-events: none; }
+.minado-cell.wrong-flag { background: #f3d9d4; }
+.minado-wrong { position: relative; display: grid; place-items: center; width: 100%; height: 100%; color: #1c1c1c; }
+.minado-wrong svg:last-child { position: absolute; inset: 8%; width: 84%; height: 84%; max-width: none; max-height: none; color: #d23b2e; stroke-width: 3.2; }
+@media (max-width: 640px) {
+  .minado-flag-btn { width: 36px; padding: 0; }
+  .minado-flag-btn span { display: none; }
+  .minado .minado-counter { padding: 5px 6px; gap: 4px; }
 }
