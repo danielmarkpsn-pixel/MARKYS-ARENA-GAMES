@@ -229,6 +229,27 @@ function VelhaBoard() {
   );
 }
 
+/* bloco dourado metálico com chanfro/relevo (Tetris) */
+function GoldBlock({ x, y, s = 12 }: { x: number; y: number; s?: number }) {
+  const i = s * 0.16;
+  return (
+    <g>
+      <rect x={x + 1.4} y={y + 2} width={s} height={s} rx="1.6" fill={BLACK} opacity="0.8" />
+      <rect x={x} y={y} width={s} height={s} rx="1.6" fill={GOLD_D} stroke={BLACK} strokeWidth="1.1" />
+      <rect x={x + i} y={y + i} width={s - i * 2} height={s - i * 2} rx="1" fill={GOLD} />
+      <path d={`M${x + i} ${y + s - i} L${x + i} ${y + i} L${x + s - i} ${y + i}`}
+        fill="none" stroke={WHITE} strokeOpacity="0.9" strokeWidth="1.5" strokeLinecap="round" />
+      <path d={`M${x + i} ${y + s - i} L${x + s - i} ${y + s - i} L${x + s - i} ${y + i}`}
+        fill="none" stroke={GOLD_D} strokeWidth="1.5" strokeLinecap="round" />
+      <rect x={x + i * 1.7} y={y + i * 1.7} width={s - i * 3.4} height={(s - i * 3.4) * 0.42} rx="0.8" fill={WHITE} opacity="0.38" />
+    </g>
+  );
+}
+
+function TetrisPiece({ cells, ox, oy, s = 12 }: { cells: [number, number][]; ox: number; oy: number; s?: number }) {
+  return (<>{cells.map(([c, r], i) => <GoldBlock key={i} x={ox + c * s} y={oy + r * s} s={s} />)}</>);
+}
+
 /* ---------------- cenas dos jogos ---------------- */
 
 function Scene({ id, p }: { id: string; p: string }) {
@@ -368,28 +389,24 @@ function Scene({ id, p }: { id: string; p: string }) {
       <NameBanner p={p} text="CAMPO MINADO" />
     </g>);
     case 'tetris': return (<g>
-      <Ring />
-      {/* T dourado caindo sobre a pilha */}
-      <g stroke={BLACK} strokeWidth="2.6">
-        <rect x="79" y="16" width="21" height="21" fill={GOLD} />
-        <rect x="100" y="16" width="21" height="21" fill={GOLD} />
-        <rect x="121" y="16" width="21" height="21" fill={GOLD} />
-        <rect x="100" y="37" width="21" height="21" fill={GOLD} />
-      </g>
-      <g stroke={BLACK} strokeWidth="2.6">
-        <rect x="37" y="84" width="21" height="21" fill={WHITE} />
-        <rect x="58" y="84" width="21" height="21" fill={WHITE} />
-        <rect x="100" y="84" width="21" height="21" fill={GOLD} />
-        <rect x="121" y="84" width="21" height="21" fill={WHITE} />
-        <rect x="142" y="84" width="21" height="21" fill={WHITE} />
-        <rect x="37" y="63" width="21" height="21" fill={WHITE} />
-        <rect x="58" y="63" width="21" height="21" fill={GOLD} />
-        <rect x="121" y="63" width="21" height="21" fill={WHITE} />
-        <rect x="37" y="42" width="21" height="21" fill={GOLD} />
-        <rect x="142" y="63" width="21" height="21" fill={GOLD} />
-        <rect x="142" y="42" width="21" height="21" fill={GOLD} />
-      </g>
-      <Crown x={50} y={4} w={32} />
+      {/* todas as peças clássicas em blocos dourados metálicos, espaçadas em moldura arredondada */}
+      <rect x="13" y="9" width="174" height="99" rx="20" fill="#0b0b0b" stroke={GOLD} strokeWidth="2.2" />
+      <rect x="16.5" y="12.5" width="167" height="92" rx="17" fill="none" stroke={WHITE} strokeOpacity="0.16" strokeWidth="1" />
+      {/* barra horizontal no topo */}
+      <TetrisPiece ox={72} oy={14} s={14} cells={[[0, 0], [1, 0], [2, 0], [3, 0]]} />
+      {/* I vertical à esquerda */}
+      <TetrisPiece ox={22} oy={34} s={14} cells={[[0, 0], [0, 1], [0, 2], [0, 3]]} />
+      {/* T no centro */}
+      <TetrisPiece ox={86} oy={34} s={14} cells={[[0, 0], [1, 0], [2, 0], [1, 1]]} />
+      {/* L no meio-esquerda */}
+      <TetrisPiece ox={48} oy={50} s={14} cells={[[0, 0], [0, 1], [1, 1], [2, 1]]} />
+      {/* J à direita */}
+      <TetrisPiece ox={144} oy={34} s={14} cells={[[1, 0], [1, 1], [1, 2], [0, 2]]} />
+      {/* O embaixo */}
+      <TetrisPiece ox={48} oy={80} s={12} cells={[[0, 0], [1, 0], [0, 1], [1, 1]]} />
+      {/* S embaixo à direita */}
+      <TetrisPiece ox={108} oy={80} s={12} cells={[[1, 0], [2, 0], [0, 1], [1, 1]]} />
+      <Crown x={40} y={7} w={30} />
       <NameBanner p={p} text="TETRIS" />
     </g>);
     case 'pinball': return (<g>
