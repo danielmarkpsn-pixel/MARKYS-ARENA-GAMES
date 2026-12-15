@@ -1015,3 +1015,11 @@ span.pac-slot { cursor: default; }
   .damas-player { padding: 8px 10px !important; }
   .domino .damas-table, .vinteum-table, .paciencia-table { outline-offset: -11px; }
 }
+
+/* Capas como imagem gerada: emblema inteiro visível sobre preto */
+.game-art { aspect-ratio: 1 / 1; background: #000; }
+.game-cover { object-fit: contain; background: #000; }
+.modal-cover { background: #000; }
+.modal-cover .game-cover { aspect-ratio: auto; width: 100%; max-height: 420px; }
+.product-icon { height: auto; aspect-ratio: 1 / 1; background: #000; overflow: hidden; padding: 0; }
+.product-svg { width: 100%; height: 100%; object-fit: contain; background: #000; border-radius: 11px; }
