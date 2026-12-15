@@ -16,8 +16,29 @@ const groups = [
   {name:'Personalização',items:[{id:'loja',name:'Markys Store'}]},
   {name:'Projeto',items:[{id:'apoio',name:'Ajude a manter o projeto'}]}
 ] as const;
+type Piece='X'|'O';
+type Cell=Piece|null;
+const lines=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+function result(b:Cell[]){return lines.find(l=>b[l[0]]&&l.every(i=>b[i]===b[l[0]]));}
+function score(b:Cell[],turn:Piece,depth:number):number{
+ const w=result(b);if(w)return b[w[0]]==='O'?10-depth:depth-10;
+ if(b.every(Boolean))return 0;
+ const values=b.flatMap((v,i)=>{if(v)return [];const n=b.slice();n[i]=turn;return [score(n,turn==='O'?'X':'O',depth+1)];});
+ return turn==='O'?Math.max(...values):Math.min(...values);
+}
+function computer(b:Cell[]){let best=-Infinity,index=-1; b.forEach((v,i)=>{if(v)return;const n=b.slice();n[i]='O';const s=score(n,'X',0);if(s>best){best=s;index=i;}});return index;}
 function BoardRoom({onLogin}:{onLogin:()=>void}){
- return <section className="board-room"><h1>MARKYS TABULEIRO</h1><div className="board-table"><div className="board-preview" aria-label="Prévia do tabuleiro de jogo da velha">{Array.from({length:9},(_,i)=><div key={i} className="board-square">{i===0||i===4?<span className="piece-cross"/>:i===2||i===6?<span className="piece-ring"/>:null}</div>)}</div><div className="board-plaque"><h2>Jogo da Velha</h2><p>Prévia do tabuleiro. Partidas disponíveis após a integração do login.</p><button className="forge-button" onClick={onLogin}>Entrar na Arena</button></div></div></section>;
+ const [mode,setMode]=useState<'cpu'|'local'>('cpu');
+ const [board,setBoard]=useState<Cell[]>(Array(9).fill(null));
+ const [turn,setTurn]=useState<Piece>('X');
+ const [totals,setTotals]=useState({X:0,O:0,draw:0});
+ // Preview is not a public match. Actual play stays locked until real auth is integrated.
+ const authenticated=false;
+ const win=result(board),draw=!win&&board.every(Boolean);
+ function finish(b:Cell[]){const w=result(b);if(w){const p=b[w[0]]!;setTotals(t=>({...t,[p]:t[p]+1}));}else if(b.every(Boolean))setTotals(t=>({...t,draw:t.draw+1}));}
+ function play(i:number){if(!authenticated){onLogin();return;}if(board[i]||win||draw)return;const n=board.slice();n[i]=turn;if(mode==='cpu'&&!result(n)&&n.some(v=>!v)){const j=computer(n);if(j>=0)n[j]='O';}else if(mode==='local')setTurn(turn==='X'?'O':'X');setBoard(n);finish(n);}
+ function reset(){setBoard(Array(9).fill(null));setTurn('X');}
+ return <section className="board-room"><h1>MARKYS TABULEIRO</h1><div className="board-table"><div className="board-preview" aria-label="Tabuleiro de jogo da velha">{board.map((p,i)=><button type="button" key={i} className={'board-square '+(win?.includes(i)?'winning':'')} aria-label={'Casa '+(i+1)+': '+(p||'vazia')} disabled={authenticated&&(!!p||!!win||draw)} onClick={()=>play(i)}>{p&&<span className={p==='X'?'piece-cross':'piece-ring'}/>}</button>)}</div><div className="board-plaque"><h2>Jogo da Velha</h2><div className="board-modes"><button className="forge-button" aria-pressed={mode==='cpu'} onClick={()=>{setMode('cpu');reset();setTotals({X:0,O:0,draw:0});}}>Computador</button><button className="forge-button" aria-pressed={mode==='local'} onClick={()=>{setMode('local');reset();setTotals({X:0,O:0,draw:0});}}>Dois jogadores</button></div>{authenticated?<><p role="status">{win?'Vitória de '+board[win[0]]:draw?'Empate':'Vez de '+turn}</p><div className="board-score">X: {totals.X} · O: {totals.O} · Empates: {totals.draw}</div><button className="forge-button" onClick={reset}>Nova partida</button></>:<><p>Entre na Arena para jogar. Login em preparação.</p><button className="forge-button" onClick={onLogin}>Entrar na Arena</button></>}</div></div></section>;
 }
 export default function App(){
   const [section,setSection]=useState<Section>('inicio');
