@@ -16,6 +16,9 @@ const groups = [
   {name:'Personalização',items:[{id:'loja',name:'Markys Store'}]},
   {name:'Projeto',items:[{id:'apoio',name:'Ajude a manter o projeto'}]}
 ] as const;
+function BoardRoom({onLogin}:{onLogin:()=>void}){
+ return <section className="board-room"><h1>MARKYS TABULEIRO</h1><div className="board-table"><div className="board-preview" aria-label="Prévia do tabuleiro de jogo da velha">{Array.from({length:9},(_,i)=><div key={i} className="board-square">{i===0||i===4?<span className="piece-cross"/>:i===2||i===6?<span className="piece-ring"/>:null}</div>)}</div><div className="board-plaque"><h2>Jogo da Velha</h2><p>Prévia do tabuleiro. Partidas disponíveis após a integração do login.</p><button className="forge-button" onClick={onLogin}>Entrar na Arena</button></div></div></section>;
+}
 export default function App(){
   const [section,setSection]=useState<Section>('inicio');
   const [mobileOpen,setMobileOpen]=useState(false);
@@ -37,7 +40,7 @@ export default function App(){
     <main className="content">
       {section==='inicio'?<><h1 className="sr-only">MARKYS ARENA GAMES</h1><div className="hero"><img src="/artes/banner.webp" alt="MARKYS ARENA GAMES"/></div><section className="platform-section" aria-label="Plataformas de jogos"><div className="platform-grid">{platforms.map(p=><button className="platform-card" key={p.id} onClick={()=>change(p.id)}><img src={'/artes/'+p.id+'.webp'} alt=""/><span>{p.name}</span></button>)}</div></section></>:<>
       <button className="forge-button back" onClick={()=>change('inicio')}><ArrowLeft size={17}/> Voltar</button>
-      {platform?<section className="platform-room"><img src={'/artes/'+platform.id+'.webp'} alt=""/><div><h1>{platform.name}</h1><p>Ambiente em desenvolvimento.</p></div></section>:<section className="official-panel">
+      {section==='tabuleiro'?<BoardRoom onLogin={()=>change('entrar')}/>:platform?<section className="platform-room"><img src={'/artes/'+platform.id+'.webp'} alt=""/><div><h1>{platform.name}</h1><p>Ambiente em desenvolvimento.</p></div></section>:<section className="official-panel">
       {section==='loja'?<><h1>MARKYS STORE</h1><p>Catálogo ainda não disponível.</p></>:section==='apoio'?<><h1>Ajude a manter o projeto</h1><p>Contribuição voluntária via Pix. Nenhum pagamento é necessário para jogar.</p><p>Pix ainda não disponível.</p></>:<><img className="auth-logo" src="/artes/logo.webp" alt=""/><h1>Entrar na Arena</h1><p>Autenticação ainda não disponível.</p></>}
       </section>}</>}
     </main><footer className="footer">© MARKYS ARENA GAMES</footer></div>
