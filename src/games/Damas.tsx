@@ -68,7 +68,7 @@ export default function Damas({ onBack }: { onBack: () => void }) {
       ? 'CPU pensando…'
       : mustCapture
         ? 'Captura obrigatória: escolha uma peça destacada.'
-        : 'Sua vez: toque numa peça dourada.';
+        : 'Sua vez: toque numa peça clara.';
 
   return (
     <section className="damas">
@@ -89,7 +89,9 @@ export default function Damas({ onBack }: { onBack: () => void }) {
           <span className="damas-captured">{'●'.repeat(12 - countPieces(board, 'gold'))}</span>
         </div>
 
-        <div className="damas-board" role="grid" aria-label="Tabuleiro de damas">
+        <div className="damas-frame">
+          <div className="damas-ranks" aria-hidden="true">{[8,7,6,5,4,3,2,1].map(n => <span key={n}>{n}</span>)}</div>
+          <div className="damas-board" role="grid" aria-label="Tabuleiro de damas">
           {board.map((row, r) => row.map((cell, c) => {
             const dark = (r + c) % 2 === 1;
             const classes = ['damas-cell', dark ? 'dark' : 'light',
@@ -99,8 +101,6 @@ export default function Damas({ onBack }: { onBack: () => void }) {
             return (
               <button key={`${r}-${c}`} role="gridcell" className={classes} onClick={() => clickCell(r, c)}
                 aria-label={`${'abcdefgh'[c]}${8 - r}${cell ? (cell.player === 'gold' ? ', sua peça' : ', peça da CPU') + (cell.king ? ' (dama)' : '') : ''}`}>
-                {c === 0 && <span className="coord coord-r">{8 - r}</span>}
-                {r === 7 && <span className="coord coord-c">{'abcdefgh'[c]}</span>}
                 {cell && (
                   <span className={`damas-piece ${cell.player}${movable(r, c) ? ' movable' : ''}`}>
                     {cell.king && <Crown size={18} />}
@@ -110,12 +110,15 @@ export default function Damas({ onBack }: { onBack: () => void }) {
               </button>
             );
           }))}
+          </div>
+          <div aria-hidden="true" />
+          <div className="damas-files" aria-hidden="true">{'abcdefgh'.split('').map(l => <span key={l}>{l}</span>)}</div>
         </div>
 
         <div className="damas-player">
           <span className="damas-avatar you"><Trophy size={20} /></span>
           <div><b>Você</b><small>{countPieces(board, 'gold')} peças</small></div>
-          <span className="damas-captured gold">{'●'.repeat(12 - countPieces(board, 'black'))}</span>
+          <span className="damas-captured dark">{'●'.repeat(12 - countPieces(board, 'black'))}</span>
         </div>
       </div>
 
