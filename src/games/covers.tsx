@@ -77,6 +77,31 @@ function BlackCard({ x, y, w = 58, h = 84, rotate = 0, rank, suit, accent = GOLD
   );
 }
 
+/* carta branca de luxo: fundo marfim, contorno dourado, naipe gigante no centro (Paciência) */
+function WhiteCard({ x, y, w = 58, h = 84, rotate = 0, suit, accent, suitDx = 0 }:
+  { x: number; y: number; w?: number; h?: number; rotate?: number; suit: string; accent: string; suitDx?: number }) {
+  const cx = x + w / 2, cy = y + h / 2;
+  const sx = cx + suitDx;
+  return (
+    <g transform={`rotate(${rotate} ${cx} ${cy})`}>
+      <rect x={x + 3} y={y + 4} width={w} height={h} rx="7" fill={BLACK} opacity="0.75" />
+      <rect x={x} y={y} width={w} height={h} rx="7" fill={WHITE} stroke={GOLD} strokeWidth="2.6" />
+      <rect x={x + 4.5} y={y + 4.5} width={w - 9} height={h - 9} rx="5" fill="none" stroke={GOLD_D} strokeOpacity="0.65" strokeWidth="1.2" />
+      {suit === 'club' ? (
+        <g fill={accent}>
+          <circle cx={sx} cy={cy - 13.5} r="13.5" />
+          <circle cx={sx - 13} cy={cy + 3} r="13.5" />
+          <circle cx={sx + 13} cy={cy + 3} r="13.5" />
+          <path d={`M${sx - 4.5} ${cy + 6} C${sx - 5.5} ${cy + 16} ${sx - 9} ${cy + 23} ${sx - 13} ${cy + 27} H${sx + 13} C${sx + 9} ${cy + 23} ${sx + 5.5} ${cy + 16} ${sx + 4.5} ${cy + 6} Z`} />
+        </g>
+      ) : (<>
+        <Suit kind={suit} x={sx} y={cy} s={1.24} color={BLACK} />
+        <Suit kind={suit} x={sx} y={cy} s={1.14} color={accent} />
+      </>)}
+    </g>
+  );
+}
+
 /* ---------------- xadrez: silhuetas Staunton ---------------- */
 
 function Queen({ x, y, s = 1, fill }: { x: number; y: number; s?: number; fill: string }) {
@@ -316,10 +341,11 @@ function Scene({ id, p }: { id: string; p: string }) {
     </g>);
     case 'paciencia': return (<g>
       <Ring />
-      <BlackCard x={36} y={24} rotate={-17} rank="K" suit="spade" accent={WHITE} />
-      <BlackCard x={71} y={15} rotate={0} rank="Q" suit="heart" accent={GOLD} />
-      <BlackCard x={106} y={24} rotate={17} rank="J" suit="diamond" accent={GOLD} />
-      <Crown x={100} y={-2} w={34} />
+      {/* leque de 3 cartas brancas com naipe gigante: ouros, paus no centro, copas */}
+      <WhiteCard x={26} y={26} rotate={-20} suit="diamond" accent={GOLD_D} suitDx={-9} />
+      <WhiteCard x={116} y={26} rotate={20} suit="heart" accent={GOLD_D} suitDx={9} />
+      <WhiteCard x={70} y={16} w={60} h={86} rotate={0} suit="club" accent={BLACK} />
+      <Crown x={100} y={4} w={34} />
       <NameBanner p={p} text="PACIÊNCIA" />
     </g>);
     case 'minado': return (<g>
