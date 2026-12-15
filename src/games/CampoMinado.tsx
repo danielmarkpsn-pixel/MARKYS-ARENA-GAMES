@@ -7,6 +7,9 @@ import {
 } from './minadoEngine';
 
 const NUMBER_COLORS = ['', '#2456c8', '#1e7d32', '#d23b2e', '#3b2e8f', '#8f2e2e', '#12808a', '#1c1c1c', '#5c5c5c'];
+const SHORT_LABELS: Record<Difficulty, string> = {
+  iniciante: 'Inic.', intermediario: 'Inter.', avancado: 'Avanç.',
+};
 const RECORD_KEY = 'markys-minado-recordes';
 type Records = Partial<Record<Difficulty, number>>;
 
@@ -114,10 +117,10 @@ export default function CampoMinado({ onBack }: { onBack: () => void }) {
         <span className="minado-counter" aria-label={`${remaining} minas restantes`}><Bomb size={15} /> {remaining}</span>
         <span className="minado-counter" aria-label={`${seconds} segundos${record !== undefined ? `, recorde ${record} segundos` : ''}`}
           title={record !== undefined ? `Recorde: ${record}s` : undefined}><Timer size={15} /> {seconds}</span>
-        <div className="level-switch" role="group" aria-label="Dificuldade">
+        <div className="level-switch minado-levels" role="group" aria-label="Dificuldade">
           {(Object.keys(DIFFICULTIES) as Difficulty[]).map(d => (
             <button key={d} type="button" className={difficulty === d ? 'level active' : 'level'} aria-pressed={difficulty === d}
-              aria-label={DIFFICULTIES[d].label} title={DIFFICULTIES[d].label} onClick={() => restart(d)}>{DIFFICULTIES[d].label[0]}</button>
+              aria-label={DIFFICULTIES[d].label} title={DIFFICULTIES[d].label} onClick={() => restart(d)}>{SHORT_LABELS[d]}</button>
           ))}
         </div>
         <button type="button" className={`hud-btn minado-flag-btn${flagMode ? ' active' : ''}`} aria-pressed={flagMode}

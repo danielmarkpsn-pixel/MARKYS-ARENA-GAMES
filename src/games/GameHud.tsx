@@ -23,6 +23,9 @@ export function LevelSwitch<T extends string>({ levels, value, onChange }: {
   value: T;
   onChange: (level: T) => void;
 }) {
+  const shortLabel = (label: string) => ({
+    'Fácil': 'Fác.', 'Médio': 'Méd.', 'Difícil': 'Dif.',
+  } as Record<string, string>)[label] ?? label;
   return (
     <div className="level-switch" role="group" aria-label="Nível da CPU">
       {levels.map(level => (
@@ -35,7 +38,8 @@ export function LevelSwitch<T extends string>({ levels, value, onChange }: {
           title={`Nível ${level.label}`}
           onClick={() => onChange(level.id)}
         >
-          {level.label[0]}
+          <span className="level-label-full">{level.label}</span>
+          <span className="level-label-short" aria-hidden="true">{shortLabel(level.label)}</span>
         </button>
       ))}
     </div>
