@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Pause, Play, RotateCcw, Trophy } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Pause, Play, RotateCcw } from 'lucide-react';
+import GameHud from './GameHud';
 import { createSnake, intervalForScore, setDirection, stepSnake, type Dir, type SnakeState } from './snakeEngine';
 
 const SIZE = 20;
@@ -98,18 +99,15 @@ export default function Snake({ onBack }: { onBack: () => void }) {
     : 'Coma as maçãs e não bata nas paredes nem no próprio corpo.';
 
   return (
-    <section className="damas snake">
-      <div className="damas-top">
-        <button className="secondary" onClick={onBack}><ArrowLeft size={17} /> Voltar ao catálogo</button>
-        <div className="damas-heading"><span className="eyebrow subdued">JOGOS CLÁSSICOS</span><h2>Snake</h2><p>A cobrinha clássica, crescendo a cada maçã.</p></div>
-        <span className="vinteum-chips"><Trophy size={17} /> Recorde: {record}</span>
-      </div>
+    <section className="damas snake game-screen">
+      <GameHud title="Snake" onBack={onBack}>
+        <span className="hud-score" aria-label={`Placar ${state.score}, recorde ${record}`}>{state.score}<small> / {record}</small></span>
+        {over
+          ? <button type="button" className="hud-btn" onClick={restart} aria-label="Jogar de novo" title="Jogar de novo"><RotateCcw size={18} /></button>
+          : <button type="button" className="hud-btn" onClick={() => setRunning(r => !r)} aria-label={running ? 'Pausar' : 'Jogar'} title={running ? 'Pausar' : 'Jogar'}>{running ? <Pause size={18} /> : <Play size={18} />}</button>}
+        <button type="button" className="hud-btn" onClick={restart} aria-label="Nova partida" title="Nova partida"><RotateCcw size={18} /></button>
+      </GameHud>
       <div className="damas-table snake-table">
-        <div className="damas-player">
-          <span className="damas-avatar you"><Play size={19} /></span>
-          <span><b>Placar: {state.score}</b><small>Tamanho {state.snake.length} • velocidade sobe a cada 50 pontos</small></span>
-          <span className="dom-score"><small>Recorde</small><b>{record}</b></span>
-        </div>
         <canvas ref={canvasRef} className="snake-canvas" width={560} height={560} aria-label="Campo do Snake"
           onTouchStart={e => { const t = e.touches[0]; touchRef.current = { x: t.clientX, y: t.clientY }; }}
           onTouchEnd={e => {
@@ -120,13 +118,7 @@ export default function Snake({ onBack }: { onBack: () => void }) {
             if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
             turn(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'));
           }} />
-        <p className="damas-status" role="status">{status}</p>
-        <div className="dom-actions">
-          {over
-            ? <button className="primary" onClick={restart}><RotateCcw size={17} /> Jogar de novo</button>
-            : <button className="primary" onClick={() => setRunning(r => !r)}>{running ? <><Pause size={17} /> Pausar</> : <><Play size={17} /> Jogar</>}</button>}
-          <button className="secondary" onClick={restart}><RotateCcw size={16} /> Nova partida</button>
-        </div>
+        <p className="game-status-line" role="status">{status}</p>
         <div className="snake-pad" aria-label="Direções">
           <span />
           <button className="secondary" aria-label="Para cima" onClick={() => turn('up')}><ArrowUp size={22} /></button>
@@ -135,7 +127,6 @@ export default function Snake({ onBack }: { onBack: () => void }) {
           <button className="secondary" aria-label="Para baixo" onClick={() => turn('down')}><ArrowDown size={22} /></button>
           <button className="secondary" aria-label="Para a direita" onClick={() => turn('right')}><ArrowRight size={22} /></button>
         </div>
-        <p className="damas-rules">Setas ou WASD no teclado, deslize o dedo no campo ou use os botões. Espaço pausa. Paredes e o próprio corpo encerram a partida.</p>
       </div>
     </section>
   );

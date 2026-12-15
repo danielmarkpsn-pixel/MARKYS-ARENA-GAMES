@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ChevronLeft, ChevronRight, Crown, RotateCcw, Trophy } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Crown, RotateCcw, Trophy } from 'lucide-react';
+import GameHud from './GameHud';
 import {
   BALL_R, POCKETS, TABLE_H, TABLE_W, aimGuide, beginShot, clearedGroup, cpuShot,
   groupLabel, groupOf, legalTargets, newMatch, placeCue, remaining, resolveShot,
@@ -375,24 +376,17 @@ export default function Sinuca({ onBack }: { onBack: () => void }) {
             : `${match.message} Mire com o mouse ou o dedo, ajuste força e efeito.`;
 
   return (
-    <section className="sinuca sin2" ref={sectionRef}>
+    <section className="sinuca sin2 game-screen" ref={sectionRef}>
+      <GameHud title="Sinuca" onBack={onBack}>
+        <span className="hud-score" aria-label={`Vitórias: você ${score.you}, CPU ${score.cpu}`}>{score.you}<small> × </small>{score.cpu}</span>
+        <div className="damas-levels" role="group" aria-label="Nível da CPU">
+          {LEVELS.map(l => (
+            <button key={l.id} className={level === l.id ? 'level active' : 'level'} aria-pressed={level === l.id} onClick={() => setLevel(l.id)}>{l.label}</button>
+          ))}
+        </div>
+        <button type="button" className="hud-btn" onClick={() => restart(breaker === 'you' ? 'cpu' : 'you', false)} aria-label="Nova partida" title="Nova partida"><RotateCcw size={18} /></button>
+      </GameHud>
       <div className="sin2-layout">
-        <aside className="dom2-side sin2-side-left">
-          <div className="dom2-brand">
-            <span className="eyebrow subdued">JOGOS CLÁSSICOS</span>
-            <h2>Sinuca</h2>
-            <p>Bola 8 na mesa verde clássica, com mira guiada, força suave e efeito de verdade.</p>
-          </div>
-          {panel('cpu')}
-          {panel('you')}
-          <div className="dom2-facts">
-            <span>Tacadas <b>{match.shots}</b></span>
-            <span>{match.groups.you ? `Você: ${groupLabel(match.groups.you)}` : 'Mesa aberta'}</span>
-            {match.ballInHand && !match.winner && <span>Bola na mão</span>}
-          </div>
-          <p className="sin2-landscape">No celular, vire para paisagem para a mesa ficar grande.</p>
-        </aside>
-
         <div className="sin2-stage">
           <canvas
             ref={canvasRef}
@@ -406,7 +400,10 @@ export default function Sinuca({ onBack }: { onBack: () => void }) {
           />
         </div>
 
-        <aside className="dom2-side sin2-side-right">
+        <aside className="dom2-side sin2-rail">
+          {panel('cpu')}
+          {panel('you')}
+        
           <p className={`dom2-status${match.winner ? ' winner' : ''}`} role="status">{hint}</p>
 
           {match.winner ? (
@@ -488,29 +485,6 @@ export default function Sinuca({ onBack }: { onBack: () => void }) {
             </>
           )}
 
-          <div className="dom2-levels">
-            <small>Nível da CPU</small>
-            <div role="group" aria-label="Nível da CPU">
-              {LEVELS.map(l => (
-                <button key={l.id} className={level === l.id ? 'level active' : 'level'} aria-pressed={level === l.id}
-                  onClick={() => setLevel(l.id)}>{l.label}</button>
-              ))}
-            </div>
-          </div>
-          <button className="secondary dom2-new" onClick={() => restart(breaker === 'you' ? 'cpu' : 'you', false)}>
-            <RotateCcw size={17} /> Nova partida
-          </button>
-          <button className="secondary dom2-back-btn" onClick={onBack}>
-            <ArrowLeft size={17} /> Voltar ao catálogo
-          </button>
-          <p className="dom2-rules">
-            Bola 8 clássica: mesa aberta até a primeira encaçapada definir lisas e listradas,
-            encaçapar do seu grupo mantém você na mesa, falta dá bola na mão ao adversário e a 8
-            só depois de limpar o grupo. Efeito pelo ponto de contato na branca — alto avança,
-            baixo puxa, lateral curva e chuta na tabela — e reseta a cada tacada.
-            Simplificações: sem chamada de caçapa, a 8 na saída volta ao ponto e a bola na mão
-            vai para qualquer lugar da mesa.
-          </p>
         </aside>
       </div>
     </section>

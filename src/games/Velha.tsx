@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, Crown, RotateCcw, Trophy } from 'lucide-react';
+import { Crown, RotateCcw, Trophy } from 'lucide-react';
+import GameHud from './GameHud';
 import { cpuMove, emptyBoard, isDraw, winnerOf, type Board, type Level } from './velhaEngine';
 
 const LEVELS: { id: Level; label: string }[] = [
@@ -70,17 +71,16 @@ export default function Velha({ onBack }: { onBack: () => void }) {
         : 'Sua vez: toque numa casa para marcar o X.';
 
   return (
-    <section className="damas velha">
-      <div className="damas-top">
-        <div className="damas-heading"><span className="eyebrow subdued">JOGOS CLÁSSICOS</span><h2>Jogo da Velha</h2><p>Três em linha contra a CPU em 3 níveis.</p></div>
-        <button className="secondary" onClick={onBack}><ArrowLeft size={17} /> Voltar ao catálogo</button>
+    <section className="damas velha game-screen">
+      <GameHud title="Jogo da Velha" onBack={onBack}>
+        <span className={`hud-status${over ? ' winner' : ''}`} role="status">{status}</span>
         <div className="damas-levels" role="group" aria-label="Nível da CPU">
           {LEVELS.map(l => (
             <button key={l.id} className={level === l.id ? 'level active' : 'level'} aria-pressed={level === l.id} onClick={() => setLevel(l.id)}>{l.label}</button>
           ))}
         </div>
-        <button className="secondary" onClick={newMatch}><RotateCcw size={17} /> Nova partida</button>
-      </div>
+        <button type="button" className="hud-btn" onClick={newMatch} aria-label="Nova partida (zera o placar)" title="Nova partida (zera o placar)"><RotateCcw size={18} /></button>
+      </GameHud>
 
       <div className="damas-table velha-table">
         <div className="damas-player">
@@ -114,8 +114,6 @@ export default function Velha({ onBack }: { onBack: () => void }) {
         )}
       </div>
 
-      <p className={`damas-status${over ? ' winner' : ''}`} role="status">{status}</p>
-      <p className="damas-rules">O clássico jogo da velha contra a CPU: três em linha vence, quem começa alterna a cada rodada. No Difícil a CPU é imbatível — o melhor resultado é o empate. Login e partidas com amigos chegam nos próximos passos.</p>
     </section>
   );
 }

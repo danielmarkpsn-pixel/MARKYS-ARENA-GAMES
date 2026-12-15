@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, Crown, RotateCcw, Trophy, Undo2 } from 'lucide-react';
+import { Crown, RotateCcw, Trophy, Undo2 } from 'lucide-react';
+import GameHud from './GameHud';
 import {
   applyMove, cpuMove, gameStatus, initialState, inCheck, kingSquare, legalMoves,
   moveToSan, PIECE_VALUE, positionKey, squareName,
@@ -112,17 +113,15 @@ export default function Xadrez({ onBack }: { onBack: () => void }) {
   });
 
   return (
-    <section className="damas xadrez">
-      <div className="damas-top">
-        <div className="damas-heading"><span className="eyebrow subdued">JOGOS CLÁSSICOS</span><h2>Xadrez Real</h2><p>Regras completas: roque, en passant e promoção.</p></div>
-        <button className="secondary" onClick={onBack}><ArrowLeft size={17} /> Voltar ao catálogo</button>
+    <section className="damas xadrez game-screen">
+      <GameHud title="Xadrez Real" onBack={onBack}>
         <div className="damas-levels" role="group" aria-label="Nível da CPU">
           {LEVELS.map(l => (
             <button key={l.id} className={level === l.id ? 'level active' : 'level'} aria-pressed={level === l.id} onClick={() => setLevel(l.id)}>{l.label}</button>
           ))}
         </div>
-        <button className="secondary" onClick={restart}><RotateCcw size={17} /> Nova partida</button>
-      </div>
+        <button type="button" className="hud-btn" onClick={restart} aria-label="Nova partida" title="Nova partida"><RotateCcw size={18} /></button>
+      </GameHud>
 
       <div className="xad-layout">
         <div className="damas-table xad-table">
@@ -208,7 +207,6 @@ export default function Xadrez({ onBack }: { onBack: () => void }) {
         </aside>
       </div>
 
-      <p className="damas-rules">Regras completas: roque, en passant, promoção com escolha, empate por afogamento, material insuficiente, 50 lances e repetição tripla. Login e partidas com amigos chegam nos próximos passos — por enquanto, você contra a CPU, grátis.</p>
     </section>
   );
 }

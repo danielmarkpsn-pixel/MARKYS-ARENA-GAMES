@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ChevronsDown, Pause, Play, RotateCcw } from 'lucide-react';
+import GameHud from './GameHud';
 import {
   TETRIS_H, TETRIS_W, cellsOf, createTetris, dropInterval, ghostY, hardDrop,
   movePiece, rotatePiece, shapeOf, softDrop, tickTetris, type PieceType, type TetrisState,
@@ -47,12 +48,14 @@ export default function Tetris({ onBack }: { onBack: () => void }) {
   const nextShape = shapeOf(state.next, 0).filter(row => row.some(Boolean));
 
   return (
-    <section className="damas tetris">
-      <div className="damas-top">
-        <button className="secondary" onClick={onBack}><ArrowLeft size={17} /> Voltar ao catálogo</button>
-        <div className="damas-heading"><span className="eyebrow subdued">JOGOS CLÁSSICOS</span><h2>Tetris</h2><p>Encaixe os tetrominós e complete linhas.</p></div>
-        <span className="vinteum-chips">Nível {state.level}</span>
-      </div>
+    <section className="damas tetris game-screen">
+      <GameHud title="Tetris" onBack={onBack}>
+        <span className="hud-score" aria-label={`${state.score} pontos, ${state.lines} linhas, nível ${state.level}`}>{state.score.toLocaleString('pt-BR')}<small> · Nv {state.level}</small></span>
+        {state.over
+          ? <button type="button" className="hud-btn" onClick={restart} aria-label="Jogar de novo" title="Jogar de novo"><RotateCcw size={18} /></button>
+          : <button type="button" className="hud-btn" onClick={() => setRunning(r => !r)} aria-label={running ? 'Pausar' : 'Jogar'} title={running ? 'Pausar' : 'Jogar'}>{running ? <Pause size={18} /> : <Play size={18} />}</button>}
+        <button type="button" className="hud-btn" onClick={restart} aria-label="Nova partida" title="Nova partida"><RotateCcw size={18} /></button>
+      </GameHud>
       <div className="damas-table tetris-table">
         <div className="tetris-layout">
           <div className="tetris-board" role="img" aria-label="Poço do Tetris">
@@ -74,16 +77,11 @@ export default function Tetris({ onBack }: { onBack: () => void }) {
             <div className="tetris-panel"><small>Pontos</small><b>{state.score.toLocaleString('pt-BR')}</b></div>
             <div className="tetris-panel"><small>Linhas</small><b>{state.lines}</b></div>
             <div className="tetris-panel"><small>Nível</small><b>{state.level}</b></div>
-            {state.over
-              ? <button className="primary" onClick={restart}><RotateCcw size={16} /> Jogar de novo</button>
-              : <button className="primary" onClick={() => setRunning(r => !r)}>{running ? <><Pause size={16} /> Pausar</> : <><Play size={16} /> Jogar</>}</button>}
-            <button className="secondary" onClick={restart}><RotateCcw size={15} /> Nova partida</button>
           </div>
         </div>
-        <p className="damas-status" role="status">
+        <p className="game-status-line" role="status">
           {state.over ? `Fim de jogo! ${state.score.toLocaleString('pt-BR')} pontos e ${state.lines} linhas no nível ${state.level}.`
-            : !running ? 'Aperte Jogar ou uma direção para começar.'
-            : 'Complete linhas para pontuar; a velocidade sobe a cada 10 linhas.'}
+            : !running ? 'Aperte Jogar ou uma direção para começar.' : ''}
         </p>
         <div className="tetris-pad" aria-label="Controles">
           <button className="secondary" aria-label="Mover para a esquerda" onClick={() => act(s => movePiece(s, -1))}><ArrowLeft size={22} /></button>
@@ -92,7 +90,6 @@ export default function Tetris({ onBack }: { onBack: () => void }) {
           <button className="secondary" aria-label="Descer rápido" onClick={() => act(s => softDrop(s))}><ArrowDown size={22} /></button>
           <button className="primary" aria-label="Soltar de uma vez" onClick={() => act(s => hardDrop(s))}><ChevronsDown size={22} /></button>
         </div>
-        <p className="damas-rules">Setas movem e giram, seta para baixo acelera, espaço solta de uma vez, P pausa. A sombra mostra onde a peça vai pousar.</p>
       </div>
     </section>
   );
