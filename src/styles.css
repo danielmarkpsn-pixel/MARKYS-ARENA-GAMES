@@ -146,7 +146,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
   overflow: hidden;
   border: 1px solid var(--gold-border);
   border-radius: 12px;
-  background: #101010 url('/artes/banner.webp') center/cover no-repeat;
+  background: #080808 url('/artes/banner.webp') right center/auto 100% no-repeat;
   display: flex;
   align-items: center;
   padding: 38px 45px;
@@ -155,7 +155,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, #080808ed, #080808a0 42%, transparent 85%);
+  background: linear-gradient(90deg, #080808 0%, #080808f2 46%, #08080866 68%, transparent 92%);
   z-index: -1;
 }
 .glow { position: absolute; z-index: -1; filter: blur(30px); border-radius: 50%; background: #d9b66d20; }
@@ -488,7 +488,8 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
   .login { padding: 9px; }
   .login svg { display: none; }
   .content { padding: 15px 13px 40px; }
-  .hero { padding: 28px 23px; min-height: 350px; background-position: 65% center; }
+  .hero { padding: 28px 23px; min-height: 350px; background-position: right center; background-size: auto 100%; }
+  .hero::before { background: linear-gradient(90deg, #080808f5 0%, #080808d9 62%, #08080859 100%); }
   .hero h1 { font-size: 32px; }
   .hero-actions { flex-wrap: wrap; }
   .hero-proof { gap: 12px; flex-wrap: wrap; }
