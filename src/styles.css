@@ -1017,7 +1017,7 @@ span.pac-slot { cursor: default; }
 }
 
 /* Capas como imagem gerada: emblema inteiro visível sobre preto */
-.game-art { aspect-ratio: 1 / 1; background: #000; }
+.game-art { height: auto; aspect-ratio: 1 / 1; background: #000; }
 .game-cover { object-fit: contain; background: #000; }
 .modal-cover { background: #000; }
 .modal-cover .game-cover { aspect-ratio: auto; width: 100%; max-height: 420px; }
