@@ -10,7 +10,9 @@ const PALETTES: Record<string, [string, string, string]> = {
   racing: ['#33150d', '#180a06', '#ff8a3d'],
   basket: ['#2e1c0d', '#170e06', '#ff9f43'],
   snake: ['#0a2e22', '#051812', '#3ddc97'],
-  blocks: ['#12263d', '#08131f', '#5ec8ff'],
+  tetris: ['#12263d', '#08131f', '#5ec8ff'],
+  paciencia: ['#0d3b2e', '#07231b', '#e7c77f'],
+  minado: ['#3a3a3a', '#1c1c1c', '#d23b2e'],
   space: ['#171238', '#0a0720', '#9d8cff'],
   blackjack: ['#0d3b2e', '#07231b', '#e7c77f'],
   poker: ['#33101c', '#1a0810', '#ff5f7a'],
@@ -86,7 +88,7 @@ function Motif({ id, accent }: { id: string; accent: string }) {
         <circle cx="150" cy="92" r="8" fill="#ff5f7a" />
         <path d="M150 84 q3-7 9-7" stroke="#3ddc97" strokeWidth="3" fill="none" strokeLinecap="round" />
       </g>;
-    case 'blocks':
+    case 'tetris':
       return <g stroke="#08131f" strokeWidth="2">
         <rect x="62" y="86" width="24" height="24" fill="#5ec8ff" /><rect x="86" y="86" width="24" height="24" fill="#ffd23d" />
         <rect x="110" y="86" width="24" height="24" fill="#ff5f7a" /><rect x="86" y="62" width="24" height="24" fill="#3ddc97" />
@@ -155,6 +157,31 @@ function Motif({ id, accent }: { id: string; accent: string }) {
           <circle cx={(x as number)-2.5} cy={(y as number)-3} r="2.2" fill="#ffffff" opacity="0.75" /></g>)}
         <path d="M30 122 L96 84" stroke="#c99a5b" strokeWidth="5" strokeLinecap="round" />
         <path d="M30 122 L52 110" stroke="#3a2410" strokeWidth="7" strokeLinecap="round" />
+      </g>;
+    case 'paciencia': // leque de cartas e fundação
+      return <g fontFamily="Georgia, serif" fontWeight="bold">
+        <g transform="rotate(-14 70 78)"><rect x="44" y="40" width="52" height="74" rx="7" fill="#fdfaf2" stroke="#b9a678" strokeWidth="2" />
+          <text x="52" y="62" fontSize="20" fill="#1c1c1c">K</text><path d="M70 66 c-8 11-14 15-14 21 a7 7 0 0 0 11 5 c-1 4-2 6-5 8 h16 c-3-2-4-4-5-8 a7 7 0 0 0 11-5 c0-6-6-10-14-21z" fill="#1c1c1c" /></g>
+        <g transform="rotate(0 104 74)"><rect x="78" y="36" width="52" height="74" rx="7" fill="#fdfaf2" stroke="#b9a678" strokeWidth="2" />
+          <text x="86" y="58" fontSize="20" fill="#c0272d">Q</text><path d="M104 62 c6-8 18-3 14 7 c-3 8-10 9-14 16 c-4-7-11-8-14-16 c-4-10 8-15 14-7z" fill="#c0272d" /></g>
+        <g transform="rotate(14 138 78)"><rect x="112" y="40" width="52" height="74" rx="7" fill="#fdfaf2" stroke="#b9a678" strokeWidth="2" />
+          <text x="120" y="62" fontSize="20" fill="#c0272d">A</text><path d="M138 66 L153 86 L138 106 L123 86 Z" fill="#c0272d" /></g>
+      </g>;
+    case 'minado': // grade clássica, mina e bandeira
+      return <g>
+        {[0,1,2,3].map(r => [0,1,2,3,4].map(c =>
+          <rect key={`${r}-${c}`} x={40 + c * 24} y={30 + r * 24} width="22" height="22" rx="3"
+            fill={(r + c) % 2 ? '#c9c9c9' : '#e4e4e4'} stroke="#8a8a8a" strokeWidth="1.5" />))}
+        <text x="52" y="48" fontFamily="Georgia, serif" fontWeight="bold" fontSize="17" fill="#2456c8">1</text>
+        <text x="76" y="72" fontFamily="Georgia, serif" fontWeight="bold" fontSize="17" fill="#1e7d32">2</text>
+        <text x="124" y="48" fontFamily="Georgia, serif" fontWeight="bold" fontSize="17" fill="#d23b2e">3</text>
+        <g stroke="#1c1c1c" strokeWidth="3.5" strokeLinecap="round">
+          <path d="M112 78 V118 M92 98 H132 M98 84 L126 112 M126 84 L98 112" />
+        </g>
+        <circle cx="112" cy="98" r="13" fill="#1c1c1c" />
+        <circle cx="107" cy="93" r="3.5" fill="#ffffff" opacity="0.8" />
+        <path d="M148 58 V86" stroke="#5a3a1e" strokeWidth="3.5" strokeLinecap="round" />
+        <path d="M148 58 L168 65 L148 73 Z" fill={accent} />
       </g>;
     default:
       return <circle cx="100" cy="72" r="30" fill="none" stroke={accent} strokeWidth="5" />;
