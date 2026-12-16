@@ -14,7 +14,7 @@ modal de entrada e, depois de entrar, continua direto para o jogo escolhido.
 - `migrations/0001_login.sql` — schema D1: `users` (apelido único, avatar e
   moldura equipados, saldo de MARKYS COINS), `sessions` (só o hash do token),
   `oauth_accounts`, `oauth_states`, `auth_attempts` (rate limit).
-- Segurança: PBKDF2-HMAC-SHA256 (310 mil iterações, salt por usuário), cookie
+- Segurança: PBKDF2-HMAC-SHA256 (100 mil (teto do WebCrypto no Workers) iterações, salt por usuário), cookie
   `HttpOnly; Secure; SameSite=Lax` de 30 dias, mensagens genéricas
   anti-enumeração, rate limit por IP/e-mail, checagem de origem nas mutações
   (CSRF), Google com authorization code + PKCE + state + nonce e validação
