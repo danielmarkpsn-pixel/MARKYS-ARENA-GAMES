@@ -13,7 +13,7 @@
 
 export const SESSION_COOKIE = 'arena_session';
 const SESSION_DAYS = 30;
-const PBKDF2_ITERATIONS = 310_000;
+const PBKDF2_ITERATIONS = 100_000;
 const RATE_WINDOW_MS = 15 * 60 * 1000;
 const RATE_LIMIT_IP = 20;
 const RATE_LIMIT_EMAIL = 8;
