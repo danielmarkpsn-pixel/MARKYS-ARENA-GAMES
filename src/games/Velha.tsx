@@ -78,8 +78,8 @@ export default function Velha({ onBack }: { onBack: () => void }) {
           <button type="button" className={mode === 'dois' ? 'level active' : 'level'}
             aria-pressed={mode === 'dois'} aria-label="2 jogadores no mesmo aparelho"
             title="2 jogadores no mesmo aparelho" onClick={() => changeMode('dois')}>
-            <span className="level-label-full">2 jogadores</span>
-            <span className="level-label-short" aria-hidden="true">2P</span>
+            <span className="level-label-full">2 jogadores · local</span>
+            <span className="level-label-short" aria-hidden="true">2P local</span>
           </button>
         </div>
         {mode === 'cpu' && <LevelSwitch levels={LEVELS} value={level} onChange={setLevel} />}
