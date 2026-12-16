@@ -53,7 +53,26 @@ export function stepSnake(state: SnakeState, rng: () => number = Math.random): S
   };
 }
 
-/** Intervalo entre passos: acelera conforme o placar, com piso jogável. */
+/** Intervalo entre passos: acelera conforme o placar, com piso jogável.
+ *  Base de 150ms (6,7 casas/s): a 180ms a serpente parecia andar em
+ *  soluços, com pausa perceptível em cada casa. */
 export function intervalForScore(score: number): number {
-  return Math.max(70, 180 - Math.floor(score / 50) * 12);
+  return Math.max(75, 150 - Math.floor(score / 50) * 10);
+}
+
+/**
+ * Posições contínuas (em casas, centro = +0,5) entre o passo anterior e
+ * o atual, para desenho a 60fps com velocidade constante. No
+ * crescimento, o ponto novo da cauda nasce sobre a cauda anterior e o
+ * corpo avança a partir dela: o tamanho entra suave, sem salto.
+ */
+export function interpolatedSnake(prev: Pt[], current: Pt[], t: number): Pt[] {
+  const clamped = Math.min(1, Math.max(0, t));
+  return current.map((p, i) => {
+    const a = prev[Math.min(i, prev.length - 1)] ?? p;
+    return {
+      x: a.x + 0.5 + (p.x - a.x) * clamped,
+      y: a.y + 0.5 + (p.y - a.y) * clamped,
+    };
+  });
 }

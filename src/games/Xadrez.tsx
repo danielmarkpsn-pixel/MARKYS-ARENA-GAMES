@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, Crown, RotateCcw, Trophy, Undo2 } from 'lucide-react';
+import { RotateCcw, Undo2 } from 'lucide-react';
+import GameHud, { LevelSwitch } from './GameHud';
 import {
   applyMove, cpuMove, gameStatus, initialState, inCheck, kingSquare, legalMoves,
   moveToSan, PIECE_VALUE, positionKey, squareName,
@@ -94,46 +95,27 @@ export default function Xadrez({ onBack }: { onBack: () => void }) {
 
   const statusText = status.over
     ? status.result === 'mate'
-      ? status.winner === 'white' ? 'Xeque-mate — você venceu! A arena é sua.' : 'Xeque-mate — a CPU venceu. Revanche?'
-      : status.result === 'stalemate' ? 'Empate por afogamento: sem lances legais, sem xeque.'
-      : status.result === 'material' ? 'Empate por material insuficiente para dar mate.'
-      : status.result === 'fifty' ? 'Empate pela regra dos 50 lances.'
-      : 'Empate por repetição tripla da posição.'
-    : thinking || state.turn === 'black'
-      ? 'CPU pensando…'
-      : status.check
-        ? 'Xeque! Sua vez: proteja o rei.'
-        : 'Sua vez: toque numa peça dourada.';
+      ? status.winner === 'white' ? 'Xeque-mate · você venceu' : 'Xeque-mate · CPU venceu'
+      : 'Empate'
+    : thinking || state.turn === 'black' ? 'CPU'
+      : status.check ? 'Xeque · sua vez' : 'Sua vez';
 
-  const movePairs: { n: number; white: string; black?: string }[] = [];
-  history.forEach((entry, i) => {
-    if (i % 2 === 0) movePairs.push({ n: i / 2 + 1, white: entry.san });
-    else movePairs[movePairs.length - 1].black = entry.san;
-  });
 
   return (
-    <section className="damas xadrez">
-      <div className="damas-top">
-        <div className="damas-heading"><span className="eyebrow subdued">JOGOS CLÁSSICOS</span><h2>Xadrez Real</h2><p>Regras completas: roque, en passant e promoção.</p></div>
-        <button className="secondary" onClick={onBack}><ArrowLeft size={17} /> Voltar ao catálogo</button>
-        <div className="damas-levels" role="group" aria-label="Nível da CPU">
-          {LEVELS.map(l => (
-            <button key={l.id} className={level === l.id ? 'level active' : 'level'} aria-pressed={level === l.id} onClick={() => setLevel(l.id)}>{l.label}</button>
-          ))}
-        </div>
-        <button className="secondary" onClick={restart}><RotateCcw size={17} /> Nova partida</button>
-      </div>
+    <section className="damas xadrez game-screen">
+      <GameHud title="Xadrez Real" onBack={onBack}>
+        <span className={`hud-status${status.over ? ' winner' : ''}`} role="status">{statusText}</span>
+        <LevelSwitch levels={LEVELS} value={level} onChange={setLevel} />
+        <button type="button" className="hud-btn" onClick={undo} disabled={thinking || history.length === 0} aria-label="Desfazer lance" title="Desfazer lance"><Undo2 size={18} /></button>
+        <button type="button" className="hud-btn" onClick={restart} aria-label="Nova partida" title="Nova partida"><RotateCcw size={18} /></button>
+      </GameHud>
 
       <div className="xad-layout">
         <div className="damas-table xad-table">
-          <div className="damas-player">
-            <span className="damas-avatar cpu"><Crown size={20} /></span>
-            <div><b>CPU da Arena</b><small>pretas</small></div>
-            <span className="xad-captured black">
+          <div className="xad-captured-row" aria-label="Peças capturadas pela CPU"><span className="xad-captured black">
               {sortCaptured(capturedByCpu).map((p, i) => <span key={i}>{GLYPH[p]}</span>)}
               {materialDiff < 0 && <em>+{-materialDiff}</em>}
-            </span>
-          </div>
+            </span></div>
 
           <div className="xad-frame">
             <div className="xad-ranks" aria-hidden="true">
@@ -183,32 +165,14 @@ export default function Xadrez({ onBack }: { onBack: () => void }) {
             </div>
           </div>
 
-          <div className="damas-player">
-            <span className="damas-avatar you"><Trophy size={20} /></span>
-            <div><b>Você</b><small>douradas</small></div>
-            <span className="xad-captured white">
+          <div className="xad-captured-row" aria-label="Peças capturadas por você"><span className="xad-captured white">
               {sortCaptured(capturedByMe).map((p, i) => <span key={i}>{GLYPH[p]}</span>)}
               {materialDiff > 0 && <em>+{materialDiff}</em>}
-            </span>
-          </div>
+            </span></div>
         </div>
 
-        <aside className="xad-side">
-          <p className={`damas-status xad-status${status.over ? ' winner' : ''}`} role="status">{statusText}</p>
-          <button className="secondary xad-undo" onClick={undo} disabled={thinking || history.length === 0}>
-            <Undo2 size={16} /> Desfazer lance
-          </button>
-          <div className="xad-moves" aria-label="Lances da partida">
-            {movePairs.length === 0
-              ? <p className="xad-moves-empty">Os lances aparecem aqui.</p>
-              : <ol>{movePairs.map(pair => (
-                  <li key={pair.n}><span>{pair.n}.</span><b>{pair.white}</b><b>{pair.black ?? ''}</b></li>
-                ))}</ol>}
-          </div>
-        </aside>
       </div>
 
-      <p className="damas-rules">Regras completas: roque, en passant, promoção com escolha, empate por afogamento, material insuficiente, 50 lances e repetição tripla. Login e partidas com amigos chegam nos próximos passos — por enquanto, você contra a CPU, grátis.</p>
     </section>
   );
 }

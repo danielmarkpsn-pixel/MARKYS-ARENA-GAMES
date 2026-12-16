@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Coins, Crown, Hand, Plus, RotateCcw, Trophy } from 'lucide-react';
+import { Coins, Hand, Plus } from 'lucide-react';
+import GameHud from './GameHud';
 import {
   dealerShouldHit, handValue, isBlackjack, isBust, newDeck, settle,
   type Card, type Outcome,
@@ -35,8 +36,7 @@ export default function VinteUm({ onBack }: { onBack: () => void }) {
   const [player, setPlayer] = useState<Card[]>([]);
   const [dealer, setDealer] = useState<Card[]>([]);
   const [phase, setPhase] = useState<Phase>('betting');
-  const [message, setMessage] = useState('Escolha a aposta em fichas da Arena e distribua as cartas.');
-  const [stats, setStats] = useState({ wins: 0, losses: 0, pushes: 0, blackjacks: 0 });
+  const [message, setMessage] = useState('');
   const stateRef = useRef({ deck, player, dealer, bet });
   stateRef.current = { deck, player, dealer, bet };
 
@@ -44,28 +44,20 @@ export default function VinteUm({ onBack }: { onBack: () => void }) {
     const { outcome, profit } = settle(p, d, wager);
     // A aposta já saiu do saldo ao distribuir; devolve aposta + lucro.
     setChips(c => c + wager + profit);
-    setStats(s => ({
-      wins: s.wins + (profit > 0 ? 1 : 0),
-      losses: s.losses + (profit < 0 ? 1 : 0),
-      pushes: s.pushes + (outcome === 'push' ? 1 : 0),
-      blackjacks: s.blackjacks + (outcome === 'blackjack' ? 1 : 0),
-    }));
     const texts: Record<Outcome, string> = {
-      blackjack: `Blackjack! Você fez 21 de primeira e ganhou ${profit} fichas (paga 3:2).`,
-      win: `Você venceu com ${handValue(p).total} contra ${handValue(d).total} e ganhou ${profit} fichas.`,
-      dealerBust: `A banca estourou com ${handValue(d).total}. Você ganhou ${profit} fichas.`,
-      push: `Empate em ${handValue(p).total}. Sua aposta voltou.`,
-      bust: `Você estourou com ${handValue(p).total} e perdeu ${wager} fichas.`,
-      lose: isBlackjack(d)
-        ? `A banca fez blackjack. Você perdeu ${wager} fichas.`
-        : `A banca venceu com ${handValue(d).total} contra ${handValue(p).total}. Você perdeu ${wager} fichas.`,
+      blackjack: `Blackjack · +${profit}`,
+      win: `Você venceu · +${profit}`,
+      dealerBust: `Banca estourou · +${profit}`,
+      push: 'Empate',
+      bust: `Estourou · −${wager}`,
+      lose: isBlackjack(d) ? `Blackjack da banca · −${wager}` : `Banca venceu · −${wager}`,
     };
     setMessage(texts[outcome]);
     setPhase('done');
   };
 
   const deal = () => {
-    if (bet > chips) { setMessage('Saldo menor que a aposta: reduza a aposta ou recarregue as fichas.'); return; }
+    if (bet > chips) { setMessage('Fichas insuficientes'); return; }
     const fresh = newDeck();
     const p = [fresh[0], fresh[2]];
     const d = [fresh[1], fresh[3]];
@@ -76,10 +68,10 @@ export default function VinteUm({ onBack }: { onBack: () => void }) {
     if (isBlackjack(p) || isBlackjack(d)) {
       setPhase('dealer');
       window.setTimeout(() => finish(p, d, bet), 900);
-      setMessage(isBlackjack(p) ? 'Blackjack na mão!' : 'A banca revela as cartas…');
+      setMessage(isBlackjack(p) ? 'Blackjack' : 'Banca…');
     } else {
       setPhase('playing');
-      setMessage(`Você tem ${handValue(p).total}. Pedir outra carta ou parar?`);
+      setMessage('');
     }
   };
 
@@ -91,12 +83,12 @@ export default function VinteUm({ onBack }: { onBack: () => void }) {
     setPlayer(p);
     if (isBust(p)) finish(p, dealer, bet);
     else if (handValue(p).total === 21) stand(p, rest);
-    else setMessage(`Você tem ${handValue(p).total}. Pedir outra ou parar?`);
+    else setMessage('');
   };
 
   const stand = (p: Card[] = player, remaining: Card[] = deck) => {
     setPhase('dealer');
-    setMessage('A banca revela a carta virada…');
+    setMessage('Banca…');
     window.setTimeout(() => {
       let d = [...dealer];
       let rest = [...remaining];
@@ -106,7 +98,7 @@ export default function VinteUm({ onBack }: { onBack: () => void }) {
           rest = rest.slice(1);
           setDealer(d);
           setDeck(rest);
-          setMessage(`A banca comprou e tem ${handValue(d).total}.`);
+          setMessage('Banca…');
           window.setTimeout(step, 700);
         } else {
           finish(p, d, bet);
@@ -124,43 +116,25 @@ export default function VinteUm({ onBack }: { onBack: () => void }) {
     : null;
 
   return (
-    <section className="damas vinteum">
-      <div className="damas-top">
-        <div className="damas-heading"><span className="eyebrow subdued">JOGOS CLÁSSICOS</span><h2>21</h2><p>Contra a banca, com fichas fictícias da Arena.</p></div>
-        <button className="secondary" onClick={onBack}><ArrowLeft size={17} /> Voltar ao catálogo</button>
-        <span className="vinteum-chips"><Coins size={18} /> {chips.toLocaleString('pt-BR')} fichas da Arena</span>
-        <button className="secondary" onClick={() => { setChips(START_CHIPS); setPhase('betting'); setPlayer([]); setDealer([]); setMessage('Saldo recarregado: 1.000 fichas da Arena.'); }}>
-          <RotateCcw size={17} /> Recarregar fichas
-        </button>
-      </div>
+    <section className="damas vinteum game-screen">
+      <GameHud title="21" onBack={onBack}>
+        <span className="vinteum-chips"><Coins size={17} /> {chips.toLocaleString('pt-BR')}</span>
+      </GameHud>
 
       <div className="damas-table vinteum-table">
-        <div className="damas-player">
-          <span className="damas-avatar cpu"><Crown size={20} /></span>
-          <div><b>Banca da Arena</b><small>{dealerTotalLabel(dealerVisible, phase)}</small></div>
-          <span className="dom-score"><small>Vitórias</small><b>{stats.losses}</b></span>
-        </div>
+        <div className="vinteum-total" aria-label={`Total da banca: ${dealerVisible ?? 0}`}>{dealerVisible ?? ''}</div>
         <div className="vinteum-hand" aria-label="Cartas da banca">
-          {dealer.length === 0 && <span className="vinteum-empty">A banca aguarda a aposta</span>}
           {dealer.map((card, i) => (
             <PlayingCard key={i} card={card} hidden={phase === 'playing' && i === 1} />
           ))}
         </div>
 
-        <div className="vinteum-center">
-          <span className="vinteum-badge">21</span>
-          <p role="status">{message}</p>
-        </div>
+        {message && <p className="vinteum-result" role="status">{message}</p>}
 
         <div className="vinteum-hand" aria-label="Suas cartas">
-          {player.length === 0 && <span className="vinteum-empty">Suas cartas aparecem aqui</span>}
           {player.map((card, i) => <PlayingCard key={i} card={card} />)}
         </div>
-        <div className="damas-player">
-          <span className="damas-avatar you"><Trophy size={20} /></span>
-          <div><b>Você</b><small>{playerTotal === null ? 'sem cartas' : `${playerTotal} pontos`}{stats.blackjacks > 0 ? ` · ${stats.blackjacks} blackjack${stats.blackjacks > 1 ? 's' : ''}` : ''} · empates: {stats.pushes}</small></div>
-          <span className="dom-score"><small>Vitórias</small><b>{stats.wins}</b></span>
-        </div>
+        <div className="vinteum-total" aria-label={`Seu total: ${playerTotal ?? 0}`}>{playerTotal ?? ''}</div>
 
         <div className="dom-actions">
           {(phase === 'betting' || phase === 'done') && (
@@ -173,7 +147,7 @@ export default function VinteUm({ onBack }: { onBack: () => void }) {
               </div>
               {chips >= BETS[0]
                 ? <button className="primary" onClick={deal}><Coins size={17} /> Apostar {bet} e distribuir</button>
-                : <button className="primary" onClick={() => { setChips(START_CHIPS); setMessage('Saldo recarregado: 1.000 fichas da Arena.'); }}>Recarregar 1.000 fichas grátis</button>}
+                : <button className="primary" onClick={() => { setChips(START_CHIPS); setMessage(''); }}>Recarregar 1.000 fichas</button>}
             </>
           )}
           {phase === 'playing' && (
@@ -185,12 +159,7 @@ export default function VinteUm({ onBack }: { onBack: () => void }) {
         </div>
       </div>
 
-      <p className="damas-rules">21 clássico contra a banca: ás vale 1 ou 11, a banca compra até 17 e para, blackjack paga 3:2. As fichas são fictícias, só da brincadeira — sem dinheiro real e sem aposta de verdade; zerou, recarrega grátis.</p>
     </section>
   );
 }
 
-function dealerTotalLabel(total: number | null, phase: Phase): string {
-  if (total === null) return 'sem cartas';
-  return phase === 'playing' ? `mostrando ${total}` : `${total} pontos`;
-}

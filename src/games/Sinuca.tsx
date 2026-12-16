@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ChevronLeft, ChevronRight, Crown, RotateCcw, Trophy } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Lock, LockOpen, RotateCcw } from 'lucide-react';
+import GameHud, { LevelSwitch } from './GameHud';
 import {
   BALL_R, POCKETS, TABLE_H, TABLE_W, aimGuide, beginShot, clearedGroup, cpuShot,
-  groupLabel, groupOf, legalTargets, newMatch, placeCue, remaining, resolveShot,
+  groupOf, legalTargets, newMatch, placeCue, resolveShot,
   stepShot, validPlacement,
   type Level, type MatchState, type Player, type ShotSession, type Spin,
 } from './sinucaEngine';
@@ -22,28 +23,27 @@ const SPIN_MAX = 0.8; // raio útil do ponto de contato na branca
 export default function Sinuca({ onBack }: { onBack: () => void }) {
   const [match, setMatch] = useState<MatchState>(() => newMatch('you'));
   const [level, setLevel] = useState<Level>('medio');
-  const [score, setScore] = useState({ you: 0, cpu: 0 });
   const [angle, setAngle] = useState(0);
   const [power, setPower] = useState(85);
   const [spin, setSpin] = useState<Spin>({ x: 0, y: 0 });
   const [rolling, setRolling] = useState(false);
   const [breaker, setBreaker] = useState<Player>('you');
   const [ghost, setGhost] = useState<{ x: number; y: number } | null>(null);
+  const [cueLocked, setCueLocked] = useState(false);
 
   const sectionRef = useRef<HTMLElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const tableRef = useRef<HTMLCanvasElement | null>(null);
   const matchRef = useRef(match);
   matchRef.current = match;
-  const aimRef = useRef({ angle, power, spin, rolling });
-  aimRef.current = { angle, power, spin, rolling };
+  const aimRef = useRef({ angle, power, spin, rolling, cueLocked });
+  aimRef.current = { angle, power, spin, rolling, cueLocked };
   const sessionRef = useRef<ShotSession | null>(null);
   const strikeRef = useRef<{ a: number; p: number; sp: Spin; start: number } | null>(null);
   const beforeRef = useRef<MatchState | null>(null);
   const ghostRef = useRef<{ x: number; y: number } | null>(null);
   ghostRef.current = ghost;
   const cpuBusyRef = useRef('');
-  const countedRef = useRef(-1);
   const matchIdRef = useRef(0);
   const cueRollRef = useRef({ a: 0, lx: -1, ly: -1 });
   const holdRef = useRef<number | null>(null);
@@ -55,6 +55,7 @@ export default function Sinuca({ onBack }: { onBack: () => void }) {
     if (sessionRef.current || strikeRef.current) return;
     beforeRef.current = { ...matchRef.current, balls: matchRef.current.balls.map(b => ({ ...b })), groups: { ...matchRef.current.groups } };
     strikeRef.current = { a, p, sp, start: performance.now() };
+    setCueLocked(false);
     setRolling(true);
   };
 
@@ -81,10 +82,7 @@ export default function Sinuca({ onBack }: { onBack: () => void }) {
         setSpin({ x: 0, y: 0 });
         setPower(55);
         setGhost(null);
-        if (resolved.winner && countedRef.current !== matchIdRef.current) {
-          countedRef.current = matchIdRef.current;
-          setScore(s => ({ ...s, [resolved.winner!]: s[resolved.winner!] + 1 }));
-        }
+        setCueLocked(false);
         // Mira inicial da próxima tacada: aponta pra bola legal mais próxima.
         const cue = resolved.balls[0];
         if (cue.active && !resolved.winner) {
@@ -123,6 +121,7 @@ export default function Sinuca({ onBack }: { onBack: () => void }) {
         }
         setMatch({ ...s });
       }
+      setCueLocked(false);
       setAngle(shot.angle);
       setSpin(shot.spin);
       setPower(Math.round(shot.power * 100));
@@ -163,7 +162,7 @@ export default function Sinuca({ onBack }: { onBack: () => void }) {
   const onPointerMove = (e: React.PointerEvent) => {
     const p = toTable(e);
     if (placing) { setGhost(p); return; }
-    if (!myTurn) return;
+    if (!myTurn || cueLocked) return;
     const cue = matchRef.current.balls[0];
     if (Math.hypot(p.x - cue.x, p.y - cue.y) > BALL_R) setAngle(Math.atan2(p.y - cue.y, p.x - cue.x));
   };
@@ -185,10 +184,19 @@ export default function Sinuca({ onBack }: { onBack: () => void }) {
       else setGhost(p);
       return;
     }
-    onPointerMove(e);
+    if (!myTurn) return;
+    if (cueLocked) {
+      setCueLocked(false);
+      const cue = matchRef.current.balls[0];
+      if (Math.hypot(p.x - cue.x, p.y - cue.y) > BALL_R) setAngle(Math.atan2(p.y - cue.y, p.x - cue.x));
+      return;
+    }
+    const cue = matchRef.current.balls[0];
+    if (Math.hypot(p.x - cue.x, p.y - cue.y) > BALL_R) setAngle(Math.atan2(p.y - cue.y, p.x - cue.x));
+    setCueLocked(true);
   };
 
-  const restart = (nextBreaker: Player, resetScore: boolean) => {
+  const restart = (nextBreaker: Player) => {
     sessionRef.current = null;
     strikeRef.current = null;
     cpuBusyRef.current = '';
@@ -197,9 +205,9 @@ export default function Sinuca({ onBack }: { onBack: () => void }) {
     setRolling(false);
     setSpin({ x: 0, y: 0 });
     setGhost(null);
+    setCueLocked(false);
     setPower(nextBreaker === 'you' ? 85 : 55);
     setAngle(0);
-    if (resetScore) setScore({ you: 0, cpu: 0 });
     setMatch(newMatch(nextBreaker));
   };
 
@@ -314,10 +322,6 @@ export default function Sinuca({ onBack }: { onBack: () => void }) {
     for (const b of s.balls) {
       if (!b.active) continue;
       drawBall(ctx, M + b.x, M + b.y, b.id, b.id === 0 ? roll.a : 0);
-      if (aiming && legal.includes(b.id)) {
-        ctx.beginPath(); ctx.arc(M + b.x, M + b.y, BALL_R + 5, 0, Math.PI * 2);
-        ctx.strokeStyle = '#e7c77f99'; ctx.lineWidth = 2; ctx.setLineDash([4, 5]); ctx.stroke(); ctx.setLineDash([]);
-      }
     }
     if (s.ballInHand && s.turn === 'you' && !s.winner && ghostRef.current) {
       const g = ghostRef.current;
@@ -331,68 +335,28 @@ export default function Sinuca({ onBack }: { onBack: () => void }) {
     }
   };
 
-  const panel = (p: Player) => {
-    const g = match.groups[p];
-    const mine = g ? match.balls.filter(b => groupOf(b.id) === g) : [];
-    const label = !g
-      ? 'mesa aberta'
-      : clearedGroup(match, p)
-        ? `${groupLabel(g)} limpas — bola 8`
-        : `${groupLabel(g)} · faltam ${remaining(match, g)}`;
-    return (
-      <div className={`dom2-player${match.turn === p && !match.winner ? ' turn' : ''}`}>
-        <span className={`damas-avatar ${p === 'you' ? 'you' : 'cpu'}`}>{p === 'you' ? <Trophy size={20} /> : <Crown size={20} />}</span>
-        <div className="dom2-player-info">
-          <b>{p === 'you' ? 'Você' : 'CPU da Arena'}{match.turn === p && !match.winner ? ' · na mesa' : ''}</b>
-          <small>{label}</small>
-          {mine.length > 0 && (
-            <span className="sin-minis">
-              {mine.map(b => (
-                <i key={b.id} className={b.active ? '' : 'down'} style={{
-                  background: groupOf(b.id) === 'stripes'
-                    ? `linear-gradient(180deg,#fdfaf2 22%,${BALL_COLORS[b.id]} 22%,${BALL_COLORS[b.id]} 78%,#fdfaf2 78%)`
-                    : BALL_COLORS[b.id],
-                }}>{b.id}</i>
-              ))}
-            </span>
-          )}
-        </div>
-        <span className="dom2-score"><small>Vitórias</small><b>{score[p]}</b></span>
-      </div>
-    );
-  };
-
-  const hint = match.winner
-    ? match.message
-    : rolling
-      ? 'Bolas rolando…'
-      : placing
-        ? 'Bola na mão: toque na mesa para posicionar a branca e confirme.'
-        : match.turn === 'cpu'
-          ? match.message
-          : match.breakShot
-            ? 'Saída sua: mire no triângulo, força alta e tacada.'
-            : `${match.message} Mire com o mouse ou o dedo, ajuste força e efeito.`;
+  const myGroup = match.groups.you;
+  const myBalls = myGroup
+    ? match.balls.filter(b => b.active && groupOf(b.id) === myGroup)
+    : [];
+  const onEight = !!myGroup && clearedGroup(match, 'you');
+  const status = match.winner
+    ? match.winner === 'you' ? 'Você venceu' : 'CPU venceu'
+    : rolling ? ''
+      : placing ? 'Bola na mão'
+        : match.turn === 'cpu' ? 'CPU'
+          : cueLocked ? 'Taco travado'
+            : match.message.startsWith('Falta') ? 'Falta · sua vez'
+              : onEight ? 'Bola 8' : 'Sua vez';
 
   return (
-    <section className="sinuca sin2" ref={sectionRef}>
+    <section className="sinuca sin2 game-screen" ref={sectionRef}>
+      <GameHud title="Sinuca" onBack={onBack}>
+        {status && <span className={`hud-status${match.winner ? ' winner' : ''}`} role="status">{status}</span>}
+        <LevelSwitch levels={LEVELS} value={level} onChange={setLevel} />
+        <button type="button" className="hud-btn" onClick={() => restart(breaker === 'you' ? 'cpu' : 'you')} aria-label="Nova partida" title="Nova partida"><RotateCcw size={18} /></button>
+      </GameHud>
       <div className="sin2-layout">
-        <aside className="dom2-side sin2-side-left">
-          <div className="dom2-brand">
-            <span className="eyebrow subdued">JOGOS CLÁSSICOS</span>
-            <h2>Sinuca</h2>
-            <p>Bola 8 na mesa verde clássica, com mira guiada, força suave e efeito de verdade.</p>
-          </div>
-          {panel('cpu')}
-          {panel('you')}
-          <div className="dom2-facts">
-            <span>Tacadas <b>{match.shots}</b></span>
-            <span>{match.groups.you ? `Você: ${groupLabel(match.groups.you)}` : 'Mesa aberta'}</span>
-            {match.ballInHand && !match.winner && <span>Bola na mão</span>}
-          </div>
-          <p className="sin2-landscape">No celular, vire para paisagem para a mesa ficar grande.</p>
-        </aside>
-
         <div className="sin2-stage">
           <canvas
             ref={canvasRef}
@@ -406,21 +370,28 @@ export default function Sinuca({ onBack }: { onBack: () => void }) {
           />
         </div>
 
-        <aside className="dom2-side sin2-side-right">
-          <p className={`dom2-status${match.winner ? ' winner' : ''}`} role="status">{hint}</p>
+        <aside className="sin2-controls" aria-label="Controles da tacada">
+          {(myBalls.length > 0 || onEight) && (
+            <div className="sin2-remaining" aria-label={onEight ? 'Sua bola: 8' : `Suas bolas restantes: ${myBalls.map(b => b.id).join(', ')}`}>
+              {(onEight ? match.balls.filter(b => b.id === 8) : myBalls).map(b => (
+                <i key={b.id} style={{
+                  background: groupOf(b.id) === 'stripes'
+                    ? `linear-gradient(180deg,#fdfaf2 22%,${BALL_COLORS[b.id]} 22%,${BALL_COLORS[b.id]} 78%,#fdfaf2 78%)`
+                    : BALL_COLORS[b.id],
+                }}>{b.id}</i>
+              ))}
+            </div>
+          )}
 
           {match.winner ? (
             <div className="dom2-actions">
-              <button className="primary" onClick={() => restart(breaker === 'you' ? 'cpu' : 'you', false)}>Próxima partida</button>
-              <button className="secondary" onClick={() => restart('you', true)}>
-                <RotateCcw size={17} /> Nova partida (zera o placar)
-              </button>
+              <button className="primary" onClick={() => restart(breaker === 'you' ? 'cpu' : 'you')}>Próxima partida</button>
             </div>
           ) : placing ? (
             <div className="dom2-actions">
               <button className="primary" disabled={!ghost || !validPlacement(match, ghost.x, ghost.y)}
                 onClick={() => ghost && confirmPlace(ghost)}>
-                Colocar a branca aqui
+                Colocar branca
               </button>
             </div>
           ) : (
@@ -432,11 +403,6 @@ export default function Sinuca({ onBack }: { onBack: () => void }) {
                 <input type="range" min={2} max={100} step={1} value={power} disabled={!myTurn}
                   style={{ background: `linear-gradient(90deg,#d9b66d ${power}%,#ffffff22 ${power}%)` }}
                   onChange={e => setPower(Number(e.target.value))} aria-label="Força da tacada" />
-                <div className="sin2-presets">
-                  <button className="level" disabled={!myTurn} onClick={() => setPower(15)}>Toque</button>
-                  <button className="level" disabled={!myTurn} onClick={() => setPower(55)}>Média</button>
-                  <button className="level" disabled={!myTurn} onClick={() => setPower(90)}>Saída</button>
-                </div>
               </div>
 
               <div className="sin2-spin">
@@ -466,9 +432,9 @@ export default function Sinuca({ onBack }: { onBack: () => void }) {
                     left: `${50 + spin.x * 50}%`, top: `${50 - spin.y * 50}%`,
                   }} />
                 </div>
-                <small>Efeito · {spinLabel()}</small>
+                <small>{spinLabel()}</small>
                 <button className="level sin2-spin-center" disabled={!myTurn || (spin.x === 0 && spin.y === 0)}
-                  onClick={() => setSpin({ x: 0, y: 0 })}>centro</button>
+                  onClick={() => setSpin({ x: 0, y: 0 })}>Centro</button>
               </div>
 
               <div className="sin2-aim">
@@ -481,6 +447,9 @@ export default function Sinuca({ onBack }: { onBack: () => void }) {
                   mira <ChevronRight size={18} />
                 </button>
               </div>
+              <button type="button" className={`secondary sin2-lock${cueLocked ? ' active' : ''}`} disabled={!myTurn} aria-pressed={cueLocked} onClick={() => setCueLocked(v => !v)}>
+                {cueLocked ? <Lock size={17} /> : <LockOpen size={17} />} {cueLocked ? 'Taco travado' : 'Travar taco'}
+              </button>
               <button className="primary sin2-shoot" disabled={!myTurn}
                 onClick={() => shoot(angle, power / 100, spin)}>
                 Tacar
@@ -488,29 +457,6 @@ export default function Sinuca({ onBack }: { onBack: () => void }) {
             </>
           )}
 
-          <div className="dom2-levels">
-            <small>Nível da CPU</small>
-            <div role="group" aria-label="Nível da CPU">
-              {LEVELS.map(l => (
-                <button key={l.id} className={level === l.id ? 'level active' : 'level'} aria-pressed={level === l.id}
-                  onClick={() => setLevel(l.id)}>{l.label}</button>
-              ))}
-            </div>
-          </div>
-          <button className="secondary dom2-new" onClick={() => restart(breaker === 'you' ? 'cpu' : 'you', false)}>
-            <RotateCcw size={17} /> Nova partida
-          </button>
-          <button className="secondary dom2-back-btn" onClick={onBack}>
-            <ArrowLeft size={17} /> Voltar ao catálogo
-          </button>
-          <p className="dom2-rules">
-            Bola 8 clássica: mesa aberta até a primeira encaçapada definir lisas e listradas,
-            encaçapar do seu grupo mantém você na mesa, falta dá bola na mão ao adversário e a 8
-            só depois de limpar o grupo. Efeito pelo ponto de contato na branca — alto avança,
-            baixo puxa, lateral curva e chuta na tabela — e reseta a cada tacada.
-            Simplificações: sem chamada de caçapa, a 8 na saída volta ao ponto e a bola na mão
-            vai para qualquer lugar da mesa.
-          </p>
         </aside>
       </div>
     </section>
@@ -651,11 +597,16 @@ function drawCushions(ctx: CanvasRenderingContext2D, feltA: string, feltB: strin
 }
 
 function drawCue(ctx: CanvasRenderingContext2D, cx: number, cy: number, angle: number, back: number) {
-  const len = 360;
   const bx = cx - Math.cos(angle) * back;
   const by = cy - Math.sin(angle) * back;
-  const tx = cx - Math.cos(angle) * (back + len);
-  const ty = cy - Math.sin(angle) * (back + len);
+  // Só o desenho encurta quando o cabo sairia do canvas (ex.: saída);
+  // ponta, distância e ângulo da mira não mudam.
+  const dx = -Math.cos(angle), dy = -Math.sin(angle);
+  const roomX = dx > 0.001 ? (CW - 8 - bx) / dx : dx < -0.001 ? (8 - bx) / dx : Infinity;
+  const roomY = dy > 0.001 ? (CH - 8 - by) / dy : dy < -0.001 ? (8 - by) / dy : Infinity;
+  const len = Math.min(360, Math.max(110, Math.min(roomX, roomY)));
+  const tx = bx + dx * len;
+  const ty = by + dy * len;
   const px = Math.cos(angle + Math.PI / 2), py = Math.sin(angle + Math.PI / 2);
   ctx.save();
   // Sombra do taco sobre o feltro
