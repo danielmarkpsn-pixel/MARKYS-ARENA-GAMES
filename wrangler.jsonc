@@ -15,6 +15,7 @@
       // Preencher com o id retornado por `npx wrangler d1 create markys-arena`
       // antes do deploy em produção (ver docs/login.md).
       "database_id": "d231c6c3-395e-4257-8ade-8de29475a3ec",
+      "preview_database_id": "d231c6c3-395e-4257-8ade-8de29475a3ec",
       "migrations_dir": "migrations"
     }
   ],
