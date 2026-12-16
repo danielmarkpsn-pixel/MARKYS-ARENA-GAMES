@@ -4,11 +4,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { handleAuth, hashPassword, verifyPassword, normalizeEmail, normalizeNickname } from '../worker/auth.js';
+import { handleAuth, handleAdmin, hashPassword, verifyPassword, normalizeEmail, normalizeNickname } from '../worker/auth.js';
 
 function makeEnv(extra = {}) {
   const sqlite = new DatabaseSync(':memory:');
   sqlite.exec(readFileSync(new URL('../migrations/0001_login.sql', import.meta.url), 'utf8'));
+  sqlite.exec(readFileSync(new URL('../migrations/0002_admin.sql', import.meta.url), 'utf8'));
   const DB = {
     prepare(sql) {
       let params = [];
@@ -16,6 +17,7 @@ function makeEnv(extra = {}) {
         bind(...values) { params = values; return this; },
         async first() { return sqlite.prepare(sql).get(...params) ?? null; },
         async run() { sqlite.prepare(sql).run(...params); return { success: true }; },
+        async all() { return { results: sqlite.prepare(sql).all(...params) }; },
       };
     },
   };
@@ -157,4 +159,95 @@ test('Google configurado: start redireciona com PKCE/state/nonce', async () => {
   assert.equal(location.searchParams.get('redirect_uri'), 'https://arena.test/api/auth/google/callback');
   const states = env.sqlite.prepare('SELECT COUNT(*) AS total FROM oauth_states').get();
   assert.equal(states.total, 1);
+});
+
+test('painel admin: 401 sem sessão, 403 sem admin, admin ok sem vazar hash', async () => {
+  const env = makeEnv();
+  const register = (nickname, email) => handleAuth(req('/api/auth/register', {
+    method: 'POST', body: { nickname, email, password: 'senha-forte-123' },
+  }), env);
+  const dan = await register('DanAdmin', 'dan@exemplo.com');
+  const comum = await register('Jogadora', 'jogadora@exemplo.com');
+  assert.equal(dan.status, 201);
+  assert.equal((await dan.clone().json()).user.isAdmin, false);
+
+  // Sem sessão: 401 nas duas rotas.
+  for (const path of ['/api/admin/resumo', '/api/admin/usuarios']) {
+    assert.equal((await handleAdmin(req(path), env)).status, 401);
+  }
+  // Logado sem is_admin: 403.
+  for (const path of ['/api/admin/resumo', '/api/admin/usuarios']) {
+    const res = await handleAdmin(req(path, { cookie: cookieOf(comum) }), env);
+    assert.equal(res.status, 403);
+  }
+
+  // Promoção só direto no banco (como em produção).
+  env.sqlite.prepare('UPDATE users SET is_admin = 1, coins_balance = 150 WHERE email = ?')
+    .run('dan@exemplo.com');
+  const me = await handleAuth(req('/api/auth/me', { cookie: cookieOf(dan) }), env);
+  assert.equal((await me.json()).user.isAdmin, true);
+
+  const resumoRes = await handleAdmin(req('/api/admin/resumo', { cookie: cookieOf(dan) }), env);
+  assert.equal(resumoRes.status, 200);
+  const { resumo } = await resumoRes.json();
+  assert.equal(resumo.totalContas, 2);
+  assert.equal(resumo.cadastrosHoje, 2);
+  assert.equal(resumo.cadastros7Dias, 2);
+  assert.equal(resumo.cadastros30Dias, 2);
+  assert.equal(resumo.sessoesAtivas, 2);
+  assert.equal(resumo.coinsEmCirculacao, 150);
+
+  const listaRes = await handleAdmin(req('/api/admin/usuarios', { cookie: cookieOf(dan) }), env);
+  assert.equal(listaRes.status, 200);
+  const listaText = await listaRes.text();
+  assert.ok(!listaText.includes('password_hash'));
+  assert.ok(!listaText.includes('pbkdf2'));
+  assert.ok(!listaText.includes('token_hash'));
+  const lista = JSON.parse(listaText);
+  assert.equal(lista.total, 2);
+  assert.equal(lista.usuarios.length, 2);
+  const danRow = lista.usuarios.find((u) => u.email === 'dan@exemplo.com');
+  assert.equal(danRow.apelido, 'DanAdmin');
+  assert.equal(danRow.isAdmin, true);
+  assert.equal(danRow.coins, 150);
+  assert.ok(danRow.criadoEm);
+  assert.ok(danRow.ultimaSessao);
+});
+
+test('painel admin: busca por apelido/e-mail e paginação com teto', async () => {
+  const env = makeEnv();
+  const register = (nickname, email) => handleAuth(req('/api/auth/register', {
+    method: 'POST', body: { nickname, email, password: 'senha-forte-123' },
+  }), env);
+  const dan = await register('DanAdmin', 'dan@exemplo.com');
+  await register('Gladiadora', 'gladiadora@exemplo.com');
+  await register('Lutador', 'lutador@outro.com');
+  env.sqlite.prepare('UPDATE users SET is_admin = 1 WHERE email = ?').run('dan@exemplo.com');
+  const cookie = cookieOf(dan);
+
+  const porApelido = await (await handleAdmin(
+    req('/api/admin/usuarios?q=gladia', { cookie }), env)).json();
+  assert.equal(porApelido.total, 1);
+  assert.equal(porApelido.usuarios[0].apelido, 'Gladiadora');
+
+  const porEmail = await (await handleAdmin(
+    req('/api/admin/usuarios?q=OUTRO.COM', { cookie }), env)).json();
+  assert.equal(porEmail.total, 1);
+  assert.equal(porEmail.usuarios[0].apelido, 'Lutador');
+
+  // % da busca é literal, não curinga.
+  const curinga = await (await handleAdmin(
+    req('/api/admin/usuarios?q=%25', { cookie }), env)).json();
+  assert.equal(curinga.total, 0);
+
+  const pagina = await (await handleAdmin(
+    req('/api/admin/usuarios?limit=2&offset=2', { cookie }), env)).json();
+  assert.equal(pagina.total, 3);
+  assert.equal(pagina.usuarios.length, 1);
+  assert.equal(pagina.limit, 2);
+  assert.equal(pagina.offset, 2);
+
+  const teto = await (await handleAdmin(
+    req('/api/admin/usuarios?limit=9999', { cookie }), env)).json();
+  assert.equal(teto.limit, 100);
 });
