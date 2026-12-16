@@ -3,7 +3,7 @@ import { Play, RotateCcw, RotateCw, Shuffle, Trash2 } from 'lucide-react';
 import GameHud, { LevelSwitch } from './GameHud';
 import {
   BOARD_SIZE, FLEET, canPlace, coordLabel, cpuShot, createBattle, isSunk,
-  placeShip, randomFleet, shipAt, shoot,
+  keyOf, placeShip, randomFleet, shipAt, shipCells, shoot,
   type BattleState, type BoardState, type Coord, type Level, type Orientation,
   type PlacedShip, type ShipDef,
 } from './navalEngine';
@@ -14,38 +14,147 @@ const LEVELS: readonly { id: Level; label: string }[] = [
   { id: 'dificil', label: 'Difícil' },
 ];
 
-function ShipArt({ size, sunk = false }: { size: number; sunk?: boolean }) {
-  const length = size * 100;
-  const towers = size === 2 ? [0.42] : size === 3 ? [0.3, 0.58] : size === 4 ? [0.24, 0.48, 0.68] : [0.18, 0.38, 0.56, 0.72];
-  return (
-    <svg className={`naval-ship-art${sunk ? ' sunk' : ''}`} viewBox={`0 0 ${length} 100`}
-      preserveAspectRatio="none" aria-hidden="true">
-      <path className="naval-hull"
-        d={`M10 64 L34 40 H${length - 46} Q${length - 14} 46 ${length - 4} 60 Q${length - 18} 78 ${length - 48} 82 H36 Q16 78 10 64 Z`} />
-      <path className="naval-deck" d={`M28 58 H${length - 34}`} />
-      <path className="naval-trim" d={`M16 70 H${length - 30}`} />
-      {towers.map((at, i) => {
-        const x = length * at;
-        return (
-          <g key={i}>
-            <rect className="naval-tower" x={x - 13} y={26 - (i % 2) * 5} width="26" height="24" rx="4" />
-            <rect className="naval-bridge" x={x - 8} y={18 - (i % 2) * 5} width="16" height="10" rx="3" />
-            <line className="naval-mast" x1={x} y1={18 - (i % 2) * 5} x2={x} y2="6" />
-          </g>
-        );
+function ShipArt({ id, size, sunk = false, hits = [] }: {
+  id: string; size: number; sunk?: boolean; hits?: boolean[];
+}) {
+  const L = size * 100;
+  // Vista superior, proa à direita. Tudo desenhado dentro de
+  // [0, L] × [0, 100]: nenhum detalhe invade a casa vizinha.
+  const turret = (x: number, dir: 1 | -1, barrels = 2, r = 17) => (
+    <g className="naval-turret" key={`t${x}`}>
+      {Array.from({ length: barrels }, (_, i) => {
+        const y = 50 + (i - (barrels - 1) / 2) * 13;
+        return <line key={i} className="naval-barrel" x1={x} y1={y} x2={x + dir * (r + 17)} y2={y} />;
       })}
-      <g className="naval-cannons">
-        <circle cx={length * 0.16} cy="52" r="8" />
-        <line x1={length * 0.16} y1="52" x2={length * 0.16 - 24} y2="44" />
-        <circle cx={length * 0.84} cy="52" r="8" />
-        <line x1={length * 0.84} y1="52" x2={length * 0.84 + 24} y2="44" />
-      </g>
+      <circle className="naval-turret-base" cx={x} cy="50" r={r} />
+      <circle className="naval-turret-top" cx={x} cy="50" r={r * 0.55} />
+    </g>
+  );
+  const funnel = (x: number, r = 11) => (
+    <g key={`f${x}`}>
+      <circle className="naval-funnel" cx={x} cy="50" r={r} />
+      <circle className="naval-funnel-hole" cx={x} cy="50" r={r * 0.55} />
+    </g>
+  );
+  const bridge = (x: number, w = 34, h = 34) => (
+    <g key={`b${x}`}>
+      <rect className="naval-bridge" x={x - w / 2} y={50 - h / 2} width={w} height={h} rx="6" />
+      <rect className="naval-bridge-top" x={x - w / 4} y={50 - h / 4} width={w / 2} height={h / 2} rx="4" />
+      <line className="naval-mast" x1={x} y1={50 - h / 2} x2={x} y2={50 - h / 2 - 9} />
+    </g>
+  );
+
+  let body: React.ReactNode;
+  if (id === 'porta-avioes') {
+    body = (
+      <>
+        <path className="naval-wake" d={`M14 88 Q${L / 2} 98 ${L - 20} 86 L${L - 34} 78 H30 Z`} />
+        <rect className="naval-hull naval-flight-deck" x="8" y="11" width={L - 16} height="78" rx="20" />
+        <path className="naval-deck-edge" d={`M28 20 H${L - 44} Q${L - 22} 24 ${L - 18} 50 Q${L - 22} 76 ${L - 44} 80 H28 Q16 76 16 50 Q16 24 28 20 Z`} />
+        <line className="naval-runway" x1="34" y1="42" x2={L - 42} y2="42" />
+        <line className="naval-runway-side" x1="34" y1="30" x2={L - 58} y2="30" />
+        <line className="naval-runway-side" x1="34" y1="54" x2={L - 58} y2="54" />
+        {[0, 1, 2].map(i => (
+          <line key={i} className="naval-runway-mark" x1={L - 66 + i * 12} y1="34" x2={L - 66 + i * 12} y2="50" />
+        ))}
+        <rect className="naval-elevator" x="86" y="62" width="58" height="20" rx="4" />
+        <rect className="naval-elevator" x={L - 176} y="62" width="52" height="20" rx="4" />
+        <g>
+          <rect className="naval-island" x={L - 118} y="60" width="62" height="24" rx="7" />
+          <rect className="naval-bridge-top" x={L - 104} y="64" width="34" height="16" rx="4" />
+          <line className="naval-mast" x1={L - 87} y1="60" x2={L - 87} y2="48" />
+          <circle className="naval-funnel-hole" cx={L - 66} cy="72" r="5" />
+        </g>
+        <path className="naval-trim" d={`M22 84 H${L - 40}`} />
+      </>
+    );
+  } else if (id === 'submarino') {
+    body = (
+      <>
+        <path className="naval-wake" d={`M20 82 Q${L / 2} 94 ${L - 26} 80 L${L - 44} 72 H44 Z`} />
+        <path className="naval-hull naval-sub-hull"
+          d={`M18 50 Q26 27 74 24 H${L - 76} Q${L - 24} 28 ${L - 10} 50 Q${L - 24} 72 ${L - 76} 76 H74 Q26 73 18 50 Z`} />
+        <path className="naval-deck-edge" d={`M42 50 H${L - 52}`} />
+        <path className="naval-sub-plane" d="M58 30 L84 18 L92 30 Z" />
+        <path className="naval-sub-plane" d="M58 70 L84 82 L92 70 Z" />
+        <rect className="naval-sail" x={L / 2 - 30} y="31" width="60" height="38" rx="14" />
+        <rect className="naval-bridge-top" x={L / 2 - 17} y="40" width="34" height="20" rx="8" />
+        <line className="naval-mast" x1={L / 2 + 8} y1="40" x2={L / 2 + 8} y2="27" />
+        <line className="naval-mast" x1={L / 2 + 8} y1="27" x2={L / 2 + 20} y2="27" />
+        {[0.22, 0.34, 0.68, 0.8].map((at, i) => (
+          <circle key={i} className="naval-hatch" cx={L * at} cy="50" r="6" />
+        ))}
+        <path className="naval-propeller" d="M24 38 L12 28 M24 62 L12 72 M22 50 H8" />
+        <path className="naval-trim" d={`M48 71 H${L - 62}`} />
+      </>
+    );
+  } else if (id === 'destruidor') {
+    body = (
+      <>
+        <path className="naval-wake" d={`M16 82 Q${L / 2} 93 ${L - 18} 78 L${L - 40} 70 H34 Z`} />
+        <path className="naval-hull"
+          d={`M14 34 Q14 24 30 23 H${L - 72} Q${L - 26} 30 ${L - 8} 50 Q${L - 26} 70 ${L - 72} 77 H30 Q14 76 14 66 Z`} />
+        <path className="naval-deck-edge" d={`M28 32 H${L - 76} Q${L - 42} 38 ${L - 30} 50 Q${L - 42} 62 ${L - 76} 68 H28 Z`} />
+        {turret(L - 58, 1, 1, 15)}
+        {bridge(104, 30, 32)}
+        {funnel(66, 10)}
+        <g className="naval-torpedo">
+          <rect x="24" y="40" width="26" height="7" rx="3.5" />
+          <rect x="24" y="53" width="26" height="7" rx="3.5" />
+        </g>
+        <path className="naval-trim" d={`M24 72 H${L - 64}`} />
+      </>
+    );
+  } else if (id === 'cruzador') {
+    body = (
+      <>
+        <path className="naval-wake" d={`M16 84 Q${L / 2} 95 ${L - 20} 80 L${L - 44} 72 H36 Z`} />
+        <path className="naval-hull"
+          d={`M14 32 Q14 21 34 20 H${L - 78} Q${L - 28} 27 ${L - 8} 50 Q${L - 28} 73 ${L - 78} 80 H34 Q14 79 14 68 Z`} />
+        <path className="naval-deck-edge" d={`M28 30 H${L - 82} Q${L - 46} 36 ${L - 32} 50 Q${L - 46} 64 ${L - 82} 70 H28 Z`} />
+        {turret(L - 62, 1, 2, 16)}
+        {bridge(176, 36, 36)}
+        {funnel(126, 12)}
+        {turret(56, -1, 2, 16)}
+        <path className="naval-trim" d={`M24 75 H${L - 70}`} />
+      </>
+    );
+  } else {
+    // Encouraçado: casco largo, duas torres à proa e uma à popa.
+    body = (
+      <>
+        <path className="naval-wake" d={`M16 88 Q${L / 2} 98 ${L - 20} 84 L${L - 46} 76 H38 Z`} />
+        <path className="naval-hull"
+          d={`M14 30 Q14 15 38 14 H${L - 84} Q${L - 30} 22 ${L - 8} 50 Q${L - 30} 78 ${L - 84} 86 H38 Q14 85 14 70 Z`} />
+        <path className="naval-deck-edge" d={`M28 25 H${L - 88} Q${L - 50} 32 ${L - 34} 50 Q${L - 50} 68 ${L - 88} 75 H28 Z`} />
+        {turret(L - 58, 1, 3, 18)}
+        {turret(L - 118, 1, 3, 18)}
+        {bridge(196, 42, 42)}
+        {funnel(146, 13)}
+        {funnel(112, 13)}
+        {turret(58, -1, 3, 18)}
+        <path className="naval-trim" d={`M24 81 H${L - 76}`} />
+      </>
+    );
+  }
+
+  return (
+    <svg className={`naval-ship-art${sunk ? ' sunk' : ''}`} viewBox={`0 0 ${L} 100`}
+      preserveAspectRatio="none" aria-hidden="true">
+      {body}
+      {hits.map((hit, i) => hit && (
+        <g key={i} className="naval-damage">
+          <ellipse cx={i * 100 + 50} cy="52" rx="27" ry="24" />
+          <path d={`M${i * 100 + 38} 66 Q${i * 100 + 34} 44 ${i * 100 + 48} 30 Q${i * 100 + 52} 46 ${i * 100 + 60} 36 Q${i * 100 + 68} 52 ${i * 100 + 62} 66 Q${i * 100 + 50} 74 ${i * 100 + 38} 66 Z`} />
+          <circle cx={i * 100 + 64} cy="28" r="10" />
+        </g>
+      ))}
     </svg>
   );
 }
 
-function ShipOverlay({ ship, sunk = false, ghost = '' }: {
-  ship: PlacedShip; sunk?: boolean; ghost?: 'valid' | 'invalid' | '';
+function ShipOverlay({ ship, sunk = false, ghost = '', hits = [] }: {
+  ship: PlacedShip; sunk?: boolean; ghost?: 'valid' | 'invalid' | ''; hits?: boolean[];
 }) {
   const horizontal = ship.orientation === 'h';
   return (
@@ -57,7 +166,7 @@ function ShipOverlay({ ship, sunk = false, ghost = '' }: {
       }}>
       <div className={horizontal ? 'naval-ship-inner' : 'naval-ship-inner vertical'}
         style={horizontal ? undefined : { width: `${ship.size * 100}%`, height: `${100 / ship.size}%` }}>
-        <ShipArt size={ship.size} sunk={sunk} />
+        <ShipArt id={ship.id} size={ship.size} sunk={sunk} hits={hits} />
       </div>
     </div>
   );
@@ -115,7 +224,8 @@ function NavalBoard({ board, revealShips, label, onCell, onHover, ghost, lastSho
         })}
         <div className="naval-ships" aria-hidden="true">
           {visibleShips.map(ship => (
-            <ShipOverlay key={ship.id} ship={ship} sunk={isSunk(board, ship)} />
+            <ShipOverlay key={ship.id} ship={ship} sunk={isSunk(board, ship)}
+              hits={shipCells(ship).map(cell => board.shots[keyOf(cell.r, cell.c)] === 'hit')} />
           ))}
           {ghost && (
             <ShipOverlay
@@ -298,8 +408,9 @@ export default function BatalhaNaval({ onBack }: { onBack: () => void }) {
                     onPointerUp={chipPointerUp}
                     onClick={() => { if (Date.now() - suppressClick.current < 250) return; }}>
                     <span>{def.name}</span>
-                    <span className="naval-chip-size" aria-hidden="true">
-                      {Array.from({ length: def.size }, (_, i) => <i key={i} />)}
+                    <span className="naval-chip-art" aria-hidden="true"
+                      style={{ width: def.size * 17, height: 17 }}>
+                      <ShipArt id={def.id} size={def.size} />
                     </span>
                   </button>
                 );
@@ -333,6 +444,7 @@ export default function BatalhaNaval({ onBack }: { onBack: () => void }) {
       ) : battle && (
         <div className="naval-layout battle">
           <div className="naval-enemy">
+            <span className="naval-side-label">Inimigo</span>
             <NavalBoard board={battle.cpu} revealShips={false} label="Tabuleiro inimigo" target
               onCell={battle.turn === 'you' && !battle.winner ? fire : undefined}
               lastShot={battle.lastShot?.side === 'you' ? battle.lastShot : null} />
@@ -350,7 +462,9 @@ export default function BatalhaNaval({ onBack }: { onBack: () => void }) {
                 return (
                   <span key={def.id} className={`naval-remaining-ship${sunk ? ' sunk' : ''}`}
                     title={`${def.name}${sunk ? ' afundado' : ''}`}>
-                    {Array.from({ length: def.size }, (_, i) => <i key={i} />)}
+                    <span className="naval-remaining-art" style={{ width: def.size * 17, height: 17 }}>
+                      <ShipArt id={def.id} size={def.size} sunk={sunk} />
+                    </span>
                   </span>
                 );
               })}
@@ -366,8 +480,8 @@ export default function BatalhaNaval({ onBack }: { onBack: () => void }) {
 
       {drag?.moved && dragDef && (
         <div className="naval-drag-ghost" aria-hidden="true"
-          style={{ left: drag.x, top: drag.y, width: dragDef.size * 30 }}>
-          <ShipArt size={dragDef.size} />
+          style={{ left: drag.x, top: drag.y, width: dragDef.size * 30, height: 30 }}>
+          <ShipArt id={dragDef.id} size={dragDef.size} />
         </div>
       )}
     </section>
