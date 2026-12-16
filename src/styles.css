@@ -1610,7 +1610,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
   gap: 10px; padding: 6px;
 }
 .naval-layout.setup { grid-template-columns: minmax(0, 1fr) 252px; }
-.naval-layout.battle { grid-template-columns: minmax(0, 1fr) 292px; }
+.naval-layout.battle { grid-template-columns: minmax(0, 1fr) clamp(340px, 32vw, 470px); }
 .naval-board-shell {
   display: grid; grid-template-columns: 18px minmax(0, 1fr); grid-template-rows: 18px minmax(0, 1fr);
   width: min(100%, calc(100dvh - 82px), 820px);
@@ -1660,17 +1660,34 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
   position: absolute; left: 50%; top: 50%;
   transform: translate(-50%, -50%) rotate(90deg);
 }
-.naval-ship-art { width: 100%; height: 100%; display: block; overflow: visible; }
-.naval-hull { fill: #1b1e24; stroke: #d9b66d; stroke-width: 3; }
-.naval-deck { stroke: #8f97a3; stroke-width: 5; stroke-linecap: round; }
-.naval-trim { stroke: #d9b66d; stroke-width: 3; stroke-linecap: round; opacity: .85; }
-.naval-tower { fill: #2c313a; stroke: #d9b66d88; stroke-width: 2; }
-.naval-bridge { fill: #454d59; stroke: #d9b66d66; }
+.naval-ship-art { width: 100%; height: 100%; display: block; overflow: hidden; }
+.naval-wake { fill: #9fd8e22b; }
+.naval-hull { fill: #232933; stroke: #d9b66d; stroke-width: 3; stroke-linejoin: round; }
+.naval-flight-deck { fill: #2b3038; }
+.naval-sub-hull { fill: #1d2733; }
+.naval-deck-edge { fill: #39424f; stroke: #d9b66d66; stroke-width: 2; stroke-linejoin: round; }
+.naval-trim { stroke: #d9b66d; stroke-width: 3; stroke-linecap: round; fill: none; opacity: .9; }
+.naval-runway { stroke: #f4e3b2; stroke-width: 4; stroke-dasharray: 18 13; stroke-linecap: round; }
+.naval-runway-side { stroke: #d9b66d88; stroke-width: 2.5; }
+.naval-runway-mark { stroke: #fff; stroke-width: 5; stroke-linecap: round; opacity: .85; }
+.naval-elevator { fill: #454d59; stroke: #d9b66d77; stroke-width: 2; }
+.naval-island, .naval-bridge, .naval-sail { fill: #454d59; stroke: #d9b66d99; stroke-width: 2; }
+.naval-bridge-top { fill: #6b7686; stroke: #f4e3b2aa; stroke-width: 1.5; }
 .naval-mast { stroke: #d9b66d; stroke-width: 3; stroke-linecap: round; }
-.naval-cannons circle { fill: #11141a; stroke: #d9b66d; stroke-width: 2.5; }
-.naval-cannons line { stroke: #11141a; stroke-width: 7; stroke-linecap: round; }
-.naval-ship.sunk { filter: grayscale(.75) brightness(.62) sepia(.45) drop-shadow(0 4px 5px #000); }
-.naval-ship.ghost { opacity: .78; z-index: 4; }
+.naval-turret-base { fill: #11141a; stroke: #d9b66d; stroke-width: 2.5; }
+.naval-turret-top { fill: #454d59; stroke: #f4e3b288; stroke-width: 1.5; }
+.naval-barrel { stroke: #0b0d11; stroke-width: 7; stroke-linecap: round; }
+.naval-funnel { fill: #2c313a; stroke: #d9b66d88; stroke-width: 2; }
+.naval-funnel-hole { fill: #0b0d11; stroke: #d9b66d66; stroke-width: 1.5; }
+.naval-torpedo rect { fill: #11141a; stroke: #d9b66d88; stroke-width: 1.5; }
+.naval-sub-plane { fill: #2c3a48; stroke: #d9b66d77; stroke-width: 2; stroke-linejoin: round; }
+.naval-hatch { fill: #39424f; stroke: #d9b66d77; stroke-width: 2; }
+.naval-propeller { stroke: #d9b66d; stroke-width: 4; stroke-linecap: round; fill: none; }
+.naval-damage ellipse { fill: #120b08cc; }
+.naval-damage path { fill: #ff7a1a; stroke: #ffd23e; stroke-width: 2; stroke-linejoin: round; filter: drop-shadow(0 0 6px #ff8a2a); }
+.naval-damage circle { fill: #555c66b8; }
+.naval-ship.sunk { filter: grayscale(.65) brightness(.58) sepia(.4) drop-shadow(0 4px 5px #000); }
+.naval-ship.ghost { opacity: .82; z-index: 4; }
 .naval-ship.ghost.valid .naval-hull { fill: #14532d; stroke: #7ee2a0; }
 .naval-ship.ghost.invalid .naval-hull { fill: #5f1712; stroke: #ff7a6b; }
 .naval-splash, .naval-explosion {
@@ -1718,11 +1735,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
 .naval-chip.selected { border-color: var(--gold); background: #d9b66d22; box-shadow: 0 0 0 1px var(--gold); }
 .naval-chip.placed { opacity: .62; }
 .naval-chip:focus-visible, .naval-btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
-.naval-chip-size, .naval-remaining-ship { display: inline-flex; gap: 2px; }
-.naval-chip-size i, .naval-remaining-ship i {
-  width: 13px; height: 9px; border-radius: 2px; background: linear-gradient(160deg, #454d59, #171a20);
-  border: 1px solid #d9b66d88;
-}
+.naval-chip-art, .naval-remaining-art { display: block; flex: none; }
 .naval-setup-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
 .naval-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
@@ -1733,20 +1746,21 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
 .naval-btn:hover { border-color: var(--gold); }
 .naval-start { grid-column: 1 / -1; min-height: 46px; }
 .naval-start:disabled { opacity: .42; cursor: not-allowed; }
-.naval-enemy { display: grid; justify-items: center; width: 100%; }
+.naval-enemy { display: grid; justify-items: center; gap: 3px; width: 100%; }
+.naval-enemy .naval-board-shell { width: min(100%, calc(100dvh - 104px), 800px); }
 .naval-side { display: grid; justify-items: center; gap: 9px; width: 100%; }
 .naval-own { display: grid; justify-items: center; gap: 3px; width: 100%; }
 .naval-side-label {
   font: 800 10px Oxanium, sans-serif; letter-spacing: 1.8px;
   text-transform: uppercase; color: var(--gold);
 }
-.naval-own .naval-board-shell { width: min(100%, 272px); }
+.naval-own .naval-board-shell { width: min(100%, calc(100dvh - 230px), 440px); }
 .naval-remaining { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px 12px; }
 .naval-remaining-ship.sunk { opacity: .32; filter: grayscale(1); }
-.naval-remaining-ship.sunk i { background: #5f1712; border-color: #ff7a6b66; }
+.naval-remaining-ship { display: inline-flex; }
 .naval-again { min-height: 44px; padding: 10px 18px; }
 .naval-drag-ghost {
-  position: fixed; z-index: 60; pointer-events: none; aspect-ratio: 5 / 1;
+  position: fixed; z-index: 60; pointer-events: none;
   transform: translate(-50%, -130%); filter: drop-shadow(0 10px 12px #000000b8); opacity: .94;
 }
 @media (max-width: 760px) {
@@ -1757,22 +1771,22 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
   .naval-layout.setup .naval-board-shell { width: min(96vw, 51dvh); }
   .naval-tray { gap: 7px; padding: 8px; }
   .naval-ship-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-  .naval-chip { min-height: 36px; padding: 6px 8px; font-size: 12px; }
-  .naval-chip-size i { width: 9px; height: 7px; }
+  .naval-chip { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; min-height: 50px; padding: 5px 8px; font-size: 12px; }
   .naval-setup-actions { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .naval-btn { min-height: 38px; padding: 6px 4px; font-size: 12px; }
   .naval-start { grid-column: auto; min-height: 38px; }
-  .naval-enemy .naval-board-shell { width: min(96vw, 50dvh); }
+  .naval-enemy .naval-board-shell { width: min(96vw, 48dvh); }
   .naval-side { grid-template-columns: auto minmax(0, 1fr); align-items: center; }
-  .naval-own .naval-board-shell { width: min(43vw, 23dvh); }
+  .naval-own .naval-board-shell { width: min(46vw, 25dvh); }
   .naval-remaining { justify-content: flex-start; }
   .naval-again { grid-column: 1 / -1; justify-self: center; }
 }
 @media (max-height: 500px) and (orientation: landscape) {
   .naval-layout.setup { grid-template-columns: minmax(0, 1fr) 232px; }
-  .naval-layout.battle { grid-template-columns: minmax(0, 1fr) 226px; }
+  .naval-layout.battle { grid-template-columns: minmax(0, 1fr) 252px; }
   .naval-board-shell { width: min(100%, calc(100dvh - 72px)); }
-  .naval-own .naval-board-shell { width: min(100%, calc(100dvh - 150px)); }
+  .naval-enemy .naval-board-shell { width: min(100%, calc(100dvh - 92px)); }
+  .naval-own .naval-board-shell { width: min(100%, calc(100dvh - 176px)); }
   .naval-tray { padding: 8px; gap: 7px; }
   .naval-chip { min-height: 34px; padding: 5px 8px; font-size: 12px; }
 }
