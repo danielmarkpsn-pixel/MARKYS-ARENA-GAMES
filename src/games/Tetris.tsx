@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ChevronsDown, Pause, Play, RotateCcw } from 'lucide-react';
 import GameHud from './GameHud';
 import {
-  TETRIS_H, TETRIS_W, cellsOf, createTetris, dropInterval, ghostY, hardDrop,
-  movePiece, rotatePiece, shapeOf, softDrop, tickTetris, type PieceType, type TetrisState,
+  TETRIS_H, TETRIS_W, advanceTetris, cellsOf, createTetris, ghostY, hardDrop,
+  movePiece, rotatePiece, shapeOf, softDrop, type PieceType, type TetrisState,
 } from './tetrisEngine';
 
 export const PIECE_COLORS: Record<PieceType, string> = {
@@ -13,31 +13,86 @@ export const PIECE_COLORS: Record<PieceType, string> = {
 export default function Tetris({ onBack }: { onBack: () => void }) {
   const [state, setState] = useState<TetrisState>(() => createTetris());
   const [running, setRunning] = useState(false);
+  const [started, setStarted] = useState(false);
+  // A simulação (com os acumuladores de gravidade/lock) vive no ref; o estado
+  // React só rerenderiza quando algo visível muda.
+  const simRef = useRef(state);
+  const runningRef = useRef(false);
+  const startedRef = useRef(false);
+
+  const apply = useCallback((next: TetrisState) => {
+    simRef.current = next;
+    setState(prev => (
+      prev.current === next.current && prev.board === next.board
+      && prev.score === next.score && prev.next === next.next && prev.over === next.over
+        ? prev : next
+    ));
+  }, []);
+
+  const setRunningBoth = useCallback((value: boolean) => {
+    runningRef.current = value;
+    setRunning(value);
+  }, []);
+
+  const togglePause = useCallback(() => {
+    if (simRef.current.over) return;
+    if (!startedRef.current) { startedRef.current = true; setStarted(true); }
+    setRunningBoth(!runningRef.current);
+  }, [setRunningBoth]);
 
   const act = useCallback((fn: (s: TetrisState) => TetrisState) => {
-    setState(s => (s.over ? s : fn(s)));
-    setRunning(true);
-  }, []);
-  const restart = useCallback(() => { setState(createTetris()); setRunning(false); }, []);
+    if (simRef.current.over) return;
+    // Pausado no meio da partida: tecla/botão de movimento não retoma nem
+    // move a peça. Só P ou o botão de pausa retoma. Antes de começar, o
+    // primeiro movimento inicia a partida.
+    if (startedRef.current && !runningRef.current) return;
+    apply(fn(simRef.current));
+    if (!startedRef.current) {
+      startedRef.current = true;
+      setStarted(true);
+      setRunningBoth(true);
+    }
+  }, [apply, setRunningBoth]);
 
+  const restart = useCallback(() => {
+    const fresh = createTetris();
+    simRef.current = fresh;
+    startedRef.current = false;
+    setStarted(false);
+    setState(fresh);
+    setRunningBoth(false);
+  }, [setRunningBoth]);
+
+  // Relógio único: o tempo decorrido alimenta o acumulador do motor, então
+  // mover/girar não reinicia a gravidade nem adia o travamento.
   useEffect(() => {
-    if (!running || state.over) return;
-    const timer = window.setTimeout(() => setState(s => tickTetris(s)), dropInterval(state.level));
-    return () => window.clearTimeout(timer);
-  }, [running, state]);
+    if (!running) return;
+    let raf = 0;
+    let last = performance.now();
+    const frame = (now: number) => {
+      const dt = Math.min(now - last, 250);
+      last = now;
+      apply(advanceTetris(simRef.current, dt));
+      if (simRef.current.over) { setRunningBoth(false); return; }
+      raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
+  }, [running, apply, setRunningBoth]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'ArrowLeft') { e.preventDefault(); act(s => movePiece(s, -1)); }
       else if (e.key === 'ArrowRight') { e.preventDefault(); act(s => movePiece(s, 1)); }
       else if (e.key === 'ArrowDown') { e.preventDefault(); act(s => softDrop(s)); }
-      else if (e.key === 'ArrowUp' || e.key === 'x' || e.key === 'X') { e.preventDefault(); act(rotatePiece); }
+      else if (e.key === 'ArrowUp' || e.key === 'x' || e.key === 'X') { e.preventDefault(); act(s => rotatePiece(s, 1)); }
+      else if (e.key === 'z' || e.key === 'Z') { e.preventDefault(); act(s => rotatePiece(s, -1)); }
       else if (e.key === ' ') { e.preventDefault(); act(s => hardDrop(s)); }
-      else if (e.key === 'p' || e.key === 'P') setRunning(r => !r);
+      else if (e.key === 'p' || e.key === 'P') togglePause();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [act]);
+  }, [act, togglePause]);
 
   const grid: (PieceType | 'ghost' | null)[][] = state.board.map(row => [...row]);
   if (!state.over) {
@@ -50,8 +105,8 @@ export default function Tetris({ onBack }: { onBack: () => void }) {
   return (
     <section className="damas tetris game-screen">
       <GameHud title="Tetris" onBack={onBack}>
-        {(state.over || !running) && <span className="hud-status" role="status">{state.over ? 'Fim de jogo' : 'Pausado'}</span>}
-        {!state.over && <button type="button" className="hud-btn" onClick={() => setRunning(r => !r)} aria-label={running ? 'Pausar' : 'Jogar'} title={running ? 'Pausar' : 'Jogar'}>{running ? <Pause size={18} /> : <Play size={18} />}</button>}
+        {(state.over || !running) && <span className="hud-status" role="status">{state.over ? 'Fim de jogo' : started ? 'Pausado' : 'Pronto'}</span>}
+        {!state.over && <button type="button" className="hud-btn" onClick={togglePause} aria-label={running ? 'Pausar' : 'Jogar'} title={running ? 'Pausar' : 'Jogar'}>{running ? <Pause size={18} /> : <Play size={18} />}</button>}
         <button type="button" className="hud-btn" onClick={restart} aria-label="Nova partida" title="Nova partida"><RotateCcw size={18} /></button>
       </GameHud>
       <div className="damas-table tetris-table">
@@ -75,7 +130,7 @@ export default function Tetris({ onBack }: { onBack: () => void }) {
             <div className="tetris-stats" aria-label={`${state.score} pontos, ${state.lines} linhas, nível ${state.level}`}>
               <b>{state.score.toLocaleString('pt-BR')}</b>
               <span>{state.lines} linhas</span>
-              <span>Nv {state.level}</span>
+              <span>Nível {state.level}</span>
             </div>
           </div>
         </div>

@@ -30,6 +30,9 @@ export default function Sinuca({ onBack }: { onBack: () => void }) {
   const [breaker, setBreaker] = useState<Player>('you');
   const [ghost, setGhost] = useState<{ x: number; y: number } | null>(null);
   const [cueLocked, setCueLocked] = useState(false);
+  // Aviso temporário de evento (motivo da falta, grupo definido, limpou o
+  // grupo): a mensagem rica do motor aparece por 2,5s sem virar painel.
+  const [eventMsg, setEventMsg] = useState<{ id: number; text: string } | null>(null);
 
   const sectionRef = useRef<HTMLElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -47,6 +50,18 @@ export default function Sinuca({ onBack }: { onBack: () => void }) {
   const matchIdRef = useRef(0);
   const cueRollRef = useRef({ a: 0, lx: -1, ly: -1 });
   const holdRef = useRef<number | null>(null);
+  const eventTimerRef = useRef<number | undefined>(undefined);
+
+  const showEvent = (text: string) => {
+    window.clearTimeout(eventTimerRef.current);
+    setEventMsg({ id: Date.now(), text });
+    eventTimerRef.current = window.setTimeout(() => setEventMsg(null), 2500);
+  };
+  const clearEvent = () => {
+    window.clearTimeout(eventTimerRef.current);
+    setEventMsg(null);
+  };
+  useEffect(() => () => window.clearTimeout(eventTimerRef.current), []);
 
   const myTurn = match.turn === 'you' && !match.winner && !rolling;
   const placing = myTurn && match.ballInHand;
@@ -56,6 +71,7 @@ export default function Sinuca({ onBack }: { onBack: () => void }) {
     beforeRef.current = { ...matchRef.current, balls: matchRef.current.balls.map(b => ({ ...b })), groups: { ...matchRef.current.groups } };
     strikeRef.current = { a, p, sp, start: performance.now() };
     setCueLocked(false);
+    clearEvent();
     setRolling(true);
   };
 
@@ -78,6 +94,15 @@ export default function Sinuca({ onBack }: { onBack: () => void }) {
         beforeRef.current = null;
         setRolling(false);
         setMatch(resolved);
+        // Só evento que o jogador precisa entender vira aviso: falta com
+        // motivo, grupo definido, grupo limpo, saída com mesa aberta e fim
+        // de partida. Troca de vez comum fica só no status curto.
+        if (/^(Falta|Você ficou|A CPU ficou)/.test(resolved.message)
+          || resolved.message.includes('limpou o grupo')
+          || resolved.message.includes('mesa ainda aberta')
+          || resolved.winner) {
+          showEvent(resolved.message);
+        }
         // Efeito e força resetam a cada tacada, como no Side Pocket.
         setSpin({ x: 0, y: 0 });
         setPower(55);
@@ -206,6 +231,7 @@ export default function Sinuca({ onBack }: { onBack: () => void }) {
     setSpin({ x: 0, y: 0 });
     setGhost(null);
     setCueLocked(false);
+    clearEvent();
     setPower(nextBreaker === 'you' ? 85 : 55);
     setAngle(0);
     setMatch(newMatch(nextBreaker));
@@ -344,10 +370,10 @@ export default function Sinuca({ onBack }: { onBack: () => void }) {
     ? match.winner === 'you' ? 'Você venceu' : 'CPU venceu'
     : rolling ? ''
       : placing ? 'Bola na mão'
-        : match.turn === 'cpu' ? 'CPU'
+        : match.turn === 'cpu' ? 'Vez da CPU'
           : cueLocked ? 'Taco travado'
             : match.message.startsWith('Falta') ? 'Falta · sua vez'
-              : onEight ? 'Bola 8' : 'Sua vez';
+              : onEight ? 'Agora a bola 8' : 'Sua vez';
 
   return (
     <section className="sinuca sin2 game-screen" ref={sectionRef}>
@@ -358,6 +384,7 @@ export default function Sinuca({ onBack }: { onBack: () => void }) {
       </GameHud>
       <div className="sin2-layout">
         <div className="sin2-stage">
+          {eventMsg && <p key={eventMsg.id} className="sinuca-event" role="status" aria-live="polite">{eventMsg.text}</p>}
           <canvas
             ref={canvasRef}
             className="sinuca-canvas"

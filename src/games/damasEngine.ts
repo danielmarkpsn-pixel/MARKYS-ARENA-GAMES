@@ -26,33 +26,40 @@ function clone(board: Board): Board {
   return board.map(row => row.map(cell => (cell ? { ...cell } : null)));
 }
 
-// Sequências de captura a partir de uma peça (capturadas já removidas do tabuleiro
-// durante a sequência, como manda a regra brasileira).
+// Sequências de captura a partir de uma peça. Regra brasileira: as peças
+// capturadas só saem do tabuleiro no fim do lance completo — durante a
+// sequência elas continuam ocupando a casa, bloqueiam as diagonais e não
+// podem ser capturadas duas vezes. Por isso a busca lê o tabuleiro original
+// (só a casa de origem fica vazia, pois a peça saiu dela) e marca as já
+// capturadas em `captured`, sem removê-las.
 function captureSequences(board: Board, pos: Pos, piece: Piece, captured: Pos[], path: Pos[], out: Move[], from: Pos) {
+  const capturedKeys = new Set(captured.map(p => p.r * 8 + p.c));
+  // Casa de origem está vazia (a peça está em `pos`); todo o resto, inclusive
+  // capturadas ainda no tabuleiro, ocupa a casa normalmente.
+  const cellAt = (r: number, c: number): Cell => (r === from.r && c === from.c ? null : board[r][c]);
+  const capturable = (r: number, c: number): boolean => {
+    const cell = cellAt(r, c);
+    return !!cell && cell.player !== piece.player && !capturedKeys.has(r * 8 + c);
+  };
   let extended = false;
   for (const d of DIRS) {
     if (!piece.king) {
       const mr = pos.r + d.r, mc = pos.c + d.c, lr = pos.r + 2 * d.r, lc = pos.c + 2 * d.c;
       if (!inside(lr, lc)) continue;
-      const mid = board[mr][mc];
-      if (!mid || mid.player === piece.player || board[lr][lc]) continue;
+      if (!capturable(mr, mc) || cellAt(lr, lc)) continue;
       extended = true;
-      const next = clone(board);
-      next[pos.r][pos.c] = null; next[mr][mc] = null; next[lr][lc] = piece;
-      captureSequences(next, { r: lr, c: lc }, piece, [...captured, { r: mr, c: mc }], [...path, { r: lr, c: lc }], out, from);
+      captureSequences(board, { r: lr, c: lc }, piece, [...captured, { r: mr, c: mc }], [...path, { r: lr, c: lc }], out, from);
     } else {
-      // Dama voadora: desliza até achar peça adversária e pousa em qualquer casa livre além dela.
+      // Dama voadora: desliza até achar a primeira peça da diagonal (capturada
+      // ainda no tabuleiro também bloqueia) e pousa em qualquer casa livre
+      // além dela, sem saltar uma segunda peça.
       let r = pos.r + d.r, c = pos.c + d.c;
-      while (inside(r, c) && !board[r][c]) { r += d.r; c += d.c; }
-      if (!inside(r, c)) continue;
-      const target = board[r][c];
-      if (!target || target.player === piece.player) continue;
+      while (inside(r, c) && !cellAt(r, c)) { r += d.r; c += d.c; }
+      if (!inside(r, c) || !capturable(r, c)) continue;
       let lr = r + d.r, lc = c + d.c;
-      while (inside(lr, lc) && !board[lr][lc]) {
+      while (inside(lr, lc) && !cellAt(lr, lc)) {
         extended = true;
-        const next = clone(board);
-        next[pos.r][pos.c] = null; next[r][c] = null; next[lr][lc] = piece;
-        captureSequences(next, { r: lr, c: lc }, piece, [...captured, { r, c }], [...path, { r: lr, c: lc }], out, from);
+        captureSequences(board, { r: lr, c: lc }, piece, [...captured, { r, c }], [...path, { r: lr, c: lc }], out, from);
         lr += d.r; lc += d.c;
       }
     }
