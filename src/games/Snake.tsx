@@ -209,15 +209,18 @@ export default function Snake({ onBack }: { onBack: () => void }) {
       </GameHud>
       <div className="damas-table snake-table">
         <canvas ref={canvasRef} className="snake-canvas" width={800} height={800} aria-label="Campo do Snake"
-          onTouchStart={e => { const t = e.touches[0]; touchRef.current = { x: t.clientX, y: t.clientY }; }}
-          onTouchEnd={e => {
-            const start = touchRef.current; touchRef.current = null;
+          onPointerDown={e => { touchRef.current = { x: e.clientX, y: e.clientY }; e.currentTarget.setPointerCapture(e.pointerId); }}
+          onPointerMove={e => {
+            const start = touchRef.current;
             if (!start) return;
-            const t = e.changedTouches[0];
-            const dx = t.clientX - start.x, dy = t.clientY - start.y;
+            const dx = e.clientX - start.x, dy = e.clientY - start.y;
             if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
             turn(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'));
-          }} />
+            // Novo ponto de partida: deslize contínuo vira mais de uma vez.
+            touchRef.current = { x: e.clientX, y: e.clientY };
+          }}
+          onPointerUp={() => { touchRef.current = null; }}
+          onPointerCancel={() => { touchRef.current = null; }} />
         <div className="snake-pad" aria-label="Direções">
           <span />
           <button className="secondary" aria-label="Para cima" onClick={() => turn('up')}><ArrowUp size={22} /></button>
