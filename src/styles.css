@@ -1840,3 +1840,24 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
 .auth-google:disabled { opacity: .55; cursor: not-allowed; }
 .google-g { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #fff; color: #171106; font-weight: 900; font-family: Arial, sans-serif; }
 .profile-card p { margin: 6px 0; }
+
+/* Painel admin (só is_admin) */
+.admin-panel { display: grid; gap: 18px; }
+.admin-note { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; color: var(--text-soft); }
+.admin-note svg { color: var(--gold); flex: none; }
+.admin-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.admin-card { border: 1px solid var(--gold-border-soft); border-radius: 14px; padding: 16px; background: #0d0d0f; display: grid; gap: 4px; }
+.admin-card strong { font-family: Oxanium, sans-serif; font-size: 28px; color: #f0d48a; }
+.admin-card span { font-size: 12px; font-weight: 700; letter-spacing: .4px; color: var(--text-soft); text-transform: uppercase; }
+.admin-search { display: flex; gap: 10px; flex-wrap: wrap; }
+.admin-search label { display: flex; align-items: center; gap: 8px; flex: 1 1 260px; padding: 0 13px; border-radius: 10px; border: 1px solid var(--gold-border-soft); background: #0d0d0f; color: var(--text-soft); }
+.admin-search input { flex: 1; min-width: 0; padding: 12px 0; border: 0; background: transparent; color: #fff; font: inherit; outline: none; }
+.admin-table-wrap { overflow-x: auto; border: 1px solid var(--gold-border-soft); border-radius: 14px; background: #0d0d0f; }
+.admin-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.admin-table th { text-align: left; padding: 12px 14px; color: var(--gold); font-size: 11px; letter-spacing: .5px; text-transform: uppercase; border-bottom: 1px solid var(--gold-border-soft); white-space: nowrap; }
+.admin-table td { padding: 11px 14px; color: var(--text-soft); border-bottom: 1px solid #ffffff10; white-space: nowrap; }
+.admin-table td b { color: #fff; }
+.admin-table tbody tr:last-child td { border-bottom: 0; }
+.admin-pager { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; color: var(--text-soft); }
+.admin-pager span { margin-right: auto; }
+.admin-pager button:disabled { opacity: .45; cursor: not-allowed; }
