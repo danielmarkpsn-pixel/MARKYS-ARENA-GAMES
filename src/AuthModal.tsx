@@ -8,6 +8,7 @@ export type ArenaUser = {
   avatarId: string;
   frameId: string | null;
   coins: number;
+  isAdmin: boolean;
 };
 
 type Props = {
