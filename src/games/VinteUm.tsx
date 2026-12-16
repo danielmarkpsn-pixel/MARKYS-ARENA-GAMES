@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Coins, Hand, Plus } from 'lucide-react';
 import GameHud from './GameHud';
 import {
-  dealerShouldHit, handValue, isBlackjack, isBust, newDeck, settle,
-  type Card, type Outcome,
+  dealerShouldHit, formatChips, formatHandTotal, handValue, isBlackjack, isBust,
+  newDeck, settle, type Card, type Outcome,
 } from './vinteUmEngine';
 
 const BETS = [10, 25, 50, 100];
@@ -45,12 +45,12 @@ export default function VinteUm({ onBack }: { onBack: () => void }) {
     // A aposta já saiu do saldo ao distribuir; devolve aposta + lucro.
     setChips(c => c + wager + profit);
     const texts: Record<Outcome, string> = {
-      blackjack: `Blackjack · +${profit}`,
-      win: `Você venceu · +${profit}`,
-      dealerBust: `Banca estourou · +${profit}`,
+      blackjack: `Blackjack · +${formatChips(profit)}`,
+      win: `Você venceu · +${formatChips(profit)}`,
+      dealerBust: `Banca estourou · +${formatChips(profit)}`,
       push: 'Empate',
-      bust: `Estourou · −${wager}`,
-      lose: isBlackjack(d) ? `Blackjack da banca · −${wager}` : `Banca venceu · −${wager}`,
+      bust: `Estourou · −${formatChips(wager)}`,
+      lose: isBlackjack(d) ? `Blackjack da banca · −${formatChips(wager)}` : `Banca venceu · −${formatChips(wager)}`,
     };
     setMessage(texts[outcome]);
     setPhase('done');
@@ -110,15 +110,15 @@ export default function VinteUm({ onBack }: { onBack: () => void }) {
 
   useEffect(() => () => { /* timers curtos, sem limpeza necessária ao sair */ }, []);
 
-  const playerTotal = player.length ? handValue(player).total : null;
+  const playerTotal = player.length ? formatHandTotal(player) : null;
   const dealerVisible = dealer.length
-    ? (phase === 'playing' ? handValue([dealer[0]]).total : handValue(dealer).total)
+    ? (phase === 'playing' ? formatHandTotal([dealer[0]]) : formatHandTotal(dealer))
     : null;
 
   return (
     <section className="damas vinteum game-screen">
       <GameHud title="21" onBack={onBack}>
-        <span className="vinteum-chips"><Coins size={17} /> {chips.toLocaleString('pt-BR')}</span>
+        <span className="vinteum-chips"><Coins size={17} /> {formatChips(chips)}</span>
       </GameHud>
 
       <div className="damas-table vinteum-table">
