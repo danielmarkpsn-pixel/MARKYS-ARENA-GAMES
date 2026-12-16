@@ -378,8 +378,8 @@ export function resolveShot(before: MatchState, session: ShotSession): MatchStat
     s.turn = foe;
     s.ballInHand = false;
     s.message = assigned
-      ? `${who(shooter)} ficou com as ${groupLabel(assigned)}. Vez de ${foe === 'you' ? 'você' : 'a CPU'}.`
-      : `Vez de ${foe === 'you' ? 'você' : 'a CPU'}.`;
+      ? `${who(shooter)} ficou com as ${groupLabel(assigned)}. ${foe === 'you' ? 'Sua vez.' : 'Vez da CPU.'}`
+      : foe === 'you' ? 'Sua vez.' : 'Vez da CPU.';
   }
   if (!s.winner && clearedGroup(s, s.turn) && s.groups[s.turn]) {
     s.message += ` ${who(s.turn)} limpou o grupo: agora é a bola 8.`;

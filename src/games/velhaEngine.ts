@@ -12,6 +12,20 @@ export const LINES = [
 
 export function emptyBoard(): Board { return Array(9).fill(null); }
 
+export const otherMark = (mark: Mark): Mark => (mark === 'X' ? 'O' : 'X');
+
+/** Quem joga agora, dado quem abriu a rodada (a abertura alterna a cada rodada). */
+export function markToPlay(board: Board, starter: Mark): Mark {
+  const played = board.filter(Boolean).length;
+  return played % 2 === 0 ? starter : otherMark(starter);
+}
+
+/** Marca uma casa vazia; devolve o mesmo tabuleiro se a jogada não vale. */
+export function applyMark(board: Board, index: number, mark: Mark): Board {
+  if (board[index] || winnerOf(board)) return board;
+  return board.map((c, i) => (i === index ? mark : c));
+}
+
 export function winnerOf(board: Board): { winner: Mark; line: number[] } | null {
   for (const line of LINES) {
     const [a, b, c] = line;

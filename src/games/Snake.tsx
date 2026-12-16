@@ -24,6 +24,7 @@ export default function Snake({ onBack }: { onBack: () => void }) {
   // tecla reiniciava esse timer, congelando o movimento).
   const [state, setState] = useState<SnakeState>(() => createSnake(SIZE, SIZE));
   const [running, setRunning] = useState(false);
+  const [started, setStarted] = useState(false);
   const [record, setRecord] = useState(() => {
     try { return Number(window.localStorage.getItem(RECORD_KEY)) || 0; } catch { return 0; }
   });
@@ -35,6 +36,7 @@ export default function Snake({ onBack }: { onBack: () => void }) {
   const accRef = useRef(0);
   const phaseRef = useRef(0);
   const runningRef = useRef(false);
+  const startedRef = useRef(false);
   const fieldColorsRef = useRef<{ a: string; b: string } | null>(null);
   const over = !state.alive || state.won;
 
@@ -46,10 +48,18 @@ export default function Snake({ onBack }: { onBack: () => void }) {
   const turn = useCallback((dir: Dir) => {
     const sim = simRef.current;
     if (!sim.alive || sim.won) return;
+    // Pausado no meio da partida: tecla/botão de direção não retoma nem
+    // enfileira virada. Só espaço ou o botão de pausa retoma. Antes de
+    // começar, a primeira direção inicia a partida.
+    if (startedRef.current && !runningRef.current) return;
     // Fila de até 2 direções no motor, sem reversão ilegal; virar não
     // toca no relógio, então responde no próximo passo sem congelar.
     simRef.current = setDirection(sim, dir);
-    if (!runningRef.current) setRunningBoth(true);
+    if (!runningRef.current) {
+      startedRef.current = true;
+      setStarted(true);
+      setRunningBoth(true);
+    }
   }, [setRunningBoth]);
 
   const restart = useCallback(() => {
@@ -59,6 +69,8 @@ export default function Snake({ onBack }: { onBack: () => void }) {
     targetRef.current = fresh.snake;
     accRef.current = 0;
     phaseRef.current = 0;
+    startedRef.current = false;
+    setStarted(false);
     setState(fresh);
     setRunningBoth(false);
   }, [setRunningBoth]);
@@ -77,7 +89,10 @@ export default function Snake({ onBack }: { onBack: () => void }) {
       else if (e.key === ' ') {
         e.preventDefault();
         const sim = simRef.current;
-        if (sim.alive && !sim.won) setRunningBoth(!runningRef.current);
+        if (sim.alive && !sim.won) {
+          if (!runningRef.current) { startedRef.current = true; setStarted(true); }
+          setRunningBoth(!runningRef.current);
+        }
       }
     };
     window.addEventListener('keydown', onKey);
@@ -182,14 +197,14 @@ export default function Snake({ onBack }: { onBack: () => void }) {
 
   const status = state.won ? 'Você venceu'
     : !state.alive ? 'Fim de jogo'
-    : !running ? 'Pausado' : '';
+    : !running ? (started ? 'Pausado' : 'Pronto') : '';
 
   return (
     <section className="damas snake game-screen">
       <GameHud title="Snake" onBack={onBack}>
-        <span className="hud-score" aria-label={`Placar ${state.score}, recorde ${record}`}>{state.score}<small> / {record}</small></span>
+        <span className="hud-score" aria-label={`Placar ${state.score}, recorde ${record}`}>{state.score}<small> · recorde {record}</small></span>
         {status && <span className="hud-status" role="status">{status}</span>}
-        {!over && <button type="button" className="hud-btn" onClick={() => setRunningBoth(!running)} aria-label={running ? 'Pausar' : 'Jogar'} title={running ? 'Pausar' : 'Jogar'}>{running ? <Pause size={18} /> : <Play size={18} />}</button>}
+        {!over && <button type="button" className="hud-btn" onClick={() => { if (!running) { startedRef.current = true; setStarted(true); } setRunningBoth(!running); }} aria-label={running ? 'Pausar' : 'Jogar'} title={running ? 'Pausar' : 'Jogar'}>{running ? <Pause size={18} /> : <Play size={18} />}</button>}
         <button type="button" className="hud-btn" onClick={restart} aria-label="Nova partida" title="Nova partida"><RotateCcw size={18} /></button>
       </GameHud>
       <div className="damas-table snake-table">

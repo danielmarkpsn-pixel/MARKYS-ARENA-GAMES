@@ -27,6 +27,21 @@ export function handValue(hand: Card[]): { total: number; soft: boolean } {
   return { total, soft: aces > 0 };
 }
 
+/**
+ * Total para mostrar na tela: mão soft (ás valendo 11) abaixo de 21 aparece
+ * como "7/17" — vale o menor ou o maior total. Blackjack e mão dura mostram
+ * só o total.
+ */
+export function formatHandTotal(hand: Card[]): string {
+  const { total, soft } = handValue(hand);
+  return soft && total < 21 ? `${total - 10}/${total}` : String(total);
+}
+
+/** Fichas para mostrar na tela, inclusive meia ficha do blackjack 3:2 (37,5). */
+export function formatChips(amount: number): string {
+  return amount.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
+}
+
 export function isBlackjack(hand: Card[]): boolean {
   return hand.length === 2 && handValue(hand).total === 21;
 }
@@ -54,7 +69,8 @@ export function settle(player: Card[], dealer: Card[], bet: number): { outcome: 
   const dBj = isBlackjack(dealer);
   if (p > 21) return { outcome: 'bust', profit: -bet };
   if (pBj && dBj) return { outcome: 'push', profit: 0 };
-  if (pBj) return { outcome: 'blackjack', profit: Math.floor(bet * 1.5) };
+  // 3:2 exato, sem comer meia ficha: aposta de 25 paga 37,5.
+  if (pBj) return { outcome: 'blackjack', profit: bet * 1.5 };
   if (dBj) return { outcome: 'lose', profit: -bet };
   if (d > 21) return { outcome: 'dealerBust', profit: bet };
   if (p > d) return { outcome: 'win', profit: bet };
