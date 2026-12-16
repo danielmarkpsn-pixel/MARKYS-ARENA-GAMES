@@ -112,6 +112,7 @@ function publicUser(row) {
     avatarId: row.avatar_id,
     frameId: row.frame_id,
     coins: row.coins_balance,
+    isAdmin: row.is_admin === 1,
   };
 }
 function sessionCookie(token, maxAgeSeconds) {
@@ -209,7 +210,7 @@ async function insertUser(db, { email, passwordHash, nickname }) {
   const user = {
     id: crypto.randomUUID(), email, password_hash: passwordHash,
     nickname, nickname_key: nicknameKey(nickname),
-    avatar_id: 'padrao', frame_id: null, coins_balance: 0,
+    avatar_id: 'padrao', frame_id: null, coins_balance: 0, is_admin: 0,
   };
   await db.prepare(
     `INSERT INTO users (id, email, password_hash, nickname, nickname_key, avatar_id, frame_id, coins_balance, created_at, updated_at)
@@ -345,6 +346,107 @@ async function googleCallback(request, env) {
       'cache-control': 'no-store',
     },
   });
+}
+
+// ---------- painel admin ----------
+// Só leitura, só para is_admin=1 (flag muda direto no D1, nunca por rota).
+// Nunca expõe password_hash, token ou hash de sessão.
+async function requireAdmin(request, env) {
+  const user = await userFromSession(env.DB, request);
+  if (!user) return { error: json(401, { error: 'Entre para continuar.' }) };
+  if (user.is_admin !== 1) return { error: json(403, { error: 'Acesso restrito.' }) };
+  return { user };
+}
+
+function startOfTodayManaus(now = new Date()) {
+  // America/Manaus é UTC-4 sem horário de verão: meia-noite local = 04:00Z.
+  const manaus = new Date(now.getTime() - 4 * 60 * 60 * 1000);
+  return new Date(Date.UTC(manaus.getUTCFullYear(), manaus.getUTCMonth(), manaus.getUTCDate(), 4));
+}
+
+async function adminResumo(env) {
+  const now = new Date();
+  const day = 24 * 60 * 60 * 1000;
+  const row = await env.DB.prepare(
+    `SELECT
+       COUNT(*) AS total,
+       COALESCE(SUM(created_at >= ?), 0) AS hoje,
+       COALESCE(SUM(created_at >= ?), 0) AS ultimos7,
+       COALESCE(SUM(created_at >= ?), 0) AS ultimos30,
+       COALESCE(SUM(coins_balance), 0) AS coins
+     FROM users`,
+  ).bind(
+    startOfTodayManaus(now).toISOString(),
+    new Date(now.getTime() - 7 * day).toISOString(),
+    new Date(now.getTime() - 30 * day).toISOString(),
+  ).first();
+  const sessions = await env.DB.prepare(
+    'SELECT COUNT(*) AS total FROM sessions WHERE expires_at > ?',
+  ).bind(now.toISOString()).first();
+  return json(200, {
+    resumo: {
+      totalContas: row?.total ?? 0,
+      cadastrosHoje: row?.hoje ?? 0,
+      cadastros7Dias: row?.ultimos7 ?? 0,
+      cadastros30Dias: row?.ultimos30 ?? 0,
+      sessoesAtivas: sessions?.total ?? 0,
+      coinsEmCirculacao: row?.coins ?? 0,
+    },
+  });
+}
+
+async function adminUsuarios(request, env) {
+  const url = new URL(request.url);
+  const q = (url.searchParams.get('q') || '').trim().slice(0, 100);
+  const limitRaw = Number.parseInt(url.searchParams.get('limit') || '', 10);
+  const offsetRaw = Number.parseInt(url.searchParams.get('offset') || '', 10);
+  const limit = Number.isFinite(limitRaw) ? Math.min(100, Math.max(1, limitRaw)) : 50;
+  const offset = Number.isFinite(offsetRaw) ? Math.min(100_000, Math.max(0, offsetRaw)) : 0;
+
+  let where = '';
+  const params = [];
+  if (q) {
+    const like = `%${q.replace(/[\\%_]/g, '\\$&')}%`;
+    where = "WHERE (nickname LIKE ? ESCAPE '\\' COLLATE NOCASE OR email LIKE ? ESCAPE '\\' COLLATE NOCASE)";
+    params.push(like, like);
+  }
+  const totalRow = await env.DB.prepare(`SELECT COUNT(*) AS total FROM users ${where}`)
+    .bind(...params).first();
+  const { results } = await env.DB.prepare(
+    `SELECT u.id, u.nickname, u.email, u.created_at, u.coins_balance,
+            u.avatar_id, u.frame_id, u.is_admin,
+            (SELECT MAX(s.created_at) FROM sessions s WHERE s.user_id = u.id) AS ultima_sessao
+     FROM users u ${where}
+     ORDER BY u.created_at DESC
+     LIMIT ? OFFSET ?`,
+  ).bind(...params, limit, offset).all();
+  return json(200, {
+    usuarios: (results || []).map((row) => ({
+      id: row.id,
+      apelido: row.nickname,
+      email: row.email,
+      criadoEm: row.created_at,
+      coins: row.coins_balance,
+      avatarId: row.avatar_id,
+      frameId: row.frame_id,
+      isAdmin: row.is_admin === 1,
+      ultimaSessao: row.ultima_sessao ?? null,
+    })),
+    total: totalRow?.total ?? 0,
+    limit,
+    offset,
+  });
+}
+
+export async function handleAdmin(request, env) {
+  if (!env.DB) return json(503, { error: 'Login em configuração.' });
+  if (request.method !== 'GET') return json(404, { error: 'Não encontrado.' });
+  const { error } = await requireAdmin(request, env);
+  if (error) return error;
+  const path = new URL(request.url).pathname;
+  if (path === '/api/admin/resumo') return adminResumo(env);
+  if (path === '/api/admin/usuarios') return adminUsuarios(request, env);
+  return json(404, { error: 'Não encontrado.' });
 }
 
 // ---------- rotas ----------
