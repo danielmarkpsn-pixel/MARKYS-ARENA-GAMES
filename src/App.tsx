@@ -7,11 +7,11 @@ import VinteUm from './games/VinteUm';
 import Sinuca from './games/Sinuca';
 import Snake from './games/Snake';
 import Tetris from './games/Tetris';
-import CampoMinado from './games/CampoMinado';
+import BatalhaNaval from './games/BatalhaNaval';
 import { GameCover, ProductIcon } from './games/covers';
 import { Gamepad2, House, LayoutGrid, Swords, Trophy, Users, ShoppingBag, Backpack, CircleUserRound, Search, Coins, Bell, Menu, X, Share2, Crown, Sparkles, Play, Heart, ArrowRight, Joystick, Monitor, Dice5, LockKeyhole } from 'lucide-react';
 
-type Section = 'inicio' | 'damas' | 'domino' | 'xadrez' | 'velha' | 'vinteum' | 'sinuca' | 'snake' | 'tetris' | 'minado' | 'jogos' | 'classicos' | 'fliperama' | 'retro' | 'online' | 'ranking' | 'amigos' | 'loja' | 'inventario' | 'perfil';
+type Section = 'inicio' | 'damas' | 'domino' | 'xadrez' | 'velha' | 'vinteum' | 'sinuca' | 'snake' | 'tetris' | 'naval' | 'jogos' | 'classicos' | 'fliperama' | 'retro' | 'online' | 'ranking' | 'amigos' | 'loja' | 'inventario' | 'perfil';
 type Category = 'Jogos Clássicos' | 'Fliperama' | 'Retrô';
 type Game = { id: string; name: string; category: Category; subtitle: string; players: string; color: string };
 const games: Game[] = [
@@ -26,7 +26,7 @@ const games: Game[] = [
   {id:'racing',name:'Turbo Run',category:'Fliperama',subtitle:'Velocidade sem limites',players:'1 jogador',color:'#b05d40'},
   {id:'basket',name:'Street Basket',category:'Fliperama',subtitle:'Acerte a cesta',players:'1 jogador',color:'#ac7036'},
   {id:'snake',name:'Snake',category:'Jogos Clássicos',subtitle:'A cobrinha clássica das maçãs',players:'1 jogador',color:'#308a72'},
-  {id:'minado',name:'Campo Minado',category:'Jogos Clássicos',subtitle:'Desarme o campo com lógica',players:'1 jogador',color:'#8a8a8a'},
+  {id:'naval',name:'Batalha Naval',category:'Jogos Clássicos',subtitle:'Afunde a frota da CPU',players:'1 jogador',color:'#0e4d64'},
   {id:'tetris',name:'Tetris',category:'Jogos Clássicos',subtitle:'Encaixe e complete linhas',players:'1 jogador',color:'#5688b5'},
   {id:'space',name:'Space Attack',category:'Retrô',subtitle:'Defenda a galáxia',players:'1 jogador',color:'#7363b8'},
 ];
@@ -83,14 +83,14 @@ const gameDetails: Record<string, GameDetails> = {
     objective:'Encaixar os tetrominós e completar linhas horizontais para pontuar, sem deixar a pilha chegar ao topo.',
     how:['Setas movem e giram a peça; seta para baixo acelera; espaço solta de uma vez; P pausa.','No celular, use os botões abaixo do poço. A sombra mostra onde a peça vai pousar e o painel mostra a próxima peça.'],
     rules:['A velocidade sobe a cada 10 linhas (nível). Completar mais linhas de uma vez vale mais pontos.'] },
-  minado: { section:'minado',
-    objective:'Abrir todas as casas sem mina usando só a lógica dos números.',
-    how:['Toque para revelar uma casa. Os números contam quantas minas há ao redor.','Botão direito marca bandeira no computador; no celular, ligue o modo bandeira.','Clique num número aberto com as bandeiras certas ao redor para abrir os vizinhos de uma vez.'],
-    rules:['O primeiro clique é sempre seguro.','Três dificuldades: Iniciante, Intermediário e Avançado, com contador de minas e cronômetro.'] },
+  naval: { section:'naval',
+    objective:'Afunde os cinco navios da CPU antes que ela afunde a sua frota.',
+    how:['Posicione a frota: arraste o navio até o tabuleiro ou selecione e toque na casa. O botão Girar (ou a tecla R) alterna horizontal/vertical; verde cabe, vermelho não. Toque num navio já posicionado para reposicionar, ou use Aleatório.','Na batalha, toque numa casa do tabuleiro inimigo para atirar. Água passa a vez; acerto joga de novo.'],
+    rules:['Frota clássica em tabuleiro 10×10: Porta-aviões (5), Encouraçado (4), Cruzador (3), Submarino (3) e Destruidor (2).','Navios podem encostar um no outro, mas nunca se sobrepor.','Contra a CPU em 3 níveis: no Fácil ela atira mais ao acaso; no Médio persegue os acertos; no Difícil caça em padrão eficiente e segue a linha até afundar — sem enxergar sua frota.'] },
 };
-const gameSections: Section[] = ['damas','domino','xadrez','velha','vinteum','sinuca','snake','tetris','minado'];
+const gameSections: Section[] = ['damas','domino','xadrez','velha','vinteum','sinuca','snake','tetris','naval'];
 const categorySections: Record<string, Category> = {classicos:'Jogos Clássicos',fliperama:'Fliperama',retro:'Retrô'};
-const sectionTitle: Record<Section,string> = {damas:'Damas Arena',domino:'Dominó',xadrez:'Xadrez Real',velha:'Jogo da Velha',vinteum:'21',sinuca:'Sinuca',snake:'Snake',tetris:'Tetris',minado:'Campo Minado',inicio:'Sua arena começa aqui',jogos:'Todos os jogos',classicos:'Jogos Clássicos',fliperama:'Fliperama',retro:'Jogos retrô',online:'Arena Online',ranking:'Ranking',amigos:'Amigos',loja:'MARKYS STORE',inventario:'Meu inventário',perfil:'Meu perfil'};
+const sectionTitle: Record<Section,string> = {damas:'Damas Arena',domino:'Dominó',xadrez:'Xadrez Real',velha:'Jogo da Velha',vinteum:'21',sinuca:'Sinuca',snake:'Snake',tetris:'Tetris',naval:'Batalha Naval',inicio:'Sua arena começa aqui',jogos:'Todos os jogos',classicos:'Jogos Clássicos',fliperama:'Fliperama',retro:'Jogos retrô',online:'Arena Online',ranking:'Ranking',amigos:'Amigos',loja:'MARKYS STORE',inventario:'Meu inventário',perfil:'Meu perfil'};
 const FAVORITES_KEY='markys-arena-favoritos';
 function loadFavorites():string[]{ try{ const raw=window.localStorage.getItem(FAVORITES_KEY); const parsed:unknown=raw?JSON.parse(raw):[]; return Array.isArray(parsed)?parsed.filter((id):id is string=>typeof id==='string'&&games.some(g=>g.id===id)):[]; }catch{ return []; } }
 function shareArena(notify:(message:string)=>void){ const url=window.location.href; if(navigator.share){void navigator.share({title:'MARKYS ARENA GAMES',text:'Jogue comigo na arena!',url}).catch(()=>{});}else{void navigator.clipboard.writeText(url).then(()=>notify('Link copiado! Compartilhe a arena com seus amigos.')).catch(()=>notify('Copie o link da arena: '+url));}}
@@ -128,8 +128,8 @@ export default function App(){
     {section==='sinuca'&&<Sinuca onBack={()=>change('classicos')}/>}
     {section==='snake'&&<Snake onBack={()=>change('classicos')}/>}
     {section==='tetris'&&<Tetris onBack={()=>change('classicos')}/>}
-    {section==='minado'&&<CampoMinado onBack={()=>change('classicos')}/>}
-    {section!=='damas'&&section!=='domino'&&section!=='xadrez'&&section!=='velha'&&section!=='vinteum'&&section!=='sinuca'&&section!=='snake'&&section!=='tetris'&&section!=='minado'&&<div className="heading-row"><div><span className="eyebrow subdued">{section==='inicio'?'ESCOLHA SUA PRÓXIMA AVENTURA':'MARKYS ARENA GAMES'}</span><h2>{section==='inicio'?'Jogos em destaque':sectionTitle[section]}</h2></div>{section==='inicio'&&<button className="text-link" onClick={()=>change('jogos')}>Ver todos <ArrowRight size={17}/></button>}{inCatalog&&<button className={onlyFavorites?'fav-filter active':'fav-filter'} aria-pressed={onlyFavorites} onClick={()=>setOnlyFavorites(v=>!v)}><Heart size={16} fill={onlyFavorites?'#d9b66d':'none'}/> Só favoritos{favorites.length>0?' ('+favorites.length+')':''}</button>}</div>}
+    {section==='naval'&&<BatalhaNaval onBack={()=>change('classicos')}/>}
+    {section!=='damas'&&section!=='domino'&&section!=='xadrez'&&section!=='velha'&&section!=='vinteum'&&section!=='sinuca'&&section!=='snake'&&section!=='tetris'&&section!=='naval'&&<div className="heading-row"><div><span className="eyebrow subdued">{section==='inicio'?'ESCOLHA SUA PRÓXIMA AVENTURA':'MARKYS ARENA GAMES'}</span><h2>{section==='inicio'?'Jogos em destaque':sectionTitle[section]}</h2></div>{section==='inicio'&&<button className="text-link" onClick={()=>change('jogos')}>Ver todos <ArrowRight size={17}/></button>}{inCatalog&&<button className={onlyFavorites?'fav-filter active':'fav-filter'} aria-pressed={onlyFavorites} onClick={()=>setOnlyFavorites(v=>!v)}><Heart size={16} fill={onlyFavorites?'#d9b66d':'none'}/> Só favoritos{favorites.length>0?' ('+favorites.length+')':''}</button>}</div>}
     {(section==='inicio'||section==='jogos'||section in categorySections)&&<div className="games-grid">{(section==='inicio'?filtered.slice(0,8):filtered).map(renderGame)}{filtered.length===0&&<p className="empty">{onlyFavorites&&favorites.length===0?'Você ainda não tem favoritos. Toque no coração de um jogo para ele aparecer aqui.':onlyFavorites?'Nenhum favorito encontrado nesta lista.':'Nenhum jogo encontrado para a busca.'}</p>}</div>}
     {section==='inicio'&&<><div className="heading-row"><div><span className="eyebrow subdued">NOVIDADES NA ARENA</span><h2>Recentemente adicionados</h2></div></div><div className="home-row">{[...games].reverse().slice(0,6).map(renderGame)}</div><div className="heading-row"><div><span className="eyebrow subdued">FEITO PRA VOCÊ</span><h2>Recomendado para você</h2></div></div><div className="home-row">{(favorites.length>0?games.filter(g=>!favorites.includes(g.id)&&games.some(f=>favorites.includes(f.id)&&f.category===g.category)):games.slice(4)).slice(0,6).map(renderGame)}</div></>}
     {section==='inicio'&&<section className="promo"><div><span className="eyebrow">SEU ESTILO, SUAS REGRAS</span><h2>Deixe sua marca na arena.</h2><p>Avatares, molduras, tabuleiros e efeitos especiais. Compre com reais ou conquiste MARKYS COINS jogando. Seus itens são permanentes.</p><button className="primary" onClick={()=>change('loja')}><ShoppingBag size={17}/> Conhecer a loja</button></div><div className="promo-art"><Crown size={100}/></div></section>}
