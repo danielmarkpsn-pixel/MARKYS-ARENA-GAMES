@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Pause, Play, RotateCcw } from 'lucide-react';
 import GameHud from './GameHud';
-import { createSnake, intervalForScore, setDirection, stepSnake, type Dir, type Pt, type SnakeState } from './snakeEngine';
+import { createSnake, interpolatedSnake, intervalForScore, setDirection, stepSnake, type Dir, type Pt, type SnakeState } from './snakeEngine';
 
 const SIZE = 20;
 const RECORD_KEY = 'markys-snake-recorde';
@@ -10,10 +10,18 @@ const KEY_DIRS: Record<string, Dir> = {
   w: 'up', s: 'down', a: 'left', d: 'right', W: 'up', S: 'down', A: 'left', D: 'right',
 };
 const DIR_ANGLE: Record<Dir, number> = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 };
+const DELTA: Record<Dir, Pt> = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } };
+const OPPOSITE: Record<Dir, Dir> = { up: 'down', down: 'up', left: 'right', right: 'left' };
 
 type XY = { x: number; y: number };
+type Sample = XY & { u: number };
 
 export default function Snake({ onBack }: { onBack: () => void }) {
+  // Espelho React só para HUD (placar/status). A simulação vive em refs
+  // e avança no mesmo relógio do desenho: um único rAF com acumulador.
+  // Antes, setTimeout por passo + interpolação separada faziam a
+  // serpente parar em cada casa esperando o próximo timer (e cada
+  // tecla reiniciava esse timer, congelando o movimento).
   const [state, setState] = useState<SnakeState>(() => createSnake(SIZE, SIZE));
   const [running, setRunning] = useState(false);
   const [record, setRecord] = useState(() => {
@@ -21,42 +29,39 @@ export default function Snake({ onBack }: { onBack: () => void }) {
   });
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const touchRef = useRef<{ x: number; y: number } | null>(null);
-  const stateRef = useRef(state);
-  stateRef.current = state;
-  const runningRef = useRef(running);
-  runningRef.current = running;
-  const prevSnakeRef = useRef<Pt[] | null>(null);
-  const stepStartedRef = useRef(0);
-  const stepIntervalRef = useRef(180);
+  const simRef = useRef(state);
+  const prevRef = useRef<Pt[]>(state.snake);
+  const targetRef = useRef<Pt[]>(state.snake);
+  const accRef = useRef(0);
+  const phaseRef = useRef(0);
+  const runningRef = useRef(false);
   const fieldColorsRef = useRef<{ a: string; b: string } | null>(null);
   const over = !state.alive || state.won;
 
-  const turn = useCallback((dir: Dir) => {
-    setState(s => (s.alive && !s.won ? setDirection(s, dir) : s));
-    setRunning(true);
+  const setRunningBoth = useCallback((value: boolean) => {
+    runningRef.current = value;
+    setRunning(value);
   }, []);
+
+  const turn = useCallback((dir: Dir) => {
+    const sim = simRef.current;
+    if (!sim.alive || sim.won) return;
+    // Fila de até 2 direções no motor, sem reversão ilegal; virar não
+    // toca no relógio, então responde no próximo passo sem congelar.
+    simRef.current = setDirection(sim, dir);
+    if (!runningRef.current) setRunningBoth(true);
+  }, [setRunningBoth]);
 
   const restart = useCallback(() => {
-    prevSnakeRef.current = null;
-    setState(createSnake(SIZE, SIZE));
-    setRunning(false);
-  }, []);
-
-  useEffect(() => {
-    if (!running || over) return;
-    const interval = intervalForScore(state.score);
-    const timer = window.setTimeout(() => {
-      const current = stateRef.current;
-      const next = stepSnake(current);
-      if (next.snake !== current.snake) {
-        prevSnakeRef.current = current.snake;
-        stepStartedRef.current = performance.now();
-        stepIntervalRef.current = interval;
-      }
-      setState(next);
-    }, interval);
-    return () => window.clearTimeout(timer);
-  }, [running, over, state]);
+    const fresh = createSnake(SIZE, SIZE);
+    simRef.current = fresh;
+    prevRef.current = fresh.snake;
+    targetRef.current = fresh.snake;
+    accRef.current = 0;
+    phaseRef.current = 0;
+    setState(fresh);
+    setRunningBoth(false);
+  }, [setRunningBoth]);
 
   useEffect(() => {
     if (state.score > record) {
@@ -69,43 +74,89 @@ export default function Snake({ onBack }: { onBack: () => void }) {
     const onKey = (e: KeyboardEvent) => {
       const dir = KEY_DIRS[e.key];
       if (dir) { e.preventDefault(); turn(dir); }
-      else if (e.key === ' ') { e.preventDefault(); if (!over) setRunning(r => !r); }
+      else if (e.key === ' ') {
+        e.preventDefault();
+        const sim = simRef.current;
+        if (sim.alive && !sim.won) setRunningBoth(!runningRef.current);
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [turn, over]);
+  }, [turn, setRunningBoth]);
 
   useEffect(() => {
     let raf = 0;
+    let last = 0;
+    let wasRunning = false;
+    const stepOnce = () => {
+      const current = simRef.current;
+      const queued = current.queue[0];
+      const dir = queued && queued !== OPPOSITE[current.dir] ? queued : current.dir;
+      const next = stepSnake(current);
+      prevRef.current = current.snake;
+      if (!next.alive && next.snake === current.snake) {
+        // Morte: a cabeça avança até encostar no obstáculo e para lá,
+        // sem voltar de supetão para o centro da casa.
+        const head = current.snake[0];
+        const d = DELTA[dir];
+        targetRef.current = [{ x: head.x + d.x, y: head.y + d.y }, ...current.snake.slice(0, -1)];
+        phaseRef.current = 0.55;
+        accRef.current = phaseRef.current * intervalForScore(next.score);
+        setRunningBoth(false);
+      } else {
+        targetRef.current = next.snake;
+        if (next.won) {
+          phaseRef.current = 1;
+          accRef.current = intervalForScore(next.score);
+          setRunningBoth(false);
+        }
+      }
+      simRef.current = next;
+      setState(next);
+    };
     const frame = (now: number) => {
+      const runningNow = runningRef.current;
+      // Retomar/pausar zera o dt: sem salto nem passo congelado.
+      const dt = wasRunning && runningNow && last ? Math.min(now - last, 250) : 0;
+      last = now;
+      wasRunning = runningNow;
+      const sim = simRef.current;
+      // Começar do repouso: passo imediato para já haver trajetória
+      // para interpolar; sem isso a serpente congela o 1º intervalo.
+      if (runningNow && !wasRunning && prevRef.current === targetRef.current
+        && sim.alive && !sim.won) {
+        stepOnce();
+      }
+      if (runningNow && simRef.current.alive && !simRef.current.won) {
+        accRef.current += dt;
+        let interval = intervalForScore(simRef.current.score);
+        while (accRef.current >= interval && simRef.current.alive && !simRef.current.won) {
+          accRef.current -= interval;
+          stepOnce();
+          interval = intervalForScore(simRef.current.score);
+        }
+        if (simRef.current.alive && !simRef.current.won) {
+          phaseRef.current = accRef.current / interval;
+        }
+      }
       draw(now);
       raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
-    // draw lê tudo de refs; o loop é único durante a tela.
+    // draw/stepOnce leem tudo de refs; o loop é único durante a tela.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  const interpolatedPoints = (now: number, cell: number): XY[] => {
-    const current = stateRef.current.snake;
-    const prev = prevSnakeRef.current;
-    const center = (p: Pt): XY => ({ x: (p.x + 0.5) * cell, y: (p.y + 0.5) * cell });
-    if (!runningRef.current || !prev || !stateRef.current.alive) return current.map(center);
-    const t = Math.min(1, Math.max(0, (now - stepStartedRef.current) / stepIntervalRef.current));
-    const aligned = current.map((_, i) => prev[Math.min(i, prev.length - 1)]);
-    return current.map((p, i) => {
-      const a = center(aligned[i]);
-      const b = center(p);
-      return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
-    });
-  };
 
   const draw = (now: number) => {
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext('2d');
     if (!canvas || !ctx) return;
-    const s = stateRef.current;
+    // Resolução real do aparelho (retina) para o deslize não borrar.
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const wanted = Math.round((canvas.clientWidth || 800) * dpr);
+    if (wanted > 0 && canvas.width !== wanted) { canvas.width = wanted; canvas.height = wanted; }
+    const s = simRef.current;
     const cell = canvas.width / SIZE;
     if (!fieldColorsRef.current) {
       const styles = getComputedStyle(canvas);
@@ -119,9 +170,14 @@ export default function Snake({ onBack }: { onBack: () => void }) {
       ctx.fillStyle = (x + y) % 2 ? fieldA : fieldB;
       ctx.fillRect(x * cell, y * cell, cell, cell);
     }
-
     drawApple(ctx, (s.food.x + 0.5) * cell, (s.food.y + 0.54) * cell, cell);
-    drawSerpent(ctx, interpolatedPoints(now, cell), cell, s.dir, now, s.alive);
+    const phase = phaseRef.current;
+    const pts = interpolatedSnake(prevRef.current, targetRef.current, phase)
+      .map(p => ({ x: p.x * cell, y: p.y * cell }));
+    // Comprimento fracionário: o afunilamento acompanha o crescimento.
+    const lengthFloat = prevRef.current.length
+      + (targetRef.current.length - prevRef.current.length) * phase;
+    drawSerpent(ctx, smoothSamples(pts), cell, s.dir, now, s.alive, lengthFloat);
   };
 
   const status = state.won ? 'Você venceu'
@@ -133,7 +189,7 @@ export default function Snake({ onBack }: { onBack: () => void }) {
       <GameHud title="Snake" onBack={onBack}>
         <span className="hud-score" aria-label={`Placar ${state.score}, recorde ${record}`}>{state.score}<small> / {record}</small></span>
         {status && <span className="hud-status" role="status">{status}</span>}
-        {!over && <button type="button" className="hud-btn" onClick={() => setRunning(r => !r)} aria-label={running ? 'Pausar' : 'Jogar'} title={running ? 'Pausar' : 'Jogar'}>{running ? <Pause size={18} /> : <Play size={18} />}</button>}
+        {!over && <button type="button" className="hud-btn" onClick={() => setRunningBoth(!running)} aria-label={running ? 'Pausar' : 'Jogar'} title={running ? 'Pausar' : 'Jogar'}>{running ? <Pause size={18} /> : <Play size={18} />}</button>}
         <button type="button" className="hud-btn" onClick={restart} aria-label="Nova partida" title="Nova partida"><RotateCcw size={18} /></button>
       </GameHud>
       <div className="damas-table snake-table">
@@ -160,6 +216,27 @@ export default function Snake({ onBack }: { onBack: () => void }) {
   );
 }
 
+// Corte de cantos (Chaikin) sobre os pontos interpolados: a curva da
+// virada arredonda seguindo o caminho, sem quebrar em ângulo reto.
+// u guarda a posição ao longo do corpo para largura/cor/escala.
+function smoothSamples(pts: XY[]): Sample[] {
+  let samples: Sample[] = pts.map((p, i) => ({ ...p, u: i }));
+  for (let pass = 0; pass < 2; pass++) {
+    if (samples.length < 3) break;
+    const next: Sample[] = [samples[0]];
+    for (let i = 0; i < samples.length - 1; i++) {
+      const a = samples[i], b = samples[i + 1];
+      next.push(
+        { x: a.x * 0.75 + b.x * 0.25, y: a.y * 0.75 + b.y * 0.25, u: a.u * 0.75 + b.u * 0.25 },
+        { x: a.x * 0.25 + b.x * 0.75, y: a.y * 0.25 + b.y * 0.75, u: a.u * 0.25 + b.u * 0.75 },
+      );
+    }
+    next.push(samples[samples.length - 1]);
+    samples = next;
+  }
+  return samples;
+}
+
 function drawApple(ctx: CanvasRenderingContext2D, x: number, y: number, cell: number) {
   ctx.save();
   ctx.fillStyle = '#00000038';
@@ -184,13 +261,13 @@ function drawApple(ctx: CanvasRenderingContext2D, x: number, y: number, cell: nu
   ctx.restore();
 }
 
-function drawSerpent(ctx: CanvasRenderingContext2D, pts: XY[], cell: number, dir: Dir, now: number, alive: boolean) {
+function drawSerpent(ctx: CanvasRenderingContext2D, pts: Sample[], cell: number, dir: Dir, now: number, alive: boolean, lengthFloat: number) {
   if (pts.length === 0) return;
   // Largura pela distância até a cauda (não pelo tamanho total): corpo
   // quase uniforme e afunilamento suave nos últimos segmentos, sem
   // degrau cabeça/corpo/cauda nem em serpente curta.
   const widthAt = (i: number) => {
-    const fromTail = Math.max(0, pts.length - 1 - i);
+    const fromTail = Math.max(0, lengthFloat - 1 - i);
     const u = Math.min(1, fromTail / 7);
     const smooth = u * u * (3 - 2 * u);
     const tailTaper = 0.24 + 0.56 * smooth;
@@ -200,7 +277,7 @@ function drawSerpent(ctx: CanvasRenderingContext2D, pts: XY[], cell: number, dir
     return cell * Math.max(tailTaper, headFloor);
   };
   const colorAt = (i: number) => {
-    const t = pts.length <= 1 ? 0 : Math.min(1, Math.max(0, i / (pts.length - 1)));
+    const t = lengthFloat <= 1 ? 0 : Math.min(1, Math.max(0, i / (lengthFloat - 1)));
     const r = Math.round(238 - t * 92);
     const g = Math.round(196 - t * 66);
     const b = Math.round(105 - t * 48);
@@ -234,7 +311,7 @@ function drawSerpent(ctx: CanvasRenderingContext2D, pts: XY[], cell: number, dir
     for (let d = travelled; d < segLen; d += rowStep) {
       const f = d / segLen;
       const cx = a.x + (b.x - a.x) * f, cy = a.y + (b.y - a.y) * f;
-      const w = widthAt(i + f);
+      const w = widthAt(a.u + (b.u - a.u) * f);
       if (w < cell * 0.36) continue;
       for (const side of [-0.27, 0, 0.27]) {
         const sx = cx + nx * w * side, sy = cy + ny * w * side;
@@ -260,7 +337,7 @@ function drawSerpent(ctx: CanvasRenderingContext2D, pts: XY[], cell: number, dir
     const a = pts[i + 1], b = pts[i];
     const angle = Math.atan2(b.y - a.y, b.x - a.x);
     const nx = Math.cos(angle - Math.PI / 2), ny = Math.sin(angle - Math.PI / 2);
-    const w = widthAt(i + 0.5);
+    const w = widthAt((a.u + b.u) / 2);
     ctx.strokeStyle = '#fff0bd66';
     ctx.lineWidth = Math.max(1.3, w * 0.13);
     ctx.beginPath();
@@ -274,7 +351,7 @@ function drawSerpent(ctx: CanvasRenderingContext2D, pts: XY[], cell: number, dir
   drawHead(ctx, pts, cell, dir, now, alive);
 }
 
-function strokeBody(ctx: CanvasRenderingContext2D, pts: XY[], widthAt: (i: number) => number, colorAt: (i: number) => string) {
+function strokeBody(ctx: CanvasRenderingContext2D, pts: Sample[], widthAt: (i: number) => number, colorAt: (i: number) => string) {
   // Subdivide cada segmento interpolando posição, largura e cor:
   // junções sem degrau de espessura.
   const SUB = 5;
@@ -287,8 +364,8 @@ function strokeBody(ctx: CanvasRenderingContext2D, pts: XY[], widthAt: (i: numbe
       const y0 = pts[i].y + (pts[i + 1].y - pts[i].y) * f0;
       const x1 = pts[i].x + (pts[i + 1].x - pts[i].x) * f1;
       const y1 = pts[i].y + (pts[i + 1].y - pts[i].y) * f1;
-      ctx.strokeStyle = colorAt(i + (f0 + f1) / 2);
-      ctx.lineWidth = (widthAt(i + f0) + widthAt(i + f1)) / 2;
+      ctx.strokeStyle = colorAt(pts[i].u + (pts[i + 1].u - pts[i].u) * ((f0 + f1) / 2));
+      ctx.lineWidth = (widthAt(pts[i].u + (pts[i + 1].u - pts[i].u) * f0) + widthAt(pts[i].u + (pts[i + 1].u - pts[i].u) * f1)) / 2;
       ctx.beginPath();
       ctx.moveTo(x1, y1);
       ctx.lineTo(x0, y0);
@@ -297,14 +374,14 @@ function strokeBody(ctx: CanvasRenderingContext2D, pts: XY[], widthAt: (i: numbe
   }
   // Ponta da cauda arredondada na largura final.
   const tail = pts[pts.length - 1];
-  ctx.fillStyle = colorAt(pts.length - 1);
+  ctx.fillStyle = colorAt(pts[pts.length - 1].u);
   ctx.beginPath();
-  ctx.arc(tail.x, tail.y, widthAt(pts.length - 1) / 2, 0, Math.PI * 2);
+  ctx.arc(tail.x, tail.y, widthAt(pts[pts.length - 1].u) / 2, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 }
 
-function drawTail(ctx: CanvasRenderingContext2D, pts: XY[], cell: number) {
+function drawTail(ctx: CanvasRenderingContext2D, pts: Sample[], cell: number) {
   if (pts.length < 2) return;
   const tail = pts[pts.length - 1];
   const before = pts[pts.length - 2];
@@ -325,7 +402,7 @@ function drawTail(ctx: CanvasRenderingContext2D, pts: XY[], cell: number) {
   ctx.closePath(); ctx.fill();
 }
 
-function drawHead(ctx: CanvasRenderingContext2D, pts: XY[], cell: number, dir: Dir, now: number, alive: boolean) {
+function drawHead(ctx: CanvasRenderingContext2D, pts: Sample[], cell: number, dir: Dir, now: number, alive: boolean) {
   const head = pts[0];
   const neck = pts[1] ?? head;
   const angle = Math.hypot(head.x - neck.x, head.y - neck.y) > 0.5
