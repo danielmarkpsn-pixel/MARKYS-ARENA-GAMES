@@ -8,24 +8,24 @@ import Sinuca from './games/Sinuca';
 import Snake from './games/Snake';
 import Tetris from './games/Tetris';
 import BatalhaNaval from './games/BatalhaNaval';
-import { GameCover, ProductIcon } from './games/covers';
+import { GameCover } from './games/covers';
 import { Gamepad2, House, LayoutGrid, Swords, Trophy, Users, ShoppingBag, Backpack, CircleUserRound, Search, Coins, Bell, Menu, X, Share2, Crown, Sparkles, Play, Heart, ArrowRight, Joystick, Monitor, Dice5, LockKeyhole } from 'lucide-react';
 
 type Section = 'inicio' | 'damas' | 'domino' | 'xadrez' | 'velha' | 'vinteum' | 'sinuca' | 'snake' | 'tetris' | 'naval' | 'jogos' | 'classicos' | 'fliperama' | 'retro' | 'online' | 'ranking' | 'amigos' | 'loja' | 'inventario' | 'perfil';
 type Category = 'Jogos Clássicos' | 'Fliperama' | 'Retrô';
 type Game = { id: string; name: string; category: Category; subtitle: string; players: string; color: string };
 const games: Game[] = [
-  {id:'chess',name:'Xadrez Real',category:'Jogos Clássicos',subtitle:'Estratégia e precisão',players:'1–2 jogadores',color:'#6d52b7'},
-  {id:'checkers',name:'Damas Arena',category:'Jogos Clássicos',subtitle:'Desafie seus amigos',players:'1–2 jogadores',color:'#b75062'},
-  {id:'domino',name:'Dominó',category:'Jogos Clássicos',subtitle:'O clássico das mesas',players:'1–2 jogadores',color:'#327b81'},
-  {id:'velha',name:'Jogo da Velha',category:'Jogos Clássicos',subtitle:'O clássico X e O',players:'1–2 jogadores',color:'#8a7648'},
-  {id:'blackjack',name:'21',category:'Jogos Clássicos',subtitle:'Você contra a banca',players:'1 jogador',color:'#1d7a5f'},
-  {id:'poker',name:'Poker',category:'Jogos Clássicos',subtitle:'Blefe e estratégia',players:'1–6 jogadores',color:'#a62b45'},
-  {id:'sinuca',name:'Sinuca',category:'Jogos Clássicos',subtitle:'Bola 8 na mesa verde clássica',players:'1–2 jogadores',color:'#0e5c3c'},
+  {id:'chess',name:'Xadrez Real',category:'Jogos Clássicos',subtitle:'Xeque-mate contra a CPU',players:'1 jogador · CPU',color:'#6d52b7'},
+  {id:'checkers',name:'Damas Arena',category:'Jogos Clássicos',subtitle:'Captura obrigatória, dama voadora',players:'1 jogador · CPU',color:'#b75062'},
+  {id:'domino',name:'Dominó',category:'Jogos Clássicos',subtitle:'Cobra em L, arraste a pedra',players:'1 jogador · CPU',color:'#327b81'},
+  {id:'velha',name:'Jogo da Velha',category:'Jogos Clássicos',subtitle:'Três em linha: contra a CPU ou a dois',players:'1–2 jogadores',color:'#8a7648'},
+  {id:'blackjack',name:'21',category:'Jogos Clássicos',subtitle:'Blackjack com fichas fictícias',players:'1 jogador',color:'#1d7a5f'},
+  {id:'poker',name:'Poker',category:'Jogos Clássicos',subtitle:'Texas Hold’em · em construção',players:'Em construção',color:'#a62b45'},
+  {id:'sinuca',name:'Sinuca',category:'Jogos Clássicos',subtitle:'Bola 8 na mesa verde clássica',players:'1 jogador · CPU',color:'#0e5c3c'},
   {id:'pinball',name:'Neon Pinball',category:'Fliperama',subtitle:'Luzes, reflexos e pontos',players:'1 jogador',color:'#a34fa8'},
   {id:'racing',name:'Turbo Run',category:'Fliperama',subtitle:'Velocidade sem limites',players:'1 jogador',color:'#b05d40'},
   {id:'basket',name:'Street Basket',category:'Fliperama',subtitle:'Acerte a cesta',players:'1 jogador',color:'#ac7036'},
-  {id:'snake',name:'Snake',category:'Jogos Clássicos',subtitle:'A cobrinha clássica das maçãs',players:'1 jogador',color:'#308a72'},
+  {id:'snake',name:'Snake',category:'Jogos Clássicos',subtitle:'Serpente dourada, maçãs e recorde',players:'1 jogador',color:'#308a72'},
   {id:'naval',name:'Batalha Naval',category:'Jogos Clássicos',subtitle:'Afunde a frota da CPU',players:'1 jogador',color:'#0e4d64'},
   {id:'tetris',name:'Tetris',category:'Jogos Clássicos',subtitle:'Encaixe e complete linhas',players:'1 jogador',color:'#5688b5'},
   {id:'space',name:'Space Attack',category:'Retrô',subtitle:'Defenda a galáxia',players:'1 jogador',color:'#7363b8'},
@@ -38,35 +38,44 @@ const nav: {id: Section; label: string; icon: typeof House}[] = [
   {id:'loja',label:'Markys Store',icon:ShoppingBag},{id:'inventario',label:'Inventário',icon:Backpack},
   {id:'perfil',label:'Meu perfil',icon:CircleUserRound},
 ];
-const products = [
-  {id:'dragao',name:'Imperador Dragão',type:'Avatar lendário',coins:1500,brl:'R$ 9,90'},
-  {id:'moldura',name:'Moldura Cósmica',type:'Moldura épica',coins:800,brl:'R$ 4,90'},
-  {id:'tabuleiro',name:'Tabuleiro Imperial',type:'Tema lendário',coins:2500,brl:'R$ 14,90'},
-  {id:'ninja',name:'Cyber Ninja',type:'Avatar raro',coins:500,brl:'R$ 2,90'},
+// Loja ainda em construção: só as áreas futuras por jogo, sem produto,
+// preço ou raridade inventados. Item só entra aqui quando existir de verdade.
+const storeAreas = [
+  {id:'chess',name:'Xadrez',slots:'Temas · Peças · Tabuleiros · Emblemas'},
+  {id:'checkers',name:'Damas',slots:'Temas · Pedras · Tabuleiros · Emblemas'},
+  {id:'domino',name:'Dominó',slots:'Temas · Mesas · Pedras · Versos'},
+  {id:'velha',name:'Jogo da Velha',slots:'Temas · Marcas · Tabuleiros'},
+  {id:'blackjack',name:'21',slots:'Temas · Baralhos · Fichas · Mesas'},
+  {id:'poker',name:'Poker',slots:'Temas · Baralhos · Fichas · Mesas · Acessórios'},
+  {id:'sinuca',name:'Sinuca',slots:'Temas · Mesas · Feltros · Tacos · Bolas'},
+  {id:'snake',name:'Snake',slots:'Temas · Serpentes · Campos · Comidas'},
+  {id:'naval',name:'Batalha Naval',slots:'Temas · Mares · Navios · Explosões'},
+  {id:'tetris',name:'Tetris',slots:'Temas · Blocos · Poços · Efeitos'},
+  {id:'geral',name:'Geral',slots:'Avatares · Molduras · Emblemas · Títulos · Fundos'},
 ];
 
 type GameDetails = { section?: Section; objective: string; how: string[]; rules: string[] };
 const gameDetails: Record<string, GameDetails> = {
   chess: { section:'xadrez',
     objective:'Dar xeque-mate no rei da CPU: deixá-lo sob ataque sem nenhum lance legal de fuga.',
-    how:['Você joga com as peças douradas e começa. Toque numa peça para ver os destinos legais e toque no destino para mover.','Na promoção, escolha a peça na janela que abre sobre o tabuleiro.','Use "Desfazer" para voltar o seu lance e a resposta da CPU. A lista lateral registra os lances em notação portuguesa.'],
+    how:['Você joga com as peças claras e começa. Toque numa peça para ver os destinos legais e toque no destino para mover.','Na promoção, escolha a peça na janela que abre sobre o tabuleiro.','Use "Desfazer" para voltar o seu lance e a resposta da CPU.'],
     rules:['Regras completas: roque, en passant e promoção com escolha.','Empate por afogamento, material insuficiente, regra dos 50 lances e repetição tripla.','Contra a CPU em 3 níveis (Fácil, Médio e Difícil), grátis.'] },
   checkers: { section:'damas',
     objective:'Capturar todas as peças da CPU ou deixá-la sem nenhum lance legal.',
     how:['Você joga com as peças claras. Toque numa peça destacada e depois na casa de destino.','Quando houver captura, só as peças que capturam ficam jogáveis.'],
-    rules:['Regras brasileiras: captura obrigatória pela maior quantidade de peças.','Captura para frente e para trás; a dama é voadora (anda e captura a qualquer distância na diagonal).','Contra a CPU em 3 níveis (Fácil, Médio e Difícil), grátis.'] },
+    rules:['Regras brasileiras: captura obrigatória pela maior quantidade de peças.','Captura para frente e para trás; a dama é voadora (anda e captura a qualquer distância na diagonal).','As peças capturadas só saem do tabuleiro no fim do lance: durante a sequência elas bloqueiam as diagonais e não podem ser capturadas duas vezes.','Contra a CPU em 3 níveis (Fácil, Médio e Difícil), grátis.'] },
   domino: { section:'domino',
-    objective:'Bater: ficar sem pedras na mão. Quem bate marca os pontos que sobraram na mão do oponente.',
+    objective:'Bater: ficar sem pedras na mão. Quem bate marca os pontos que sobraram na mão do oponente. Se travar, vence quem tiver menos pontos na mão e marca a diferença.',
     how:['Arraste a pedra destacada até a ponta da cadeia onde quer encaixar, ou toque nela; se encaixar nas duas pontas, escolha o lado.','Sem jogada, compre do monte até conseguir jogar; com o monte vazio, passe a vez.'],
-    rules:['Dominó duplo-seis contra a CPU, 7 pedras para cada um e monte para comprar.','Abre quem tem a maior carroça; sem carroça, abre a peça mais pesada.','Placar acumulado por rodadas; no fim da rodada a mão da CPU é revelada. Níveis Fácil, Médio e Difícil.'] },
+    rules:['Dominó duplo-seis contra a CPU, 7 pedras para cada um e monte para comprar.','Abre quem tem a maior carroça; sem carroça, abre a peça mais pesada.','Placar acumulado sem meta — nova partida zera. No fim da rodada a mão da CPU é revelada. Níveis Fácil, Médio e Difícil.'] },
   velha: { section:'velha',
-    objective:'Fazer três em linha — horizontal, vertical ou diagonal — antes da CPU.',
-    how:['Você joga com o X: toque numa casa vazia para marcar.','Quem começa alterna a cada rodada; o placar guarda vitórias e empates.'],
-    rules:['Contra a CPU em 3 níveis. No Difícil ela é imbatível: o melhor resultado é o empate.'] },
+    objective:'Fazer três em linha — horizontal, vertical ou diagonal — antes do adversário.',
+    how:['Contra a CPU, você joga com o X: toque numa casa vazia para marcar.','No modo 2 jogadores, duas pessoas jogam no mesmo aparelho, alternando X e O a cada toque.','Quem abre alterna a cada rodada; quando a CPU abre, ela abre de O.'],
+    rules:['Modo CPU em 3 níveis (Fácil, Médio e Difícil). No Difícil ela é imbatível: o melhor resultado é o empate.','Modo 2 jogadores local, sem CPU.'] },
   blackjack: { section:'vinteum',
     objective:'Chegar o mais perto de 21 sem estourar, com uma mão maior que a da banca.',
-    how:['Escolha a aposta em fichas fictícias da Arena e distribua as cartas.','"Pedir carta" compra outra; "Parar" encerra sua mão e a banca revela a carta virada.'],
-    rules:['Ás vale 1 ou 11; a banca compra até 17 e para. Blackjack (21 de primeira) paga 3:2.','As fichas são fictícias, só da brincadeira — sem dinheiro real. Zerou o saldo, recarrega grátis.'] },
+    how:['Escolha a aposta em fichas fictícias da Arena e distribua as cartas.','"Pedir carta" compra outra; "Parar" encerra sua mão e a banca revela a carta virada.','Total com ás valendo 11 aparece como 7/17: vale 7 ou 17, o que for melhor para a mão.'],
+    rules:['Ás vale 1 ou 11; a banca compra até 17 e para. Blackjack (21 de primeira) paga 3:2 exato — aposta de 25 paga 37,5 fichas.','Baralho novo embaralhado a cada mão. Sem dobrar, dividir ou seguro nesta versão.','As fichas são fictícias, só da brincadeira — sem dinheiro real. Abaixo de 10 fichas, recarrega 1.000 grátis.'] },
   poker: {
     objective:'Próximo jogo de cartas da Arena, em construção — ainda não está jogável.',
     how:['A mesa seguirá o clássico: jogadores ao redor da mesa oval, cartas comunitárias no centro, pote e blinds visíveis.'],
@@ -74,15 +83,15 @@ const gameDetails: Record<string, GameDetails> = {
   sinuca: { section:'sinuca',
     objective:'Encaçapar todas as bolas do seu grupo (lisas ou listradas) e só então a bola 8.',
     how:['Mire com o mouse ou o dedo sobre a mesa e clique para travar o taco; clique de novo para destravar. Com o taco travado, ajuste força e efeito sem perder a mira, e os botões de mira fina refinam o ângulo segurando.','Ajuste a força (o toque suave anda pouco, a saída abre o triângulo) e o efeito pelo ponto de contato na bola branca: alto avança, baixo puxa, lateral curva e chuta na tabela.','Aperte "Tacar". Força e efeito voltam ao padrão a cada tacada.'],
-    rules:['Bola 8 clássica contra a CPU em 3 níveis: mesa aberta até a primeira encaçapada definir os grupos.','Encaçapar do seu grupo mantém você na mesa; falta dá bola na mão ao adversário.','Simplificações: sem chamada de caçapa, a 8 na saída volta ao ponto e a bola na mão vai para qualquer lugar da mesa.'] },
+    rules:['Bola 8 clássica contra a CPU em 3 níveis. Na saída a mesa continua aberta; o grupo é definido pela primeira bola encaçapada depois da saída.','Encaçapar do seu grupo mantém você na mesa; falta dá bola na mão ao adversário, e o aviso na tela diz o motivo da falta.','Simplificações desta versão: sem chamada de caçapa, sem exigência de tabela após o contato, sem três faltas consecutivas, a 8 na saída volta ao ponto e a bola na mão vai para qualquer lugar da mesa.'] },
   snake: { section:'snake',
     objective:'Comer maçãs para crescer e pontuar, sem bater nas paredes nem no próprio corpo.',
-    how:['Setas ou WASD no teclado, deslize o dedo no campo ou use os botões de direção.','Espaço ou o botão de pausa congela a partida.'],
-    rules:['Cada maçã vale pontos e aumenta a cobrinha; a velocidade sobe a cada 50 pontos.','O recorde fica salvo neste aparelho.'] },
+    how:['Setas ou WASD no teclado, deslize o dedo no campo ou use os botões de direção.','Espaço ou o botão de pausa congela a partida; pausado, tecla de direção não retoma — só espaço ou o botão.'],
+    rules:['Cada maçã vale pontos e aumenta a serpente. Começa a 6,7 casas por segundo e acelera a cada 50 pontos.','O recorde fica salvo neste aparelho.'] },
   tetris: { section:'tetris',
     objective:'Encaixar os tetrominós e completar linhas horizontais para pontuar, sem deixar a pilha chegar ao topo.',
-    how:['Setas movem e giram a peça; seta para baixo acelera; espaço solta de uma vez; P pausa.','No celular, use os botões abaixo do poço. A sombra mostra onde a peça vai pousar e o painel mostra a próxima peça.'],
-    rules:['A velocidade sobe a cada 10 linhas (nível). Completar mais linhas de uma vez vale mais pontos.'] },
+    how:['Setas movem a peça; seta para cima ou X gira, Z gira ao contrário; seta para baixo acelera; espaço solta de uma vez; P pausa.','No celular, use os botões abaixo do poço. A sombra mostra onde a peça vai pousar e a caixa Próxima mostra a peça seguinte.'],
+    rules:['A velocidade sobe a cada 10 linhas (nível). Completar mais linhas de uma vez vale mais pontos.','Peça pousada tem um instante para ajustar antes de travar (lock delay); pausado, tecla de movimento não retoma a partida.'] },
   naval: { section:'naval',
     objective:'Afunde os cinco navios da CPU antes que ela afunde a sua frota.',
     how:['Posicione a frota: arraste o navio até o tabuleiro ou selecione e toque na casa. O botão Girar (ou a tecla R) alterna horizontal/vertical; verde cabe, vermelho não. Toque num navio já posicionado para reposicionar, ou use Aleatório.','Na batalha, toque numa casa do tabuleiro inimigo para atirar. Água passa a vez; acerto joga de novo.'],
@@ -132,8 +141,8 @@ export default function App(){
     {section!=='damas'&&section!=='domino'&&section!=='xadrez'&&section!=='velha'&&section!=='vinteum'&&section!=='sinuca'&&section!=='snake'&&section!=='tetris'&&section!=='naval'&&<div className="heading-row"><div><span className="eyebrow subdued">{section==='inicio'?'ESCOLHA SUA PRÓXIMA AVENTURA':'MARKYS ARENA GAMES'}</span><h2>{section==='inicio'?'Jogos em destaque':sectionTitle[section]}</h2></div>{section==='inicio'&&<button className="text-link" onClick={()=>change('jogos')}>Ver todos <ArrowRight size={17}/></button>}{inCatalog&&<button className={onlyFavorites?'fav-filter active':'fav-filter'} aria-pressed={onlyFavorites} onClick={()=>setOnlyFavorites(v=>!v)}><Heart size={16} fill={onlyFavorites?'#d9b66d':'none'}/> Só favoritos{favorites.length>0?' ('+favorites.length+')':''}</button>}</div>}
     {(section==='inicio'||section==='jogos'||section in categorySections)&&<div className="games-grid">{(section==='inicio'?filtered.slice(0,8):filtered).map(renderGame)}{filtered.length===0&&<p className="empty">{onlyFavorites&&favorites.length===0?'Você ainda não tem favoritos. Toque no coração de um jogo para ele aparecer aqui.':onlyFavorites?'Nenhum favorito encontrado nesta lista.':'Nenhum jogo encontrado para a busca.'}</p>}</div>}
     {section==='inicio'&&<><div className="heading-row"><div><span className="eyebrow subdued">NOVIDADES NA ARENA</span><h2>Recentemente adicionados</h2></div></div><div className="home-row">{[...games].reverse().slice(0,6).map(renderGame)}</div><div className="heading-row"><div><span className="eyebrow subdued">FEITO PRA VOCÊ</span><h2>Recomendado para você</h2></div></div><div className="home-row">{(favorites.length>0?games.filter(g=>!favorites.includes(g.id)&&games.some(f=>favorites.includes(f.id)&&f.category===g.category)):games.slice(4)).slice(0,6).map(renderGame)}</div></>}
-    {section==='inicio'&&<section className="promo"><div><span className="eyebrow">SEU ESTILO, SUAS REGRAS</span><h2>Deixe sua marca na arena.</h2><p>Avatares, molduras, tabuleiros e efeitos especiais. Compre com reais ou conquiste MARKYS COINS jogando. Seus itens são permanentes.</p><button className="primary" onClick={()=>change('loja')}><ShoppingBag size={17}/> Conhecer a loja</button></div><div className="promo-art"><Crown size={100}/></div></section>}
-    {section==='loja'&&<><div className="callout"><Coins size={24}/><div><b>Personalização é opcional.</b><p>Itens permanentes por dinheiro ou MARKYS COINS. As compras serão habilitadas após integrar pagamentos e inventário seguro.</p></div></div><div className="products">{products.map(p=><article className="product" key={p.name}><div className="product-icon"><ProductIcon id={p.id}/></div><small>{p.type}</small><h3>{p.name}</h3><div className="price"><Coins size={17}/>{p.coins.toLocaleString('pt-BR')} MC <span>ou {p.brl}</span></div><button className="secondary" onClick={()=>coming('Compras de itens')}>Em breve <LockKeyhole size={16}/></button></article>)}</div></>}
+    {section==='inicio'&&<section className="promo"><div><span className="eyebrow">SEU ESTILO, SUAS REGRAS</span><h2>Deixe sua marca na arena.</h2><p>A loja de temas está em construção, dividida por área de cada jogo. Tema é só visual, sem vantagem — o clássico de cada jogo continua grátis e completo.</p><button className="primary" onClick={()=>change('loja')}><ShoppingBag size={17}/> Conhecer a loja</button></div><div className="promo-art"><Crown size={100}/></div></section>}
+    {section==='loja'&&<><div className="callout"><Coins size={24}/><div><b>A loja ainda está em construção.</b><p>Nenhum item está à venda por enquanto. Quando abrir, será dividida por área de cada jogo, com temas só visuais — sem vantagem para quem compra — e o clássico de cada jogo sempre grátis.</p></div></div><div className="products">{storeAreas.map(a=><article className="product store-area" key={a.id}><div className="product-icon">{a.id==='geral'?<Crown size={72}/>:<GameCover id={a.id} name={a.name}/>}</div><small>Área em construção</small><h3>{a.name}</h3><p className="store-area-slots">{a.slots}</p><span className="store-area-tag"><LockKeyhole size={14}/> Em construção</span></article>)}</div></>}
     {section==='online'&&<div className="state-card"><Swords size={55}/><h3>Arena Online em preparação</h3><p>Partidas multiplayer, salas privadas e convites chegarão em uma próxima etapa. Nenhuma partida online está ativa nesta versão.</p><button className="primary" onClick={()=>change('jogos')}>Explorar catálogo</button></div>}
     {section==='ranking'&&<div className="state-card"><Trophy size={55}/><h3>Seja uma lenda da arena</h3><p>Rankings e conquistas serão ativados quando as primeiras partidas e contas de jogadores estiverem disponíveis.</p></div>}
     {section==='amigos'&&<div className="state-card"><Users size={55}/><h3>Desafie seus amigos</h3><p>Estamos preparando perfis, convites por link e listas de amigos.</p><button className="secondary" onClick={()=>shareArena(showToast)}><Share2 size={17}/> Compartilhar a Arena</button></div>}
