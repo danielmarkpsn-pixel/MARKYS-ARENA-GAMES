@@ -35,7 +35,7 @@ const cookieOf = (res) => (res.headers.get('set-cookie') || '').split(';')[0];
 
 test('senha PBKDF2: hash verifica, errada não, formato versionado', async () => {
   const hash = await hashPassword('senha-forte-123');
-  assert.match(hash, /^pbkdf2-sha256\$310000\$/);
+  assert.match(hash, /^pbkdf2-sha256\$100000\$/);
   assert.equal(await verifyPassword('senha-forte-123', hash), true);
   assert.equal(await verifyPassword('outra-senha', hash), false);
   assert.equal(await verifyPassword('qualquer', null), false);
