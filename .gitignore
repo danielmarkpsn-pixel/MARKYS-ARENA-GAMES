@@ -6,3 +6,7 @@ dist/
 .wrangler/
 *.log
 *.tsbuildinfo
+
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
