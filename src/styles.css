@@ -1816,3 +1816,27 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
   box-shadow: 0 10px 28px #00000090;
   animation: toast-in .25s ease-out;
 }
+
+/* Login / conta */
+.avatar-initial { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: linear-gradient(160deg, #f0d48a, #b48b40); color: #171106; font-weight: 800; font-size: 14px; flex: none; }
+.avatar-initial.big { width: 76px; height: 76px; font-size: 36px; margin: 0 auto 10px; border: 2px solid var(--gold-border); }
+.user-chip { gap: 8px; max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.auth-modal { max-width: 430px; text-align: left; }
+.auth-modal .eyebrow { justify-content: flex-start; }
+.auth-modal h2 { margin: 8px 0 4px; }
+.auth-intro { margin: 0 0 16px; }
+.auth-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 5px; border: 1px solid var(--gold-border-soft); border-radius: 12px; margin-bottom: 16px; }
+.auth-tabs button { display: flex; align-items: center; justify-content: center; gap: 7px; padding: 9px; border: 0; border-radius: 8px; background: transparent; color: var(--text-soft); font: inherit; font-weight: 700; cursor: pointer; }
+.auth-tabs button.active { background: linear-gradient(160deg, #f0d48a, #c39a4b); color: #171106; }
+.auth-form { display: grid; gap: 13px; }
+.auth-form label { display: grid; gap: 6px; font-size: 13px; font-weight: 700; color: var(--text-soft); }
+.auth-form input { width: 100%; box-sizing: border-box; padding: 12px 13px; border-radius: 10px; border: 1px solid var(--gold-border-soft); background: #0d0d0f; color: #fff; font: inherit; }
+.auth-form input:focus { outline: 2px solid #d9b66d88; border-color: #d9b66d; }
+.auth-error { margin: 0; padding: 10px 12px; border-radius: 10px; background: #5a1616; color: #ffd7d7 !important; font-size: 13px; }
+.auth-submit { width: 100%; justify-content: center; padding: 13px; }
+.auth-divider { display: flex; align-items: center; gap: 12px; margin: 18px 0 14px; color: var(--text-soft); font-size: 12px; }
+.auth-divider::before, .auth-divider::after { content: ''; flex: 1; height: 1px; background: var(--gold-border-soft); }
+.auth-google { width: 100%; justify-content: center; gap: 10px; padding: 12px; text-decoration: none; box-sizing: border-box; }
+.auth-google:disabled { opacity: .55; cursor: not-allowed; }
+.google-g { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #fff; color: #171106; font-weight: 900; font-family: Arial, sans-serif; }
+.profile-card p { margin: 6px 0; }
