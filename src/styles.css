@@ -2043,17 +2043,3 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
 @media (max-width: 560px) {
   .emulador-requirements dl > div { grid-template-columns: 1fr; gap: 2px; }
 }
-.game-cover-typo {
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 10px; background: radial-gradient(circle at 50% 38%, #2a2110 0%, #000 68%);
-  border: 1px solid var(--gold-border-soft); box-sizing: border-box; padding: 18px;
-}
-.game-cover-typo-emblem {
-  font-family: Oxanium, sans-serif; font-weight: 800; font-size: clamp(44px, 7vw, 76px);
-  line-height: 1; color: var(--gold); letter-spacing: 2px;
-  text-shadow: 0 0 24px #d9b66d55;
-}
-.game-cover-typo-name {
-  font-family: Oxanium, sans-serif; font-weight: 700; font-size: clamp(13px, 2vw, 19px);
-  letter-spacing: 3px; color: #fff; text-align: center;
-}

@@ -38,7 +38,6 @@ const games: Game[] = [
   {id:'snake',name:'Snake',category:'Jogos Clássicos',subtitle:'Serpente, maçãs e recorde',players:'1–2 jogadores · duelo online',color:'#308a72'},
   {id:'naval',name:'Batalha Naval',category:'Jogos Clássicos',subtitle:'Afunde a frota inimiga',players:'1–2 jogadores · CPU + online',color:'#0e4d64'},
   {id:'tetris',name:'Tetris',category:'Jogos Clássicos',subtitle:'Encaixe e complete linhas',players:'1–2 jogadores · duelo online',color:'#5688b5'},
-  {id:'space',name:'Space Attack',category:'Retrô',subtitle:'Defenda a galáxia',players:'1 jogador',color:'#7363b8'},
   // Emuladores retrô: um card por sistema, gerado da mesma config da tela
   // (exigências de BIOS/formato/peso moram em emuladorConfig.ts).
   ...EMULATOR_SYSTEMS.filter(sys=>sys.id!=='arcade').map(sys=>({
