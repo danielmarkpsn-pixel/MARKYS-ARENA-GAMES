@@ -15,11 +15,11 @@ baixa nada dela; pra ele o emulador segue "traga sua ROM" local.
   "Public access" nem domínio público nele). Binding `ROMS` no
   `wrangler.jsonc`, produção e previews.
 - **API** (`worker/emulador.js`), autenticada e **somente `is_admin=1`**:
-  - `GET /api/emulador/roms` — lista os `.zip` da raiz do bucket
+  - `GET /api/emulador/roms` — lista a pasta exclusiva do sistema (ver estrutura abaixo)
     (nome/tamanho).
   - `GET /api/emulador/roms/:nome` — entrega o arquivo em stream
     (`application/zip`, `cache-control: private, no-store`). Nome validado
-    como basename `.zip` simples; traversal (`../`, `%2f`, subpasta) = 404.
+    sem limitador de formato/tamanho; traversal (`../`, `%2f`, subpasta) = 404.
   - Deslogado = 401, jogador comum = 403 genérico. Sem URL pública nem
     presigned em nenhum passo.
 - **Tela**: admin vê a seção "Minha biblioteca privada" no emulador;
@@ -68,7 +68,7 @@ painel. Jogadores comuns nunca enxergam essa lista.
 
 ## Regras do arquivo (validadas antes de ler)
 
-- Só `.zip`, até 256 MB, não vazio (`checkRomFile`).
+- **Sem limitador** de formato/tamanho (`checkRomFile`): `.zip` é o recomendado no Arcade; fora do recomendado a tela avisa e tenta mesmo assim. Arquivo gigante ocupa memória e pode travar o aparelho.
 - O nome do arquivo importa em arcade: manter o nome do set
   (`mslug.zip`, `kof98.zip`, `sf2.zip`). Ele vira o `EJS_gameName`.
 - Jogos Neo Geo pedem também a BIOS `neogeo.zip`; sem ela o core não abre.
@@ -103,21 +103,21 @@ painel. Jogadores comuns nunca enxergam essa lista.
 ## Emuladores Retrô (seção Retrô)
 
 Um card por sistema definido por dan, mesmo desenho do Arcade: ROM local do
-jogador (blob, sem upload), biblioteca privada só-admin filtrada por sistema
+jogador (blob, sem upload), pasta exclusiva pessoal só-admin por sistema
 e **exigências visíveis na tela e nos Detalhes** (BIOS, formatos, tamanho,
 peso/performance, aparelho recomendado e controles — fonte única em
 `src/games/emuladorConfig.ts`, `EMULATOR_SYSTEMS`).
 
-| Sistema | Core EmulatorJS | Formatos | Teto | BIOS | Peso |
+| Sistema | Core EmulatorJS | Formatos recomendados | BIOS | Peso |
 |---|---|---|---|---|---|
-| PlayStation (PS1) | `psx` | .zip .iso .bin .cue .chd .pbp | 1 GB | Recomendada (ex.: `scph5501.bin`); core tem BIOS interna, alguns jogos só abrem/rodam bem com a real. Botão "BIOS (opcional)" local, sem upload | Pesado; PC/celular forte |
-| Super Nintendo | `snes` | .zip .smc .sfc | 64 MB | Nenhuma | Leve |
-| Mega Drive | `segaMD` | .zip .md .gen .smd .bin | 64 MB | Nenhuma | Leve |
-| Nintendo 64 | `n64` | .zip .n64 .z64 .v64 | 128 MB | Nenhuma | Pesado; PC recomendado |
-| Master System | `segaMS` | .zip .sms | 32 MB | Nenhuma | Muito leve |
-| Game Boy Advance / Color | `gba` / `gb` | .zip .gba .gb .gbc | 64 MB | Nenhuma | Leve |
-| Nintendo (NES) | `nes` | .zip .nes | 32 MB | Nenhuma | Muito leve |
-| Dreamcast | `dreamcast` (flycast) | .zip .cdi .gdi .chd .cue | 1 GB | **Obrigatória** (`dc_boot.bin` + `dc_flash.bin`), quando houver core | Muito pesado — **sem core hoje** |
+| PlayStation (PS1) | `psx` | .zip .iso .bin .cue .chd .pbp | Recomendada (ex.: `scph5501.bin`); core tem BIOS interna, alguns jogos só abrem/rodam bem com a real. Botão "BIOS (opcional)" local, sem upload | Pesado; PC/celular forte |
+| Super Nintendo | `snes` | .zip .smc .sfc | Nenhuma | Leve |
+| Mega Drive | `segaMD` | .zip .md .gen .smd .bin | Nenhuma | Leve |
+| Nintendo 64 | `n64` | .zip .n64 .z64 .v64 | Nenhuma | Pesado; PC recomendado |
+| Master System | `segaMS` | .zip .sms | Nenhuma | Muito leve |
+| Game Boy Advance / Color | `gba` / `gb` | .zip .gba .gb .gbc | Nenhuma | Leve |
+| Nintendo (NES) | `nes` | .zip .nes | Nenhuma | Muito leve |
+| Dreamcast | `dreamcast` (flycast) | .zip .cdi .gdi .chd .cue | **Obrigatória** (`dc_boot.bin` + `dc_flash.bin`), quando houver core | Muito pesado — **sem core hoje** |
 
 - **Dreamcast ainda não joga**: conferido em 2026-12-17, o CDN oficial do
   EmulatorJS (stable, `data/cores/`) não tem core de Dreamcast/Flycast.
@@ -136,19 +136,60 @@ peso/performance, aparelho recomendado e controles — fonte única em
   removidos; favorito antigo com id `space` é filtrado na carga
   (`loadFavorites` só mantém ids que existem no catálogo).
 
-### Biblioteca privada por sistema
+### Pasta exclusiva pessoal por sistema (estrutura exata)
 
-Mesmo bucket `markys-arena-roms`, subpasta por sistema: `psx/`, `snes/`,
-`megadrive/`, `n64/`, `mastersystem/`, `gameboy/`, `nes/`, `dreamcast/`
-(Arcade continua na raiz). API só-admin:
+Bucket privado `markys-arena-roms`, **sem limitador de arquivos** — dan sobe
+as pastas inteiras pelo painel da Cloudflare. Estrutura:
 
-- `GET /api/emulador/roms?system=psx` — lista só a pasta/extensões do sistema.
-- `GET /api/emulador/roms/psx/<nome>` — entrega o arquivo (stream, cache
-  privado). Arcade segue `GET /api/emulador/roms/<nome>.zip`.
-- Sistema fora da lista, extensão errada, subpasta extra e traversal = 404;
-  jogador comum = 403, deslogado = 401, como antes.
-- BIOS do PS1 na pasta `psx/` (ex.: `scph5501.bin`) aparece marcada como
-  BIOS, com botão "Usar BIOS" pro admin.
+```
+arcade/ROMS/        arcade/BIOS/        arcade/SAVES/        arcade/COVERS/
+psx/ROMS/           psx/BIOS/           psx/SAVES/           psx/COVERS/
+snes/ROMS/          snes/BIOS/          snes/SAVES/          snes/COVERS/
+megadrive/ROMS/     megadrive/BIOS/     megadrive/SAVES/     megadrive/COVERS/
+n64/ROMS/           n64/BIOS/           n64/SAVES/           n64/COVERS/
+mastersystem/ROMS/  mastersystem/BIOS/  mastersystem/SAVES/  mastersystem/COVERS/
+gameboy/ROMS/       gameboy/BIOS/       gameboy/SAVES/       gameboy/COVERS/
+nes/ROMS/           nes/BIOS/           nes/SAVES/           nes/COVERS/
+dreamcast/ROMS/     dreamcast/BIOS/     dreamcast/SAVES/     dreamcast/COVERS/
+```
 
-Pra subir: painel Cloudflare → R2 → `markys-arena-roms` → criar/entrar na
-pasta do sistema (ex.: `psx/`) → Upload. Não ligar acesso público.
+- **ROMS**: qualquer arquivo, qualquer tamanho. Nome do set importa no
+  Arcade (`mslug.zip`); nos retrô, o nome que quiser.
+- **BIOS**: `neogeo.zip` (Arcade/Neo Geo), `scph5501.bin` etc. (PS1),
+  `dc_boot.bin` + `dc_flash.bin` (Dreamcast, quando houver core). Na tela,
+  botão "Usar BIOS" aplica como BIOS do emulador.
+- **SAVES**: listados na tela do admin, com botão Baixar.
+- **COVERS**: imagem (`.png .jpg .jpeg .webp .gif .avif`) com o **mesmo nome
+  base da ROM** — ex.: `ROMS/mslug.zip` + `COVERS/mslug.png` — aparece no
+  card da ROM automaticamente.
+- **Compatibilidade**: arquivo antigo na raiz (Arcade) ou direto em
+  `<sistema>/` (retrô) continua listado; se o mesmo nome já estiver na pasta
+  nova, a nova vence e não duplica. BIOS conhecida no legado cai na seção
+  BIOS sozinha.
+- **Como subir**: painel Cloudflare → R2 → `markys-arena-roms` → criar as
+  pastas (`arcade/ROMS` etc.) → Upload dos arquivos/pastas. Não ligar
+  acesso público nem domínio público no bucket.
+- API só-admin: `GET /api/emulador/roms?system=<id>` lista
+  `{roms (com cover casada), bios, saves, covers}`;
+  `GET /api/emulador/arquivo?system=<id>&path=<sistema>/ROMS/<nome>` entrega
+  em stream privado. Rotas legadas `/roms/<nome>` e `/roms/<sistema>/<nome>`
+  seguem valendo. Jogador comum = 403, deslogado = 401, traversal/fora da
+  estrutura = 404. Validação só de segurança, sem limitador.
+
+## Tela 16:9, menu lateral e controles
+
+- Player em palco **16:9 responsivo** com moldura preto/dourado da casa;
+  jogo 4:3 **não distorce** (o EmulatorJS mantém a proporção, laterais na
+  moldura). Tela cheia pelo menu lateral ou topo.
+- **Menu lateral** em cada emulador: core (quando há mais de um), escolher/
+  trocar ROM, selecionar/remover BIOS, tela cheia, salvar/carregar estado,
+  fechar ROM, exigências do sistema.
+- **Controles remapeáveis**: teclado por ação (direções, A/B/X/Y, L/R/L2/R2,
+  Select, Start), salvo no aparelho por sistema
+  (`localStorage arena-emulador-controles-<sistema>`) e aplicado via
+  `EJS_defaultControls` ao (re)abrir a ROM. Gamepad USB/Bluetooth e botões
+  de toque são do próprio EmulatorJS (botão de controle na barra dele).
+- Salvar/carregar estado do menu lateral aciona o botão correspondente da
+  barra do EmulatorJS; se não encontrar, a tela avisa pra usar a barra dele.
+  Estados/saves ficam no aparelho (IndexedDB), separados por ROM — a pasta
+  SAVES do bucket é arquivo guardado/baixável, não sincroniza sozinha.

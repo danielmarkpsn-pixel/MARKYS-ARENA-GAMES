@@ -1,50 +1,94 @@
-// MARKYS ARENA GAMES — biblioteca privada de ROMs do dono (R2).
+// MARKYS ARENA GAMES — pasta exclusiva pessoal do dono (R2, só admin).
 //
-// O bucket markys-arena-roms é PRIVADO (sem acesso público, sem URL
-// presigned): o único caminho até um arquivo é esta API, e ela só responde
-// para a conta com is_admin=1 (o dan). Jogador comum nem lista nem baixa —
-// pra ele os emuladores seguem "traga sua ROM" local. O arquivo entregue
-// vira blob no navegador do admin e roda no EmulatorJS como ROM local.
+// Bucket markys-arena-roms PRIVADO (sem acesso público/presigned): único
+// caminho é esta API, só pra conta is_admin=1 (dan). Jogador comum nem lista
+// nem baixa; pra ele os emuladores seguem "traga sua ROM" local.
 //
-// Organização no bucket: Arcade na raiz (.zip, como já estava); cada sistema
-// retrô na sua subpasta (psx/, snes/, megadrive/, n64/, mastersystem/,
-// gameboy/, nes/, dreamcast/), filtrado pelas extensões daquele sistema.
-// Traversal continua barrado: sistema é da lista fechada e o nome é basename
-// simples com extensão aceita — barra, "..", "%" e subpasta extra = 404.
+// Estrutura por sistema (ele sobe pastas inteiras pelo Cloudflare):
+//   arcade/ROMS|BIOS|SAVES|COVERS, psx/..., snes/..., megadrive/...,
+//   n64/..., mastersystem/..., gameboy/..., nes/..., dreamcast/...
+// Compatibilidade com o que já existia: Arcade na raiz e retrô direto em
+// <sistema>/<arquivo> continuam listados/baixáveis (legado), sem duplicar
+// quando o mesmo nome já está na pasta nova.
+//
+// Sem limitador de arquivos: qualquer nome/formato/tamanho na biblioteca.
+// Validação só de segurança: caminho dentro da estrutura conhecida, basename
+// simples, sem traversal ("..", barra extra, "%", controle) = 404.
 import { json, userFromSession } from './auth.js';
 
-// Espelho de src/games/emuladorConfig.ts (worker não importa TS): pasta e
-// extensões aceitas por sistema. Mudou lá, muda aqui — teste confere a API.
+export const LIBRARY_KINDS = ['ROMS', 'BIOS', 'SAVES', 'COVERS'];
+
+// Pasta de cada sistema + nomes de BIOS conhecidos (pra classificar legado).
 export const LIBRARY_SYSTEMS = {
-  arcade: { folder: '', extensions: ['zip'] },
-  psx: { folder: 'psx', extensions: ['zip', 'iso', 'bin', 'cue', 'chd', 'pbp'] },
-  snes: { folder: 'snes', extensions: ['zip', 'smc', 'sfc'] },
-  megadrive: { folder: 'megadrive', extensions: ['zip', 'md', 'gen', 'smd', 'bin'] },
-  n64: { folder: 'n64', extensions: ['zip', 'n64', 'z64', 'v64'] },
-  mastersystem: { folder: 'mastersystem', extensions: ['zip', 'sms'] },
-  gameboy: { folder: 'gameboy', extensions: ['zip', 'gba', 'gb', 'gbc'] },
-  nes: { folder: 'nes', extensions: ['zip', 'nes'] },
-  dreamcast: { folder: 'dreamcast', extensions: ['zip', 'cdi', 'gdi', 'chd', 'cue'] },
+  arcade: { folder: 'arcade', biosNames: ['neogeo.zip'] },
+  psx: { folder: 'psx', biosNames: ['scph1001.bin', 'scph5500.bin', 'scph5501.bin', 'scph5502.bin', 'scph7001.bin', 'scph7502.bin', 'scph1000.bin'] },
+  snes: { folder: 'snes', biosNames: [] },
+  megadrive: { folder: 'megadrive', biosNames: [] },
+  n64: { folder: 'n64', biosNames: [] },
+  mastersystem: { folder: 'mastersystem', biosNames: [] },
+  gameboy: { folder: 'gameboy', biosNames: [] },
+  nes: { folder: 'nes', biosNames: [] },
+  dreamcast: { folder: 'dreamcast', biosNames: ['dc_boot.bin', 'dc_flash.bin'] },
 };
 
-const BASE_NAME = /^[A-Za-z0-9][A-Za-z0-9._ ()-]*$/;
+const COVER_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'avif'];
 
+// Basename seguro, qualquer formato: sem barra, sem "..", sem "%", sem
+// controle, sem começar com ponto. Acento/espaço/parêntese valem.
+export function validFileName(name) {
+  if (typeof name !== 'string') return false;
+  if (name.length < 1 || name.length > 255) return false;
+  if (name.startsWith('.') || name.includes('..')) return false;
+  if (/[/\\%\u0000-\u001f\u007f]/.test(name)) return false;
+  return name.trim().length > 0;
+}
+
+// Compat: nome de ROM válido = basename seguro (sem limitador de extensão).
 export function validRomName(name, systemId = 'arcade') {
-  const system = LIBRARY_SYSTEMS[systemId];
-  if (!system || typeof name !== 'string') return false;
-  if (name.length < 5 || name.length > 160) return false;
-  if (name.includes('..') || name.includes('/') || name.includes('\\') || name.includes('%')) return false;
-  if (!BASE_NAME.test(name)) return false;
+  return Boolean(LIBRARY_SYSTEMS[systemId]) && validFileName(name);
+}
+
+function baseNameOf(name) {
   const dot = name.lastIndexOf('.');
-  if (dot <= 0) return false;
-  return system.extensions.includes(name.slice(dot + 1).toLowerCase());
+  return (dot > 0 ? name.slice(0, dot) : name).toLowerCase();
+}
+function extensionOf(name) {
+  const dot = name.lastIndexOf('.');
+  return dot > 0 ? name.slice(dot + 1).toLowerCase() : '';
+}
+
+// Caminho válido dentro da estrutura do sistema:
+// <folder>/<KIND>/<nome> (novo) ou legado: raiz (arcade) / <folder>/<nome>.
+export function parseLibraryPath(path, systemId) {
+  const system = LIBRARY_SYSTEMS[systemId];
+  if (!system || typeof path !== 'string' || path.includes('%') || path.includes('\\')) return null;
+  const parts = path.split('/');
+  if (parts.some(p => p === '' || p === '.' || p === '..')) return null;
+  if (parts.length === 3 && parts[0] === system.folder && LIBRARY_KINDS.includes(parts[1]) && validFileName(parts[2])) {
+    return { kind: parts[1], name: parts[2], path, legacy: false };
+  }
+  if (systemId === 'arcade' && parts.length === 1 && validFileName(parts[0])) {
+    return { kind: legacyKind(system, parts[0]), name: parts[0], path, legacy: true };
+  }
+  if (systemId !== 'arcade' && parts.length === 2 && parts[0] === system.folder
+      && !LIBRARY_KINDS.includes(parts[1]) && validFileName(parts[1])) {
+    return { kind: legacyKind(system, parts[1]), name: parts[1], path, legacy: true };
+  }
+  return null;
+}
+function legacyKind(system, name) {
+  return system.biosNames.includes(name.toLowerCase()) ? 'BIOS' : 'ROMS';
 }
 
 function contentTypeFor(name) {
-  const ext = name.slice(name.lastIndexOf('.') + 1).toLowerCase();
-  if (ext === 'zip') return 'application/zip';
-  if (ext === 'iso') return 'application/x-iso9660-image';
-  return 'application/octet-stream';
+  const ext = extensionOf(name);
+  const types = {
+    zip: 'application/zip', iso: 'application/x-iso9660-image',
+    png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg',
+    webp: 'image/webp', gif: 'image/gif', avif: 'image/avif',
+    txt: 'text/plain; charset=utf-8', json: 'application/json',
+  };
+  return types[ext] ?? 'application/octet-stream';
 }
 
 async function requireAdmin(request, env) {
@@ -56,36 +100,69 @@ async function requireAdmin(request, env) {
   return { user };
 }
 
-async function listRoms(env, systemId) {
-  const system = LIBRARY_SYSTEMS[systemId];
-  const prefix = system.folder ? system.folder + '/' : '';
-  const roms = [];
+async function listPrefix(env, prefix) {
+  const objects = [];
   let cursor;
   do {
     const page = await env.ROMS.list({ limit: 1000, cursor, prefix: prefix || undefined });
-    for (const object of page.objects ?? []) {
-      if (!object.key.startsWith(prefix)) continue;
-      const name = object.key.slice(prefix.length);
-      // Arcade é a raiz: arquivo em subpasta de outro sistema não entra.
-      if (!validRomName(name, systemId)) continue;
-      roms.push({ name, size: object.size ?? 0, system: systemId });
-    }
+    objects.push(...(page.objects ?? []));
     cursor = page.truncated ? page.cursor : undefined;
   } while (cursor);
-  roms.sort((a, b) => a.name.localeCompare(b.name));
-  return json(200, { roms, system: systemId });
+  return objects;
 }
 
-async function downloadRom(env, systemId, name) {
+async function listLibrary(env, systemId) {
   const system = LIBRARY_SYSTEMS[systemId];
-  if (!system || !validRomName(name, systemId)) return json(404, { error: 'Não encontrado.' });
-  const key = (system.folder ? system.folder + '/' : '') + name;
-  const object = await env.ROMS.get(key);
+  // Novo: <folder>/... inteiro. Legado arcade: raiz (sem barra na chave).
+  const objects = await listPrefix(env, system.folder + '/');
+  if (systemId === 'arcade') {
+    for (const object of await listPrefix(env, '')) {
+      if (!object.key.includes('/')) objects.push(object);
+    }
+  }
+  const byKind = { ROMS: new Map(), BIOS: new Map(), SAVES: new Map(), COVERS: new Map() };
+  for (const object of objects) {
+    const parsed = parseLibraryPath(object.key, systemId);
+    if (!parsed) continue;
+    const entry = {
+      name: parsed.name, size: object.size ?? 0, system: systemId,
+      kind: parsed.kind, path: parsed.path, legacy: parsed.legacy,
+    };
+    const key = parsed.name.toLowerCase();
+    const existing = byKind[parsed.kind].get(key);
+    // Pasta nova vence legado com mesmo nome.
+    if (!existing || (existing.legacy && !parsed.legacy)) byKind[parsed.kind].set(key, entry);
+  }
+  const sorted = kind => [...byKind[kind].values()].sort((a, b) => a.name.localeCompare(b.name));
+  const covers = sorted('COVERS');
+  const coverByBase = new Map();
+  for (const cover of covers) {
+    if (COVER_EXTENSIONS.includes(extensionOf(cover.name)) && !coverByBase.has(baseNameOf(cover.name))) {
+      coverByBase.set(baseNameOf(cover.name), cover);
+    }
+  }
+  const roms = sorted('ROMS').map(rom => ({ ...rom, cover: coverByBase.get(baseNameOf(rom.name)) ?? null }));
+  return json(200, {
+    system: systemId,
+    folder: system.folder,
+    kinds: LIBRARY_KINDS,
+    roms,
+    bios: sorted('BIOS'),
+    saves: sorted('SAVES'),
+    covers,
+  });
+}
+
+async function downloadPath(env, systemId, path) {
+  const parsed = parseLibraryPath(path, systemId);
+  if (!parsed) return json(404, { error: 'Não encontrado.' });
+  const object = await env.ROMS.get(parsed.path);
   if (!object) return json(404, { error: 'Não encontrado.' });
+  const ascii = parsed.name.replace(/[^\x20-\x7e]/g, '_').replace(/"/g, '');
   const headers = {
-    'content-type': contentTypeFor(name),
+    'content-type': contentTypeFor(parsed.name),
     'cache-control': 'private, no-store',
-    'content-disposition': `attachment; filename="${name}"`,
+    'content-disposition': `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(parsed.name)}`,
     'x-content-type-options': 'nosniff',
   };
   if (typeof object.size === 'number') headers['content-length'] = String(object.size);
@@ -101,17 +178,24 @@ export async function handleEmulador(request, env) {
   if (path === '/api/emulador/roms') {
     const systemId = url.searchParams.get('system') || 'arcade';
     if (!LIBRARY_SYSTEMS[systemId]) return json(404, { error: 'Não encontrado.' });
-    return listRoms(env, systemId);
+    return listLibrary(env, systemId);
   }
+  // Novo: /api/emulador/arquivo?system=psx&path=psx/ROMS/jogo.iso
+  if (path === '/api/emulador/arquivo') {
+    const systemId = url.searchParams.get('system') || 'arcade';
+    const filePath = url.searchParams.get('path') || '';
+    if (!LIBRARY_SYSTEMS[systemId]) return json(404, { error: 'Não encontrado.' });
+    return downloadPath(env, systemId, filePath);
+  }
+  // Legado: /api/emulador/roms/<nome> (arcade raiz) e /roms/<sistema>/<nome>.
   if (path.startsWith('/api/emulador/roms/')) {
     let rest;
     try { rest = decodeURIComponent(path.slice('/api/emulador/roms/'.length)); }
     catch { return json(404, { error: 'Não encontrado.' }); }
-    // Formas aceitas: <nome> (arcade, raiz) ou <sistema>/<nome> (retrô).
     const parts = rest.split('/');
-    if (parts.length === 1) return downloadRom(env, 'arcade', parts[0]);
+    if (parts.length === 1) return downloadPath(env, 'arcade', parts[0]);
     if (parts.length === 2 && LIBRARY_SYSTEMS[parts[0]] && parts[0] !== 'arcade') {
-      return downloadRom(env, parts[0], parts[1]);
+      return downloadPath(env, parts[0], parts[0] + '/' + parts[1]);
     }
     return json(404, { error: 'Não encontrado.' });
   }
