@@ -8,12 +8,14 @@ inventário dos itens grátis, tudo ligado à conta.
 - **Meu perfil** (logado): avatar grande com a moldura equipada, apelido,
   título inicial **Lutador** (honesto: pontuação/títulos/ranking vêm no
   passo do ranking), bio, e-mail, membro desde, saldo MARKYS COINS.
-- **9 avatares grátis**: inicial do apelido (`padrao`) + leão, lobo,
-  águia, dragão, raposa, coruja, tigre e touro
-  (`public/avatares/*.webp`, 256×256, recortados da folha gerada).
-- **4 molduras grátis** em CSS: sem moldura, Dourada clássica, Dupla
-  dourada e Prata — aplicadas no cabeçalho, no perfil, no inventário e
-  na lista do painel admin.
+- **9 avatares grátis infantis e engraçados** (correção de dan: grátis
+  não é dourado; dourado é premium, da loja): inicial do apelido
+  (`padrao`) + leão, lobo, águia, dragão, raposa, coruja, tigre e touro
+  em cartoon colorido (`public/avatares/*.webp`, 256×256, fundo
+  azul-marinho, recortados da folha gerada).
+- **4 molduras grátis** em CSS, simples e coloridas: sem moldura, Azul,
+  Verde e Rosa — aplicadas no cabeçalho, no perfil, no inventário e na
+  lista do painel admin. Avatares/molduras dourados serão premium.
 - **Inventário**: avatares/molduras que o jogador possui (os grátis),
   equipado marcado, tocar equipa; temas dos jogos como área honesta
   "em construção".
@@ -26,12 +28,13 @@ inventário dos itens grátis, tudo ligado à conta.
 mesma origem (CSRF), atualização parcial:
 
 ```json
-{ "avatarId": "leao", "frameId": "dupla", "nickname": "DanMarkys", "bio": "Rei da sinuca" }
+{ "avatarId": "leao", "frameId": "verde", "nickname": "DanMarkys", "bio": "Rei da sinuca" }
 ```
 
 - `avatarId` só da lista grátis (`padrao` + 8 animais); id de item
   futuro/pago é recusado com 400 — equipar só o que a conta possui.
-- `frameId`: `classica`, `dupla`, `prata` ou `null` (sem moldura).
+- `frameId`: `azul`, `verde`, `rosa` ou `null` (sem moldura). Ids
+  antigos (`classica`/`dupla`/`prata`) são aceitos e gravados no novo.
 - `nickname`: mesma validação do cadastro (3–20), unicidade
   case/acento-insensível (`nickname_key`); ocupado → 409 genérico.
 - `bio`: até 80 caracteres, espaços colapsados; vazia limpa.
