@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Coins, Search, ShieldCheck, Users } from 'lucide-react';
+import { Avatar } from './Perfil';
 
 type Resumo = {
   totalContas: number;
@@ -133,7 +134,7 @@ export default function AdminPanel() {
                 <td>{u.email}</td>
                 <td>{formatDate(u.criadoEm)}</td>
                 <td><Coins size={14} /> {u.coins.toLocaleString('pt-BR')}</td>
-                <td>{u.avatarId}{u.frameId ? ` · ${u.frameId}` : ''}</td>
+                <td><span className="admin-avatar"><Avatar nickname={u.apelido} avatarId={u.avatarId} frameId={u.frameId} size="sm" /> {u.avatarId}{u.frameId ? ` · ${u.frameId}` : ''}</span></td>
                 <td>{formatDate(u.ultimaSessao)}</td>
                 <td>{u.isAdmin ? 'Sim' : '—'}</td>
               </tr>
