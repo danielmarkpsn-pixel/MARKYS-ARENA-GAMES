@@ -99,3 +99,53 @@ painel. Jogadores comuns nunca enxergam essa lista.
 - O emulador depende do CDN oficial do EmulatorJS estar no ar e do navegador
   suportar WebAssembly/WebGL. Sem conexão, não carrega — erro tratado.
 - Performance varia por aparelho/jogo; arcade pesado pode engasgar no celular.
+
+## Emuladores Retrô (seção Retrô)
+
+Um card por sistema definido por dan, mesmo desenho do Arcade: ROM local do
+jogador (blob, sem upload), biblioteca privada só-admin filtrada por sistema
+e **exigências visíveis na tela e nos Detalhes** (BIOS, formatos, tamanho,
+peso/performance, aparelho recomendado e controles — fonte única em
+`src/games/emuladorConfig.ts`, `EMULATOR_SYSTEMS`).
+
+| Sistema | Core EmulatorJS | Formatos | Teto | BIOS | Peso |
+|---|---|---|---|---|---|
+| PlayStation (PS1) | `psx` | .zip .iso .bin .cue .chd .pbp | 1 GB | Recomendada (ex.: `scph5501.bin`); core tem BIOS interna, alguns jogos só abrem/rodam bem com a real. Botão "BIOS (opcional)" local, sem upload | Pesado; PC/celular forte |
+| Super Nintendo | `snes` | .zip .smc .sfc | 64 MB | Nenhuma | Leve |
+| Mega Drive | `segaMD` | .zip .md .gen .smd .bin | 64 MB | Nenhuma | Leve |
+| Nintendo 64 | `n64` | .zip .n64 .z64 .v64 | 128 MB | Nenhuma | Pesado; PC recomendado |
+| Master System | `segaMS` | .zip .sms | 32 MB | Nenhuma | Muito leve |
+| Game Boy Advance / Color | `gba` / `gb` | .zip .gba .gb .gbc | 64 MB | Nenhuma | Leve |
+| Nintendo (NES) | `nes` | .zip .nes | 32 MB | Nenhuma | Muito leve |
+| Dreamcast | `dreamcast` (flycast) | .zip .cdi .gdi .chd .cue | 1 GB | **Obrigatória** (`dc_boot.bin` + `dc_flash.bin`), quando houver core | Muito pesado — **sem core hoje** |
+
+- **Dreamcast ainda não joga**: conferido em 2026-12-17, o CDN oficial do
+  EmulatorJS (stable, `data/cores/`) não tem core de Dreamcast/Flycast.
+  O card/tela existem com as exigências e o motivo declarados, sem fingir
+  que joga; quando o EmulatorJS publicar o core, basta marcar
+  `playable: true` no sistema.
+- **PS1 .bin + .cue** são um par: sozinho o `.cue` não tem o jogo e o `.bin`
+  pode abrir sem áudio. Preferir arquivo único (.iso/.chd/.pbp) ou .zip com
+  o par dentro. Dreamcast `.gdi` idem (aponta pras trilhas).
+- **Game Boy**: `.gba` abre no core GBA e `.gb/.gbc` no GB/Color
+  automaticamente; seletor no topo pra trocar.
+- Capas dos sistemas retrô são **tipográficas provisórias** da casa
+  (preto/dourado/branco, `src/games/covers.tsx`) até dan aprovar capas
+  geradas por sistema.
+
+### Biblioteca privada por sistema
+
+Mesmo bucket `markys-arena-roms`, subpasta por sistema: `psx/`, `snes/`,
+`megadrive/`, `n64/`, `mastersystem/`, `gameboy/`, `nes/`, `dreamcast/`
+(Arcade continua na raiz). API só-admin:
+
+- `GET /api/emulador/roms?system=psx` — lista só a pasta/extensões do sistema.
+- `GET /api/emulador/roms/psx/<nome>` — entrega o arquivo (stream, cache
+  privado). Arcade segue `GET /api/emulador/roms/<nome>.zip`.
+- Sistema fora da lista, extensão errada, subpasta extra e traversal = 404;
+  jogador comum = 403, deslogado = 401, como antes.
+- BIOS do PS1 na pasta `psx/` (ex.: `scph5501.bin`) aparece marcada como
+  BIOS, com botão "Usar BIOS" pro admin.
+
+Pra subir: painel Cloudflare → R2 → `markys-arena-roms` → criar/entrar na
+pasta do sistema (ex.: `psx/`) → Upload. Não ligar acesso público.
