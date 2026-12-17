@@ -15,19 +15,24 @@ export const AVATARS = [
   { id: 'tigre', name: 'Tigre' },
   { id: 'touro', name: 'Touro' },
 ] as const;
+// Grátis é infantil e colorido; dourado é premium, da loja (em construção).
 export const FRAMES = [
   { id: null, name: 'Sem moldura' },
-  { id: 'classica', name: 'Dourada clássica' },
-  { id: 'dupla', name: 'Dupla dourada' },
-  { id: 'prata', name: 'Prata' },
+  { id: 'azul', name: 'Azul' },
+  { id: 'verde', name: 'Verde' },
+  { id: 'rosa', name: 'Rosa' },
 ] as const;
+// Ids antigos das molduras grátis, de antes da correção de dan.
+const LEGACY_FRAMES: Record<string, string> = { classica: 'azul', dupla: 'verde', prata: 'rosa' };
+export const normalizeFrameId = (frameId: string | null) =>
+  frameId ? (LEGACY_FRAMES[frameId] ?? frameId) : null;
 
 export function Avatar({ nickname, avatarId, frameId, size = 'md' }: {
   nickname: string; avatarId: string; frameId: string | null; size?: 'sm' | 'md' | 'lg';
 }) {
   const known = AVATARS.some((a) => a.id === avatarId) && avatarId !== 'padrao';
   return (
-    <span className={`avatar-frame frame-${frameId ?? 'nenhuma'} avatar-${size}`} aria-hidden="true">
+    <span className={`avatar-frame frame-${normalizeFrameId(frameId) ?? 'nenhuma'} avatar-${size}`} aria-hidden="true">
       {known
         ? <img src={`/avatares/${avatarId}.webp`} alt="" loading="lazy" />
         : <span className="avatar-initial-fill">{nickname.trim().charAt(0).toUpperCase()}</span>}
@@ -97,13 +102,13 @@ export default function Perfil({ user, mode, onUserChange, onLogout, notify }: P
   const frameGrid = (
     <div className="perfil-grid" role="listbox" aria-label="Escolher moldura">
       {FRAMES.map((frame) => (
-        <button key={frame.id ?? 'nenhuma'} type="button" role="option" aria-selected={user.frameId === frame.id}
-          className={user.frameId === frame.id ? 'perfil-item equipped' : 'perfil-item'}
-          disabled={busy || user.frameId === frame.id}
+        <button key={frame.id ?? 'nenhuma'} type="button" role="option" aria-selected={normalizeFrameId(user.frameId) === frame.id}
+          className={normalizeFrameId(user.frameId) === frame.id ? 'perfil-item equipped' : 'perfil-item'}
+          disabled={busy || normalizeFrameId(user.frameId) === frame.id}
           onClick={() => void save({ frameId: frame.id }, frame.id ? `Moldura ${frame.name} equipada!` : 'Moldura removida.')}>
           <Avatar nickname={user.nickname} avatarId={user.avatarId} frameId={frame.id} size="md" />
           <span>{frame.name}</span>
-          {user.frameId === frame.id && <small><Check size={13} /> Equipada</small>}
+          {normalizeFrameId(user.frameId) === frame.id && <small><Check size={13} /> Equipada</small>}
         </button>
       ))}
     </div>
@@ -114,17 +119,17 @@ export default function Perfil({ user, mode, onUserChange, onLogout, notify }: P
       <div className="perfil">
         <section className="perfil-block">
           <h3><Backpack size={18} /> Meus avatares</h3>
-          <p>Os 9 avatares grátis já são seus. Toque para equipar.</p>
+          <p>Os 9 avatares grátis já são seus — bem infantis e engraçados. Toque para equipar.</p>
           {avatarGrid}
         </section>
         <section className="perfil-block">
           <h3>Minhas molduras</h3>
-          <p>As molduras grátis da casa. Toque para equipar.</p>
+          <p>Molduras grátis coloridas. Toque para equipar.</p>
           {frameGrid}
         </section>
         <section className="perfil-block">
-          <h3>Temas dos jogos</h3>
-          <p><LockKeyhole size={15} /> Em construção. Quando a loja abrir, temas comprados ficam aqui, ligados à sua conta — só visual, sem vantagem.</p>
+          <h3>Premium e temas dos jogos</h3>
+          <p><LockKeyhole size={15} /> Em construção. Avatares e molduras dourados serão itens premium da loja; quando ela abrir, o que você comprar fica aqui, ligado à sua conta — só visual, sem vantagem.</p>
         </section>
         {error && <p className="auth-error" role="alert">{error}</p>}
       </div>
@@ -149,7 +154,7 @@ export default function Perfil({ user, mode, onUserChange, onLogout, notify }: P
 
       <section className="perfil-block">
         <h3>Avatar</h3>
-        <p>9 avatares grátis, já seus. Toque para equipar — vale no cabeçalho e no perfil.</p>
+        <p>9 avatares grátis infantis e engraçados, já seus. Toque para equipar — vale no cabeçalho e no perfil.</p>
         {avatarGrid}
       </section>
 

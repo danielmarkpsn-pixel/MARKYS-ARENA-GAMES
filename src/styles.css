@@ -1881,15 +1881,15 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
 .avatar-sm { width: 28px; height: 28px; }
 .avatar-md { width: 72px; height: 72px; }
 .avatar-lg { width: 128px; height: 128px; }
-.avatar-initial-fill { display: grid; place-items: center; width: 100%; height: 100%; background: linear-gradient(160deg, #f0d48a, #b48b40); color: #171106; font-weight: 800; }
+.avatar-initial-fill { display: grid; place-items: center; width: 100%; height: 100%; background: linear-gradient(160deg, #3b82f6, #1e3a8a); color: #fff; font-weight: 800; }
 .avatar-sm .avatar-initial-fill { font-size: 14px; }
 .avatar-md .avatar-initial-fill { font-size: 30px; }
 .avatar-lg .avatar-initial-fill { font-size: 54px; }
 .frame-nenhuma { border: 2px solid #ffffff22; }
-.frame-classica { border: 3px solid #d9b66d; box-shadow: 0 0 0 2px #0d0d0f, 0 0 14px #d9b66d55; }
-.frame-dupla { border: 3px solid #f0d48a; outline: 2px solid #8a6d2f; outline-offset: 3px; box-shadow: 0 0 16px #d9b66d44; }
-.frame-prata { border: 3px solid #e8e8ec; box-shadow: 0 0 0 2px #0d0d0f, 0 0 14px #ffffff33; }
-.avatar-sm.frame-dupla { outline-width: 1px; outline-offset: 2px; }
+/* Molduras grátis: simples, coloridas e infantis. Dourado é premium. */
+.frame-azul { border: 3px solid #38bdf8; box-shadow: 0 0 0 2px #0d0d0f, 0 0 12px #38bdf855; }
+.frame-verde { border: 3px solid #4ade80; box-shadow: 0 0 0 2px #0d0d0f, 0 0 12px #4ade8055; }
+.frame-rosa { border: 3px solid #f472b6; box-shadow: 0 0 0 2px #0d0d0f, 0 0 12px #f472b655; }
 .perfil { display: grid; gap: 18px; max-width: 860px; }
 .perfil-head { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; border: 1px solid var(--gold-border-soft); border-radius: 16px; padding: 22px; background: #0d0d0f; }
 .perfil-id { flex: 1 1 240px; display: grid; gap: 4px; }
