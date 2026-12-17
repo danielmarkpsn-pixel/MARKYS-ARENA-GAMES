@@ -10,6 +10,7 @@ function makeEnv(extra = {}) {
   const sqlite = new DatabaseSync(':memory:');
   sqlite.exec(readFileSync(new URL('../migrations/0001_login.sql', import.meta.url), 'utf8'));
   sqlite.exec(readFileSync(new URL('../migrations/0002_admin.sql', import.meta.url), 'utf8'));
+  sqlite.exec(readFileSync(new URL('../migrations/0003_perfil.sql', import.meta.url), 'utf8'));
   const DB = {
     prepare(sql) {
       let params = [];
