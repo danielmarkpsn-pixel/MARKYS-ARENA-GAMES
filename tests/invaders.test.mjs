@@ -96,3 +96,45 @@ test('simulação longa com piloto automático não trava', () => {
   assert.ok(s.score > 0);
   assert.ok(s.lives >= 0 && s.lives <= 4);
 });
+
+test('início justo: parado no centro sobrevive aos primeiros segundos', () => {
+  const s = createInvaders(seeded(11));
+  run(s, 6);
+  assert.equal(s.lives, 3);
+  const alienBullets = s.bullets.filter(b => b.from === 'alien');
+  assert.ok(alienBullets.length <= 2, 'no máximo 2 projéteis inimigos na onda 1');
+  assert.ok(alienBullets.every(b => b.vy <= 150), 'projétil inicial lento');
+});
+
+test('renasce invulnerável por ~2s e pode se mover', () => {
+  const s = createInvaders(seeded());
+  s.bullets.push({ x: s.playerX, y: PLAYER_Y - 20, vy: 300, from: 'alien' });
+  run(s, 0.3);
+  assert.equal(s.lives, 2);
+  assert.ok(s.invulnTimer > 1.5, 'invulnerabilidade ativa');
+  const x0 = s.playerX;
+  run(s, 1, { move: 1, fire: false });
+  assert.ok(s.playerX > x0 + 30, 'move durante a invulnerabilidade');
+  s.bullets.push({ x: s.playerX, y: PLAYER_Y - 20, vy: 300, from: 'alien' });
+  run(s, 0.3);
+  assert.equal(s.lives, 2, 'tiro não fere enquanto invulnerável');
+});
+
+test('canhão alinhado à coluna central e toque curto anda pouco', () => {
+  const s = createInvaders(seeded());
+  assert.equal(s.playerX, s.originX + 5 * 37 + 13);
+  const x0 = s.playerX;
+  run(s, 0.08, { move: 1, fire: false });
+  run(s, 0.3);
+  assert.ok(s.playerX - x0 < 18, `toque curto andou ${Math.round(s.playerX - x0)}px, menos que um espaçamento`);
+  const x1 = s.playerX;
+  run(s, 1, { move: 1, fire: false });
+  assert.ok(s.playerX - x1 > 150, 'segurar ganha velocidade');
+});
+
+test('projétil inimigo morre na linha do chão, sem passar da borda', () => {
+  const s = createInvaders(seeded());
+  s.bullets.push({ x: 30, y: 520, vy: 200, from: 'alien' });
+  run(s, 0.5);
+  assert.ok(s.bullets.every(b => b.y < 560 - 24));
+});
