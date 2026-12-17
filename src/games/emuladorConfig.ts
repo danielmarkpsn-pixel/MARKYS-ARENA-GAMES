@@ -1,52 +1,388 @@
-// Configuração do Emulador Arcade (MAME/FBNeo) via EmulatorJS.
+// Configuração dos emuladores (Arcade MAME/FBNeo + Retrô) via EmulatorJS.
 // A ROM é sempre do jogador: arquivo local virando blob URL no aparelho
-// dele. Nada é enviado nem hospedado pela Arena; o CDN oficial só entrega
-// o emulador (loader + core), sob demanda, ao abrir a tela.
+// dele. Nada é enviado nem hospedado pela Arena pro jogador; o CDN oficial
+// só entrega o emulador (loader + core), sob demanda, ao abrir a tela.
+// Exceção só do dono: a biblioteca privada dele (R2, API só-admin).
+//
+// Cada sistema declara suas EXIGÊNCIAS de forma explícita (BIOS, formatos,
+// tamanho, peso/performance, aparelho recomendado e controles) — a tela e
+// os Detalhes mostram isso antes de qualquer ROM ser escolhida.
 
 export const EMULATOR_CDN_DATA = 'https://cdn.emulatorjs.org/stable/data/';
 export const EMULATOR_LOADER_URL = EMULATOR_CDN_DATA + 'loader.js';
 
-// Teto generoso pra ROM de arcade (as grandes passam de 100 MB com CHD,
-// que não roda aqui); acima disso o navegador tende a travar na leitura.
+// Teto do Arcade (compatibilidade): ROMs grandes passam de 100 MB com CHD,
+// que não roda aqui; acima disso o navegador tende a travar na leitura.
 export const MAX_ROM_BYTES = 256 * 1024 * 1024;
 
-export type ArcadeCore = 'arcade' | 'mame2003_plus';
+const MB = 1024 * 1024;
 
-export const ARCADE_CORES: readonly { id: ArcadeCore; label: string; hint: string }[] = [
-  { id: 'arcade', label: 'FBNeo', hint: 'Padrão do arcade: CPS, Neo Geo, Sega, Konami e mais' },
-  { id: 'mame2003_plus', label: 'MAME 2003', hint: 'Alternativa pros clássicos antigos do MAME' },
+export type EmulatorSystemId =
+  | 'arcade' | 'psx' | 'snes' | 'megadrive' | 'n64'
+  | 'mastersystem' | 'gameboy' | 'nes' | 'dreamcast';
+
+export type EmulatorCore = { id: string; label: string; hint: string };
+
+export type BiosRequirement = {
+  // 'obrigatoria': sem BIOS o core não abre o jogo.
+  // 'recomendada': roda sem (BIOS interna/HLE), mas alguns jogos só abrem
+  // ou só rodam bem com a BIOS real do jogador.
+  // 'nenhuma': não precisa de BIOS.
+  level: 'obrigatoria' | 'recomendada' | 'nenhuma';
+  label: string;
+  note: string;
+  // Nomes de arquivo reconhecidos como BIOS na biblioteca privada.
+  fileNames?: readonly string[];
+  // Jogador pode selecionar a própria BIOS local (blob, sem upload).
+  localUpload?: boolean;
+};
+
+export type EmulatorSystem = {
+  id: EmulatorSystemId;
+  name: string;
+  shortName: string;
+  subtitle: string;
+  color: string;
+  // Pasta do sistema no bucket privado do dono (arcade fica na raiz, como já
+  // estava; retrô usa subpasta por sistema).
+  folder: string;
+  cores: readonly EmulatorCore[];
+  extensions: readonly string[];
+  maxBytes: number;
+  bios: BiosRequirement;
+  performance: string;
+  device: string;
+  controls: string;
+  tips: readonly string[];
+  // false = sem core disponível no EmulatorJS estável hoje: a tela mostra
+  // as exigências e o motivo, sem fingir que joga.
+  playable: boolean;
+  unavailableNote?: string;
+};
+
+const CONTROLS_PAD = 'Teclado (setas + teclas de ação, configurável no menu do emulador), controle USB/Bluetooth e botões de toque na tela no celular. Tela cheia no botão do topo.';
+const CONTROLS_ANALOG = 'Controle USB/Bluetooth é o recomendado (analógico); teclado funciona e dá pra remapear no menu do emulador, e no celular há botões de toque na tela. Tela cheia no botão do topo.';
+
+export const EMULATOR_SYSTEMS: readonly EmulatorSystem[] = [
+  {
+    id: 'arcade',
+    name: 'Emulador Arcade',
+    shortName: 'Arcade',
+    subtitle: 'MAME/FBNeo: traga sua ROM e jogue no navegador',
+    color: '#8a6d2f',
+    folder: '',
+    cores: [
+      { id: 'arcade', label: 'FBNeo', hint: 'Padrão do arcade: CPS, Neo Geo, Sega, Konami e mais' },
+      { id: 'mame2003_plus', label: 'MAME 2003', hint: 'Alternativa pros clássicos antigos do MAME' },
+    ],
+    extensions: ['zip'],
+    maxBytes: MAX_ROM_BYTES,
+    bios: {
+      level: 'recomendada',
+      label: 'BIOS só pra Neo Geo (neogeo.zip)',
+      note: 'Jogos Neo Geo pedem a BIOS neogeo.zip junto do jogo; sem ela o core não abre esses títulos. Os demais arcades não pedem BIOS.',
+      fileNames: ['neogeo.zip'],
+    },
+    performance: 'Leve a médio: a maioria roda lisa; arcade pesado pode engasgar no celular.',
+    device: 'Celular ou PC comum dão conta da maioria; PC recomendado pros jogos pesados.',
+    controls: CONTROLS_PAD,
+    tips: [
+      'Nome do arquivo importa: em arcade a ROM precisa manter o nome do set, ex.: mslug.zip, kof98.zip, sf2.zip.',
+      'Se um core não abrir sua ROM, troque FBNeo ⇄ MAME 2003 no topo e escolha o arquivo de novo.',
+      'ROMs com CHD não rodam nesta versão.',
+    ],
+    playable: true,
+  },
+  {
+    id: 'psx',
+    name: 'PlayStation',
+    shortName: 'PS1',
+    subtitle: 'PS1 no navegador: traga seu jogo e jogue',
+    color: '#5b6ab8',
+    folder: 'psx',
+    cores: [{ id: 'psx', label: 'PlayStation', hint: 'Core pcsx_rearmed do EmulatorJS' }],
+    extensions: ['zip', 'iso', 'bin', 'cue', 'chd', 'pbp'],
+    maxBytes: 1024 * MB,
+    bios: {
+      level: 'recomendada',
+      label: 'BIOS do PS1 recomendada (ex.: scph5501.bin)',
+      note: 'O core tem BIOS interna e muitos jogos abrem sem nada; alguns títulos só abrem ou só rodam bem com a BIOS real. Se tiver a sua, selecione em "BIOS (opcional)" antes do jogo — ela fica só no seu aparelho, sem upload. A Arena não fornece BIOS.',
+      fileNames: ['scph1001.bin', 'scph5500.bin', 'scph5501.bin', 'scph5502.bin', 'scph7001.bin', 'scph7502.bin', 'scph1000.bin'],
+      localUpload: true,
+    },
+    performance: 'Pesado: é o retrô que mais exige do navegador. Pode travar ou engasgar em aparelho fraco, principalmente em 3D.',
+    device: 'PC ou celular forte recomendado; em celular fraco, prefira jogos 2D.',
+    controls: CONTROLS_ANALOG,
+    tips: [
+      'Prefira arquivo único: .iso, .chd, .pbp ou .zip com o jogo dentro.',
+      '.bin + .cue são um par: sozinho, o .cue não tem o jogo e o .bin pode abrir sem trilha de áudio. Se só tiver o par, compacte os dois num .zip com o mesmo nome base.',
+      'Arquivo grande demora pra carregar e ocupa memória do aparelho; feche outras abas pesadas.',
+    ],
+    playable: true,
+  },
+  {
+    id: 'snes',
+    name: 'Super Nintendo',
+    shortName: 'SNES',
+    subtitle: 'SNES no navegador: traga sua ROM e jogue',
+    color: '#7a5fb0',
+    folder: 'snes',
+    cores: [{ id: 'snes', label: 'Super Nintendo', hint: 'Core snes9x do EmulatorJS' }],
+    extensions: ['zip', 'smc', 'sfc'],
+    maxBytes: 64 * MB,
+    bios: {
+      level: 'nenhuma',
+      label: 'Sem BIOS',
+      note: 'Super Nintendo não pede BIOS: é só escolher a ROM e jogar.',
+    },
+    performance: 'Leve: roda liso até em celular simples.',
+    device: 'Qualquer celular ou PC atual.',
+    controls: CONTROLS_PAD,
+    tips: ['Aceita .smc, .sfc ou .zip com a ROM dentro.'],
+    playable: true,
+  },
+  {
+    id: 'megadrive',
+    name: 'Mega Drive',
+    shortName: 'Mega Drive',
+    subtitle: 'Mega Drive no navegador: traga sua ROM e jogue',
+    color: '#3f6fb5',
+    folder: 'megadrive',
+    cores: [{ id: 'segaMD', label: 'Mega Drive', hint: 'Core genesis_plus_gx do EmulatorJS' }],
+    extensions: ['zip', 'md', 'gen', 'smd', 'bin'],
+    maxBytes: 64 * MB,
+    bios: {
+      level: 'nenhuma',
+      label: 'Sem BIOS',
+      note: 'Mega Drive não pede BIOS: é só escolher a ROM e jogar.',
+    },
+    performance: 'Leve: roda liso até em celular simples.',
+    device: 'Qualquer celular ou PC atual.',
+    controls: CONTROLS_PAD,
+    tips: ['Aceita .md, .gen, .smd, .bin ou .zip com a ROM dentro.'],
+    playable: true,
+  },
+  {
+    id: 'n64',
+    name: 'Nintendo 64',
+    shortName: 'N64',
+    subtitle: 'N64 no navegador: traga sua ROM e jogue',
+    color: '#b05d40',
+    folder: 'n64',
+    cores: [{ id: 'n64', label: 'Nintendo 64', hint: 'Core mupen64plus_next do EmulatorJS' }],
+    extensions: ['zip', 'n64', 'z64', 'v64'],
+    maxBytes: 128 * MB,
+    bios: {
+      level: 'nenhuma',
+      label: 'Sem BIOS',
+      note: 'Nintendo 64 não pede BIOS: é só escolher a ROM e jogar.',
+    },
+    performance: 'Pesado: 3D no navegador exige bastante. Pode engasgar ou travar em aparelho fraco, e nem todo jogo roda bem no core.',
+    device: 'PC recomendado; celular só os fortes, e mesmo assim alguns jogos vão engasgar.',
+    controls: CONTROLS_ANALOG,
+    tips: [
+      'Aceita .n64, .z64, .v64 ou .zip com a ROM dentro.',
+      'Se o jogo abrir com gráfico quebrado ou lento demais, é limite do core no navegador, não da sua ROM.',
+    ],
+    playable: true,
+  },
+  {
+    id: 'mastersystem',
+    name: 'Master System',
+    shortName: 'Master System',
+    subtitle: 'Master System no navegador: traga sua ROM e jogue',
+    color: '#a34f4f',
+    folder: 'mastersystem',
+    cores: [{ id: 'segaMS', label: 'Master System', hint: 'Core smsplus do EmulatorJS' }],
+    extensions: ['zip', 'sms'],
+    maxBytes: 32 * MB,
+    bios: {
+      level: 'nenhuma',
+      label: 'Sem BIOS',
+      note: 'Master System não pede BIOS: é só escolher a ROM e jogar.',
+    },
+    performance: 'Muito leve: roda liso em qualquer aparelho.',
+    device: 'Qualquer celular ou PC, até os mais simples.',
+    controls: CONTROLS_PAD,
+    tips: ['Aceita .sms ou .zip com a ROM dentro.'],
+    playable: true,
+  },
+  {
+    id: 'gameboy',
+    name: 'Game Boy Advance / Color',
+    shortName: 'Game Boy',
+    subtitle: 'GBA e Game Boy Color no navegador: traga sua ROM',
+    color: '#4f8a5b',
+    folder: 'gameboy',
+    cores: [
+      { id: 'gba', label: 'GBA', hint: 'Game Boy Advance (core mgba)' },
+      { id: 'gb', label: 'GB / Color', hint: 'Game Boy e Game Boy Color (core gambatte)' },
+    ],
+    extensions: ['zip', 'gba', 'gb', 'gbc'],
+    maxBytes: 64 * MB,
+    bios: {
+      level: 'nenhuma',
+      label: 'Sem BIOS',
+      note: 'Game Boy Advance e Color não pedem BIOS nesta versão: é só escolher a ROM e jogar.',
+    },
+    performance: 'Leve: GBA e Color rodam lisos até em celular simples.',
+    device: 'Qualquer celular ou PC atual.',
+    controls: CONTROLS_PAD,
+    tips: [
+      '.gba abre no core GBA; .gb/.gbc abrem no core GB / Color — a tela troca sozinha pelo formato, e dá pra trocar no topo.',
+      'Aceita também .zip com a ROM dentro (aí confira o core no topo).',
+    ],
+    playable: true,
+  },
+  {
+    id: 'nes',
+    name: 'Nintendo (NES)',
+    shortName: 'NES',
+    subtitle: 'NES no navegador: traga sua ROM e jogue',
+    color: '#8a8f98',
+    folder: 'nes',
+    cores: [{ id: 'nes', label: 'Nintendo (NES)', hint: 'Core fceumm do EmulatorJS' }],
+    extensions: ['zip', 'nes'],
+    maxBytes: 32 * MB,
+    bios: {
+      level: 'nenhuma',
+      label: 'Sem BIOS',
+      note: 'Nintendo (NES) não pede BIOS: é só escolher a ROM e jogar.',
+    },
+    performance: 'Muito leve: roda liso em qualquer aparelho.',
+    device: 'Qualquer celular ou PC, até os mais simples.',
+    controls: CONTROLS_PAD,
+    tips: ['Aceita .nes ou .zip com a ROM dentro.'],
+    playable: true,
+  },
+  {
+    id: 'dreamcast',
+    name: 'Dreamcast',
+    shortName: 'Dreamcast',
+    subtitle: 'Dreamcast: exigências e estado do core no navegador',
+    color: '#d97b2f',
+    folder: 'dreamcast',
+    cores: [{ id: 'dreamcast', label: 'Dreamcast (Flycast)', hint: 'Core flycast — ainda não existe no EmulatorJS estável' }],
+    extensions: ['zip', 'cdi', 'gdi', 'chd', 'cue'],
+    maxBytes: 1024 * MB,
+    bios: {
+      level: 'obrigatoria',
+      label: 'BIOS do Dreamcast obrigatória (dc_boot.bin + dc_flash.bin)',
+      note: 'Quando o core existir, Dreamcast vai pedir a BIOS do console (dc_boot.bin e dc_flash.bin) do próprio jogador. A Arena não fornece BIOS.',
+      fileNames: ['dc_boot.bin', 'dc_flash.bin'],
+    },
+    performance: 'Muito pesado: Dreamcast no navegador é o teto do que dá pra rodar em WebAssembly hoje; mesmo com core, só PC forte teria chance, e celular fraco travaria.',
+    device: 'PC forte, quando houver core. Hoje, nenhum aparelho roda Dreamcast aqui.',
+    controls: CONTROLS_ANALOG,
+    tips: [
+      'Formatos que o Dreamcast usa: .cdi, .gdi (com as trilhas), .chd ou .zip.',
+      '.gdi sozinho não basta: ele aponta pras trilhas .bin/.raw do mesmo jogo — compacte tudo num .zip ou use .chd/.cdi de arquivo único.',
+    ],
+    playable: false,
+    unavailableNote: 'Ainda não dá pra jogar Dreamcast aqui: conferimos o CDN oficial do EmulatorJS (stable) e ele não tem core de Dreamcast/Flycast — sem core, não há emulador pra carregar, em nenhum aparelho. O card fica com as exigências prontas; quando o EmulatorJS publicar o core, esta tela passa a jogar igual às outras, sem mudar o desenho.',
+  },
 ];
 
+export function systemById(id: string): EmulatorSystem {
+  return EMULATOR_SYSTEMS.find(s => s.id === id) ?? EMULATOR_SYSTEMS[0];
+}
+
+export function isEmulatorSystemId(value: unknown): value is EmulatorSystemId {
+  return typeof value === 'string' && EMULATOR_SYSTEMS.some(s => s.id === value);
+}
+
+// --- Compatibilidade com o Arcade (testes e tela antigos) ---
+export type ArcadeCore = 'arcade' | 'mame2003_plus';
+export const ARCADE_CORES = systemById('arcade').cores as readonly { id: ArcadeCore; label: string; hint: string }[];
 export function isArcadeCore(value: unknown): value is ArcadeCore {
   return value === 'arcade' || value === 'mame2003_plus';
 }
 
-export type RomCheck =
-  | { ok: true; gameName: string }
-  | { ok: false; error: string };
-
-// Valida o arquivo escolhido antes de qualquer leitura: só .zip de arcade,
-// com tamanho plausível. O nome base (sem .zip) é o nome do jogo pro core —
-// em arcade o nome do arquivo importa (ex.: kof98.zip, mslug.zip).
-export function checkRomFile(name: string, size: number): RomCheck {
-  const base = name.split(/[\\/]/).pop() ?? '';
-  if (!/\.zip$/i.test(base)) {
-    return { ok: false, error: 'Escolha a ROM em arquivo .zip (o formato de arcade do MAME/FBNeo).' };
-  }
-  const gameName = base.replace(/\.zip$/i, '').trim();
-  if (!gameName) return { ok: false, error: 'O arquivo precisa ter nome, ex.: mslug.zip.' };
-  if (!Number.isFinite(size) || size <= 0) return { ok: false, error: 'Esse arquivo está vazio.' };
-  if (size > MAX_ROM_BYTES) {
-    return { ok: false, error: 'Arquivo grande demais pra rodar no navegador (limite de 256 MB).' };
-  }
-  return { ok: true, gameName };
+export function isValidCore(system: EmulatorSystem, core: unknown): core is string {
+  return system.playable && typeof core === 'string' && system.cores.some(c => c.id === core);
 }
 
-// ID numérico estável por ROM (nome + tamanho): separa saves e estados
-// salvos de cada jogo no IndexedDB do aparelho, como o EmulatorJS pede.
-export function gameIdFor(gameName: string, size: number): number {
+// Core sugerido pelo formato (Game Boy: .gba é GBA, .gb/.gbc é GB/Color).
+export function coreForFile(system: EmulatorSystem, name: string): string {
+  const ext = extensionOf(name);
+  if (system.id === 'gameboy') {
+    if (ext === 'gba') return 'gba';
+    if (ext === 'gb' || ext === 'gbc') return 'gb';
+  }
+  return system.cores[0].id;
+}
+
+export function extensionOf(name: string): string {
+  const base = name.split(/[\\/]/).pop() ?? '';
+  const dot = base.lastIndexOf('.');
+  return dot > 0 ? base.slice(dot + 1).toLowerCase() : '';
+}
+
+export function formatBytes(bytes: number): string {
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < MB) return (bytes / 1024).toFixed(0) + ' KB';
+  if (bytes < 1024 * MB) return (bytes / MB).toFixed(bytes < 10 * MB ? 1 : 0).replace('.', ',') + ' MB';
+  return (bytes / (1024 * MB)).toFixed(1).replace('.', ',') + ' GB';
+}
+
+export function acceptFor(system: EmulatorSystem): string {
+  return system.extensions.map(e => '.' + e).join(',');
+}
+
+export function extensionsLabel(system: EmulatorSystem): string {
+  return system.extensions.map(e => '.' + e).join(', ');
+}
+
+export type RomCheck =
+  | { ok: true; gameName: string; extension: string }
+  | { ok: false; error: string };
+
+// Valida o arquivo escolhido antes de qualquer leitura, pelas regras do
+// sistema: extensão aceita, nome presente e tamanho dentro do teto honesto
+// daquele sistema (disco de PS1/Dreamcast é grande; cartucho, pequeno).
+export function checkRomFile(name: string, size: number, systemId: EmulatorSystemId = 'arcade'): RomCheck {
+  const system = systemById(systemId);
+  const base = name.split(/[\\/]/).pop() ?? '';
+  const extension = extensionOf(base);
+  if (!extension || !system.extensions.includes(extension)) {
+    return {
+      ok: false,
+      error: `Formato não aceito no ${system.shortName}. Aceitos: ${extensionsLabel(system)}.`,
+    };
+  }
+  const gameName = base.slice(0, base.length - extension.length - 1).trim();
+  if (!gameName) return { ok: false, error: 'O arquivo precisa ter nome, ex.: jogo.' + extension + '.' };
+  if (!Number.isFinite(size) || size <= 0) return { ok: false, error: 'Esse arquivo está vazio.' };
+  if (size > system.maxBytes) {
+    return {
+      ok: false,
+      error: `Arquivo grande demais pra rodar no navegador no ${system.shortName} (limite de ${formatBytes(system.maxBytes)}).`,
+    };
+  }
+  return { ok: true, gameName, extension };
+}
+
+// BIOS local opcional (PS1): arquivo .bin pequeno, só blob no aparelho.
+export const MAX_BIOS_BYTES = 4 * MB;
+export function checkBiosFile(name: string, size: number): RomCheck {
+  const base = name.split(/[\\/]/).pop() ?? '';
+  const extension = extensionOf(base);
+  if (extension !== 'bin') return { ok: false, error: 'BIOS do PS1 é arquivo .bin (ex.: scph5501.bin).' };
+  if (!Number.isFinite(size) || size <= 0) return { ok: false, error: 'Esse arquivo de BIOS está vazio.' };
+  if (size > MAX_BIOS_BYTES) return { ok: false, error: 'Arquivo grande demais pra ser BIOS (limite de 4 MB).' };
+  return { ok: true, gameName: base.slice(0, -4), extension };
+}
+
+export function isBiosFileName(system: EmulatorSystem, name: string): boolean {
+  const base = (name.split(/[\\/]/).pop() ?? '').toLowerCase();
+  return (system.bios.fileNames ?? []).includes(base);
+}
+
+// ID numérico estável por ROM (sistema + nome + tamanho): separa saves e
+// estados salvos de cada jogo no IndexedDB do aparelho.
+export function gameIdFor(gameName: string, size: number, systemId: EmulatorSystemId = 'arcade'): number {
   let hash = 2166136261;
-  const text = gameName.toLowerCase() + ':' + size;
+  const text = (systemId === 'arcade' ? '' : systemId + ':') + gameName.toLowerCase() + ':' + size;
   for (let i = 0; i < text.length; i++) {
     hash ^= text.charCodeAt(i);
     hash = Math.imul(hash, 16777619);
@@ -60,17 +396,27 @@ function jsString(value: string): string {
 
 // HTML do iframe do emulador. EmulatorJS não roda direto numa SPA (mexe no
 // DOM global), então vive num iframe próprio, como a doc oficial recomenda.
-// Só entram aqui: blob local da ROM, core escolhido e o CDN oficial.
+// Só entram aqui: blob local da ROM (e da BIOS opcional), core do sistema e
+// o CDN oficial. ROM/BIOS hospedada não entra nem por engano.
 export function buildEmulatorHtml(opts: {
   gameUrl: string;
   gameName: string;
   gameId: number;
-  core: ArcadeCore;
+  core: string;
+  systemId?: EmulatorSystemId;
+  biosUrl?: string;
 }): string {
+  const system = systemById(opts.systemId ?? 'arcade');
   if (!opts.gameUrl.startsWith('blob:')) {
     throw new Error('A ROM só pode vir de blob local do aparelho do jogador.');
   }
-  if (!isArcadeCore(opts.core)) throw new Error('Core de arcade inválido.');
+  if (opts.biosUrl && !opts.biosUrl.startsWith('blob:')) {
+    throw new Error('A BIOS só pode vir de blob local do aparelho do jogador.');
+  }
+  if (!system.playable) {
+    throw new Error(system.shortName + ' ainda não tem core no EmulatorJS estável.');
+  }
+  if (!isValidCore(system, opts.core)) throw new Error('Core inválido pro ' + system.shortName + '.');
   return [
     '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
@@ -81,6 +427,7 @@ export function buildEmulatorHtml(opts: {
     'EJS_player = "#game";',
     'EJS_core = ' + jsString(opts.core) + ';',
     'EJS_gameUrl = ' + jsString(opts.gameUrl) + ';',
+    ...(opts.biosUrl ? ['EJS_biosUrl = ' + jsString(opts.biosUrl) + ';'] : []),
     'EJS_gameName = ' + jsString(opts.gameName) + ';',
     'EJS_gameID = ' + String(Math.trunc(opts.gameId)) + ';',
     'EJS_pathtodata = ' + jsString(EMULATOR_CDN_DATA) + ';',
