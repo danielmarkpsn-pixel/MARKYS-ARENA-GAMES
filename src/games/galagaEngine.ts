@@ -24,6 +24,11 @@ export interface Enemy {
   waypoints: { x: number; y: number }[];
   wp: number;
   speed: number;
+  speedFactor: number; // ritmo próprio de cada inimigo
+  turnRate: number; // agilidade própria nas curvas
+  curSpeed: number; // velocidade atual (acelera/desacelera suave)
+  diveDelay: number; // escolta espera um instante antes de mergulhar
+  beamLimit: number; // quanto tempo o raio trator fica aberto
   shootTimer: number;
   capturedShip: boolean; // chefão segurando a nave capturada
   beamT: number; // relógio do raio trator
@@ -51,6 +56,9 @@ export interface GalagaState {
   messageT: number;
   time: number;
   sway: number;
+  swayAmp: number; // amplitude do balanço da formação (varia por fase)
+  swayFreq: number;
+  swayPhase: number;
   diveTimer: number;
   beamTimer: number;
   fireCooldown: number;
@@ -69,6 +77,9 @@ const SCORES: Record<Species, { formacao: number; mergulho: number }> = {
   chefao: { formacao: 150, mergulho: 400 },
 };
 
+const rr = (rng: () => number, min: number, max: number) => min + rng() * (max - min);
+const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
+
 function formationSlots(): { species: Species; x: number; y: number }[] {
   const slots: { species: Species; x: number; y: number }[] = [];
   const row = (species: Species, n: number, y: number) => {
@@ -82,46 +93,79 @@ function formationSlots(): { species: Species; x: number; y: number }[] {
   return slots;
 }
 
-// Curvas de entrada: enxames chegam em fila por caminhos diferentes.
-function entryPath(pattern: number, slotX: number, slotY: number): { x: number; y: number }[] {
-  const m = pattern % 2 === 1 ? -1 : 1; // espelha
+// Curvas de entrada: forma, lado, raio, profundidade e pontos sorteados
+// por enxame e por inimigo — nenhuma onda entra igual à outra.
+function entryPath(rng: () => number, slotX: number, slotY: number): { x: number; y: number }[] {
+  const shape = Math.floor(rng() * 4);
+  const m = rng() < 0.5 ? -1 : 1; // espelha
   const X = (x: number) => (m === 1 ? x : GAL_W - x);
-  switch (pattern % 4) {
-    case 0: // entra pelo topo, loop largo
+  const jx = (x: number, amt = 42) => X(x + rr(rng, -amt, amt));
+  const jy = (y: number, amt = 36) => y + rr(rng, -amt, amt);
+  const slot = { x: slotX, y: slotY };
+  switch (shape) {
+    case 0: // entra pelo topo, loop largo de raio variável
       return [
-        { x: X(60), y: -30 }, { x: X(150), y: 90 }, { x: X(330), y: 150 },
-        { x: X(360), y: 330 }, { x: X(180), y: 430 }, { x: X(90), y: 300 },
-        { x: slotX, y: slotY },
+        { x: jx(rr(rng, 30, 130), 10), y: -30 },
+        { x: jx(170), y: jy(100) },
+        { x: jx(330), y: jy(150) },
+        { x: jx(365, 30), y: jy(rr(rng, 280, 400), 24) },
+        { x: jx(185), y: jy(rr(rng, 380, 480), 24) },
+        { x: jx(95, 30), y: jy(295) },
+        slot,
       ];
-    case 1: // entra por baixo, sobe em S
+    case 1: // entra por baixo, sobe em S de largura variável
       return [
-        { x: X(-30), y: 470 }, { x: X(140), y: 520 }, { x: X(300), y: 400 },
-        { x: X(340), y: 230 }, { x: X(200), y: 130 }, { x: slotX, y: slotY },
+        { x: X(-30), y: jy(rr(rng, 420, 520), 20) },
+        { x: jx(150), y: jy(525, 26) },
+        { x: jx(305), y: jy(400) },
+        { x: jx(340, 30), y: jy(235) },
+        { x: jx(205), y: jy(135) },
+        slot,
       ];
-    case 2: // entra pelo lado, mergulha e volta
+    case 2: // entra pelo lado, mergulha fundo e volta
       return [
-        { x: X(-30), y: 160 }, { x: X(170), y: 210 }, { x: X(300), y: 380 },
-        { x: X(420), y: 300 }, { x: X(380), y: 120 }, { x: slotX, y: slotY },
+        { x: X(-30), y: jy(rr(rng, 110, 230), 20) },
+        { x: jx(175), y: jy(215) },
+        { x: jx(300), y: jy(rr(rng, 330, 450), 24) },
+        { x: jx(420, 26), y: jy(300) },
+        { x: jx(380, 30), y: jy(125) },
+        slot,
       ];
-    default: // entra pelo topo em espiral curta
+    default: // entra pelo topo em espiral curta, sentido sorteado
       return [
-        { x: X(420), y: -30 }, { x: X(330), y: 110 }, { x: X(150), y: 90 },
-        { x: X(110), y: 260 }, { x: X(260), y: 340 }, { x: slotX, y: slotY },
+        { x: jx(rr(rng, 350, 450), 10), y: -30 },
+        { x: jx(330), y: jy(115) },
+        { x: jx(155), y: jy(95) },
+        { x: jx(115, 30), y: jy(rr(rng, 220, 320), 24) },
+        { x: jx(265), y: jy(345) },
+        slot,
       ];
   }
 }
 
-function buildStage(stage: number): Enemy[] {
+const baseSpeed = (stage: number) => 215 + stage * 9;
+
+function buildStage(stage: number, rng: () => number): Enemy[] {
   const slots = formationSlots();
-  // Enxames de 8 misturando espécies, como no clássico.
-  const order = [...slots].sort((a, b) => {
-    const rank = (s: Species) => (s === 'abelha' ? 0 : s === 'borboleta' ? 1 : 2);
-    return rank(a.species) - rank(b.species) || a.x - b.x;
-  });
-  const enemies: Enemy[] = order.map((slot, i) => {
+  // Ordem de entrada embaralhada: os enxames misturam espécies e posições
+  // de um jeito diferente a cada fase/partida.
+  const order = [...slots];
+  for (let i = order.length - 1; i > 0; i--) {
+    const k = Math.floor(rng() * (i + 1));
+    [order[i], order[k]] = [order[k], order[i]];
+  }
+  // Tempos entre enxames sorteados, sem fila metronômica.
+  const groupStart: number[] = [];
+  let clock = rr(rng, 0.25, 0.6);
+  for (let g = 0; g < Math.ceil(order.length / 8); g++) {
+    groupStart.push(clock);
+    clock += rr(rng, 1.05, 1.95);
+  }
+  return order.map((slot, i) => {
     const group = Math.floor(i / 8);
     const inGroup = i % 8;
-    const path = entryPath(group, slot.x, slot.y);
+    const path = entryPath(rng, slot.x, slot.y);
+    const speedFactor = rr(rng, 0.9, 1.13);
     return {
       id: i,
       species: slot.species,
@@ -131,24 +175,28 @@ function buildStage(stage: number): Enemy[] {
       y: path[0].y,
       angle: Math.PI / 2,
       hp: slot.species === 'chefao' ? 2 : 1,
-      state: 'espera',
-      delay: 0.4 + group * 1.5 + inGroup * 0.22,
+      state: 'espera' as EnemyState,
+      delay: groupStart[group] + inGroup * rr(rng, 0.15, 0.3),
       waypoints: path.slice(1),
       wp: 0,
-      speed: 215 + stage * 9,
-      shootTimer: 1 + (i % 7) * 0.35,
+      speed: baseSpeed(stage) * speedFactor,
+      speedFactor,
+      turnRate: rr(rng, 3.9, 5.1),
+      curSpeed: baseSpeed(stage) * speedFactor * 0.55,
+      diveDelay: 0,
+      beamLimit: 3.1,
+      shootTimer: rr(rng, 0.6, 2.8),
       capturedShip: false,
       beamT: 0,
-      beamPhase: 'descendo',
+      beamPhase: 'descendo' as Enemy['beamPhase'],
       hoverX: GAL_W / 2,
     };
   });
-  return enemies;
 }
 
 export function createGalaga(rng: () => number = Math.random): GalagaState {
   return {
-    enemies: buildStage(1),
+    enemies: buildStage(1, rng),
     bullets: [],
     bursts: [],
     playerX: GAL_W / 2,
@@ -163,9 +211,12 @@ export function createGalaga(rng: () => number = Math.random): GalagaState {
     message: 'Fase 1',
     messageT: 2,
     time: 0,
-    sway: 0,
-    diveTimer: 2.5,
-    beamTimer: 14,
+    sway: rng() * Math.PI * 2,
+    swayAmp: rr(rng, 19, 33),
+    swayFreq: rr(rng, 0.4, 0.78),
+    swayPhase: rng() * Math.PI * 2,
+    diveTimer: rr(rng, 2, 3.6),
+    beamTimer: rr(rng, 11, 20),
     fireCooldown: 0,
     respawnTimer: 0,
     invulnTimer: 0,
@@ -179,25 +230,37 @@ export function aliveCount(s: GalagaState): number {
   return s.enemies.filter(e => e.state !== 'morto').length;
 }
 
-function slotPos(s: GalagaState, e: Enemy): { x: number; y: number } {
-  return { x: e.slotX + Math.sin(s.sway) * 26, y: e.slotY + Math.sin(s.sway * 2) * 3 };
+function swayAmpNow(s: GalagaState): number {
+  // A amplitude respira devagar: a formação nunca balança igual por muito tempo.
+  return s.swayAmp * (0.72 + 0.28 * Math.sin(s.time * 0.21 + s.swayPhase));
 }
 
-// Direção suave rumo ao alvo: gira no máximo turnRate e anda na velocidade.
-function steer(e: Enemy, tx: number, ty: number, dt: number, turnRate = 4.4): number {
+function slotPos(s: GalagaState, e: Enemy): { x: number; y: number } {
+  const amp = swayAmpNow(s);
+  return {
+    x: e.slotX + Math.sin(s.sway) * amp,
+    y: e.slotY + Math.sin(s.sway * 2 + s.swayPhase) * amp * 0.14,
+  };
+}
+
+// Direção suave rumo ao alvo: gira no máximo turnRate (próprio de cada
+// inimigo) e a velocidade atual persegue a desejada com aceleração
+// limitada — freia entrando na curva, acelera saindo, sem tranco.
+function steer(e: Enemy, tx: number, ty: number, dt: number, turnRate = e.turnRate): number {
   const desired = Math.atan2(ty - e.y, tx - e.x);
   let diff = desired - e.angle;
   while (diff > Math.PI) diff -= Math.PI * 2;
   while (diff < -Math.PI) diff += Math.PI * 2;
   const maxTurn = turnRate * dt;
-  e.angle += Math.max(-maxTurn, Math.min(maxTurn, diff));
-  // desacelera em curva fechada e perto do alvo: sem orbitar o ponto
+  e.angle += clamp(diff, -maxTurn, maxTurn);
   const dist = Math.hypot(tx - e.x, ty - e.y);
   const align = Math.max(0.38, Math.cos(diff));
   const near = Math.max(0.42, Math.min(1, dist / 110));
-  const speed = e.speed * Math.min(align + 0.25, 1) * near;
-  e.x += Math.cos(e.angle) * speed * dt;
-  e.y += Math.sin(e.angle) * speed * dt;
+  const desiredSpeed = e.speed * Math.min(align + 0.25, 1) * near;
+  const accel = 560 * dt;
+  e.curSpeed += clamp(desiredSpeed - e.curSpeed, -accel, accel);
+  e.x += Math.cos(e.angle) * e.curSpeed * dt;
+  e.y += Math.sin(e.angle) * e.curSpeed * dt;
   return Math.hypot(tx - e.x, ty - e.y);
 }
 
@@ -210,30 +273,89 @@ function followPath(s: GalagaState, e: Enemy, dt: number, done: () => void) {
   }
 }
 
+// Mergulho sorteado: estilo (loop, rasante, S, largo), lado, alvo com
+// erro e antecipação variáveis — nunca a mesma trajetória duas vezes,
+// mas sempre com espaço para desviar.
 function startDive(s: GalagaState, e: Enemy) {
-  const dir = e.x < GAL_W / 2 ? 1 : -1;
-  const px = s.playerX;
+  const rng = s.rng;
+  const towardCenter = e.x < GAL_W / 2 ? 1 : -1;
+  const dir = rng() < 0.72 ? towardCenter : -towardCenter;
+  const lead = s.playerVx * rr(rng, 0, 0.28);
+  const aimX = clamp(s.playerX + lead + rr(rng, -135, 135), 44, GAL_W - 44);
+  const style = Math.floor(rng() * 4);
+  const loopW = rr(rng, 70, 155);
+  const midY = rr(rng, 295, 375);
+  const lowY = rr(rng, 520, 585);
+  const exitX = clamp(aimX + rr(rng, -110, 110), 24, GAL_W - 24);
   e.state = 'mergulho';
-  e.speed = 245 + s.stage * 12;
-  e.shootTimer = 0.35 + s.rng() * 0.5;
-  e.waypoints = [
-    { x: e.x + dir * 76, y: e.y + 34 }, // descola da formação
-    { x: px + dir * 60, y: 330 },
-    { x: px - dir * 96, y: 452 }, // loop sobre o jogador
-    { x: px + dir * 30, y: 560 },
-    { x: px - dir * 60, y: GAL_H + 46 }, // sai por baixo
-    { x: e.slotX, y: -40 }, // reaparece pelo topo (teleporte ao sair)
+  e.diveDelay = 0;
+  e.speed = (238 + s.stage * 12) * e.speedFactor * rr(rng, 0.92, 1.14);
+  e.curSpeed = Math.min(e.curSpeed, 150); // descola e acelera
+  e.shootTimer = rr(rng, 0.25, 1.15);
+  const detach = { x: e.x + dir * rr(rng, 52, 96), y: e.y + rr(rng, 22, 52) };
+  const tail = [
+    { x: exitX, y: GAL_H + 46 },
+    { x: e.slotX, y: -40 },
   ];
+  if (style === 0) { // loop sobre o jogador, raio sorteado
+    e.waypoints = [
+      detach,
+      { x: clamp(aimX + dir * loopW * 0.55, 30, GAL_W - 30), y: midY },
+      { x: clamp(aimX - dir * loopW, 30, GAL_W - 30), y: rr(rng, 425, 490) },
+      { x: clamp(aimX + dir * rr(rng, 10, 70), 30, GAL_W - 30), y: lowY },
+      ...tail,
+    ];
+  } else if (style === 1) { // rasante direto, sem loop
+    e.waypoints = [
+      detach,
+      { x: clamp(aimX + dir * rr(rng, 20, 90), 30, GAL_W - 30), y: midY },
+      { x: aimX, y: rr(rng, 460, 530) },
+      ...tail,
+    ];
+  } else if (style === 2) { // S duplo cruzando o campo
+    e.waypoints = [
+      detach,
+      { x: clamp(aimX - dir * loopW, 30, GAL_W - 30), y: rr(rng, 300, 360) },
+      { x: clamp(aimX + dir * loopW, 30, GAL_W - 30), y: rr(rng, 420, 480) },
+      { x: aimX, y: lowY },
+      ...tail,
+    ];
+  } else { // mergulho largo pela borda, volta por dentro
+    e.waypoints = [
+      detach,
+      { x: dir > 0 ? GAL_W - rr(rng, 34, 80) : rr(rng, 34, 80), y: rr(rng, 320, 400) },
+      { x: clamp(aimX - dir * rr(rng, 30, 100), 30, GAL_W - 30), y: rr(rng, 470, 535) },
+      ...tail,
+    ];
+  }
   e.wp = 0;
-  e.angle = Math.atan2(34, dir * 76);
+  e.angle = Math.atan2(detach.y - e.y, detach.x - e.x);
+}
+
+// Quem mergulha: sorteio ponderado (abelha mais, chefão menos, fileiras
+// baixas um pouco mais), sem ordem fixa.
+function pickDiver(s: GalagaState, pool: Enemy[]): Enemy {
+  const weight = (e: Enemy) => {
+    const base = e.species === 'abelha' ? 3 : e.species === 'borboleta' ? 2 : 0.8;
+    return base * (0.75 + (e.slotY - 96) / 146); // mais baixo, um pouco mais provável
+  };
+  let total = 0;
+  for (const e of pool) total += weight(e);
+  let roll = s.rng() * total;
+  for (const e of pool) {
+    roll -= weight(e);
+    if (roll <= 0) return e;
+  }
+  return pool[pool.length - 1];
 }
 
 function startCapture(s: GalagaState, boss: Enemy) {
   boss.state = 'capturando';
   boss.beamPhase = 'descendo';
   boss.beamT = 0;
-  boss.hoverX = Math.max(70, Math.min(GAL_W - 70, s.playerX));
-  boss.speed = 200;
+  boss.hoverX = clamp(s.playerX + rr(s.rng, -75, 75), 70, GAL_W - 70);
+  boss.beamLimit = rr(s.rng, 2.6, 3.7);
+  boss.speed = 200 * boss.speedFactor;
   boss.angle = Math.PI / 2;
 }
 
@@ -292,7 +414,7 @@ function hitPlayer(s: GalagaState) {
 export function stepGalaga(s: GalagaState, input: GalagaInput, dt: number) {
   if (s.over) return;
   s.time += dt;
-  s.sway += dt * 0.55;
+  s.sway += dt * s.swayFreq;
   if (s.messageT > 0) s.messageT -= dt;
   s.bursts = s.bursts.filter(b => (b.t += dt) < 0.45);
   if (s.fireCooldown > 0) s.fireCooldown -= dt;
@@ -302,16 +424,25 @@ export function stepGalaga(s: GalagaState, input: GalagaInput, dt: number) {
   // --- jogador ---
   const canControl = !s.captured && s.respawnTimer <= 0;
   if (canControl) {
-    const accel = 2600;
-    if (input.move !== 0) s.playerVx += input.move * accel * dt;
-    else if (input.targetX !== null) {
+    // Inércia leve: acelera rápido mas não instantâneo, desliza um pouco
+    // ao soltar; no arrastar, mola amortecida persegue o dedo sem oscilar.
+    if (input.move !== 0) {
+      s.playerVx += input.move * 3400 * dt;
+      s.playerVx *= Math.exp(-dt * 1.6);
+    } else if (input.targetX !== null) {
       const diff = input.targetX - s.playerX;
-      s.playerVx = Math.max(-520, Math.min(520, diff * 14));
-    } else s.playerVx *= Math.max(0, 1 - dt * 10);
-    s.playerVx = Math.max(-430, Math.min(430, s.playerVx));
+      s.playerVx += (diff * 24 - s.playerVx * 8.6) * dt;
+    } else {
+      s.playerVx *= Math.exp(-dt * 8.5);
+      if (Math.abs(s.playerVx) < 4) s.playerVx = 0;
+    }
+    const maxVx = input.targetX !== null && input.move === 0 ? 545 : 452;
+    s.playerVx = clamp(s.playerVx, -maxVx, maxVx);
     s.playerX += s.playerVx * dt;
     const margin = s.dual ? 34 : 20;
-    s.playerX = Math.max(margin, Math.min(GAL_W - margin, s.playerX));
+    const clampedX = clamp(s.playerX, margin, GAL_W - margin);
+    if (clampedX !== s.playerX) s.playerVx = 0;
+    s.playerX = clampedX;
 
     if (input.fire && s.fireCooldown <= 0) {
       const mine = s.bullets.filter(b => b.from === 'player').length;
@@ -374,17 +505,19 @@ export function stepGalaga(s: GalagaState, input: GalagaInput, dt: number) {
       const maxDivers = Math.min(2 + Math.floor(s.stage / 2), 5);
       const diving = s.enemies.filter(e => e.state === 'mergulho').length;
       if (diving < maxDivers) {
-        const pool = inFormation.filter(e => e.species !== 'chefao' || s.rng() < 0.4);
-        const pick = pool[Math.floor(s.rng() * pool.length)] ?? inFormation[0];
+        const pick = pickDiver(s, inFormation);
         startDive(s, pick);
-        // escolta: vizinho mergulha junto às vezes
-        if (s.rng() < 0.35 + s.stage * 0.04) {
-          const escort = inFormation.find(e => e !== pick && e.state === 'formacao'
-            && Math.abs(e.slotX - pick.slotX) <= 40 && Math.abs(e.slotY - pick.slotY) <= 40);
-          if (escort) startDive(s, escort);
+        // escolta: vizinho sorteado mergulha junto, com atraso próprio
+        if (s.rng() < Math.min(0.52, 0.24 + s.stage * 0.035)) {
+          const neighbors = inFormation.filter(e => e !== pick && e.state === 'formacao'
+            && Math.abs(e.slotX - pick.slotX) <= 84 && Math.abs(e.slotY - pick.slotY) <= 76);
+          if (neighbors.length > 0) {
+            const escort = neighbors[Math.floor(s.rng() * neighbors.length)];
+            escort.diveDelay = rr(s.rng, 0.12, 0.65);
+          }
         }
       }
-      s.diveTimer = Math.max(0.55, 1.5 - s.stage * 0.11) * (0.7 + s.rng() * 0.7);
+      s.diveTimer = Math.max(0.45, 1.5 - s.stage * 0.11) * rr(s.rng, 0.5, 1.65);
     }
     // raio trator de vez em quando, se fizer sentido
     s.beamTimer -= dt;
@@ -392,9 +525,9 @@ export function stepGalaga(s: GalagaState, input: GalagaInput, dt: number) {
     const anyCaptured = s.enemies.some(e => e.capturedShip) || s.captured;
     if (s.beamTimer <= 0 && bossReady && !anyCaptured && !s.dual && canControl) {
       startCapture(s, bossReady);
-      s.beamTimer = 16 + s.rng() * 8;
+      s.beamTimer = rr(s.rng, 13, 24);
     } else if (s.beamTimer <= 0) {
-      s.beamTimer = 4;
+      s.beamTimer = rr(s.rng, 2.5, 6);
     }
   }
 
@@ -405,23 +538,36 @@ export function stepGalaga(s: GalagaState, input: GalagaInput, dt: number) {
         if (e.delay <= 0) e.state = 'entrando';
         break;
       case 'entrando':
-        followPath(s, e, dt, () => { e.state = 'formacao'; });
+        followPath(s, e, dt, () => {
+          const p = slotPos(s, e);
+          e.x = p.x; e.y = p.y;
+          e.state = 'formacao';
+        });
         break;
       case 'formacao': {
+        if (e.diveDelay > 0) {
+          e.diveDelay -= dt;
+          if (e.diveDelay <= 0) { startDive(s, e); break; }
+        }
         const p = slotPos(s, e);
         e.x = p.x; e.y = p.y;
-        e.angle = Math.PI / 2 + Math.cos(s.sway) * 0.18;
+        e.angle = Math.PI / 2 + Math.cos(s.sway) * 0.18 * (swayAmpNow(s) / 26) * (s.swayFreq / 0.55);
         break;
       }
       case 'mergulho': {
         // saiu por baixo: reaparece pelo topo rumo à formação
         if (e.wp >= e.waypoints.length - 1 && e.y > GAL_H + 30) {
-          e.x = e.slotX + Math.sin(s.sway) * 26;
+          e.x = slotPos(s, e).x;
           e.y = -36;
           e.angle = Math.PI / 2;
           e.wp = e.waypoints.length;
         }
-        followPath(s, e, dt, () => { e.state = 'formacao'; e.speed = 215 + s.stage * 9; });
+        followPath(s, e, dt, () => {
+          const p = slotPos(s, e);
+          e.x = p.x; e.y = p.y;
+          e.state = 'formacao';
+          e.speed = baseSpeed(s.stage) * e.speedFactor;
+        });
         break;
       }
       case 'capturando': {
@@ -438,7 +584,7 @@ export function stepGalaga(s: GalagaState, input: GalagaInput, dt: number) {
             s.captured = { t: 0, x: s.playerX, y: PLAYER_Y, bossId: e.id };
             e.beamPhase = 'subindo';
             e.beamT = 0;
-          } else if (e.beamT > 3.1) {
+          } else if (e.beamT > e.beamLimit) {
             e.beamPhase = 'retorno';
           }
         } else if (e.beamPhase === 'subindo') {
@@ -446,7 +592,7 @@ export function stepGalaga(s: GalagaState, input: GalagaInput, dt: number) {
         } else {
           const p = slotPos(s, e);
           const dist = steer(e, p.x, p.y, dt);
-          if (dist < 22) { e.state = 'formacao'; e.speed = 215 + s.stage * 9; }
+          if (dist < 22) { e.state = 'formacao'; e.speed = baseSpeed(s.stage) * e.speedFactor; }
         }
         break;
       }
@@ -459,14 +605,17 @@ export function stepGalaga(s: GalagaState, input: GalagaInput, dt: number) {
       e.shootTimer -= dt;
       const enemyBullets = s.bullets.filter(b => b.from === 'enemy').length;
       if (e.shootTimer <= 0 && enemyBullets < 3 + s.stage) {
-        const speed = 235 + s.stage * 16;
-        const aim = Math.atan2(PLAYER_Y - e.y, s.playerX - e.x);
-        const spread = (s.rng() - 0.5) * 0.34;
-        const ang = aim + spread;
+        const speed = (235 + s.stage * 16) * rr(s.rng, 0.9, 1.08);
+        // mira com erro e antecipação variáveis: às vezes lê o movimento,
+        // às vezes atira onde o jogador estava — dá para enganar.
+        const flight = (PLAYER_Y - e.y) / speed;
+        const predictedX = s.playerX + s.playerVx * flight * rr(s.rng, -0.15, 0.75);
+        const aim = Math.atan2(PLAYER_Y - e.y, predictedX - e.x);
+        const ang = aim + rr(s.rng, -0.19, 0.19);
         s.bullets.push({ x: e.x, y: e.y + 12, vx: Math.cos(ang) * speed, vy: Math.abs(Math.sin(ang)) * speed, from: 'enemy' });
-        e.shootTimer = Math.max(0.7, 1.7 - s.stage * 0.12) * (0.8 + s.rng() * 0.7);
+        e.shootTimer = Math.max(0.65, 1.7 - s.stage * 0.12) * rr(s.rng, 0.5, 1.75);
       } else if (e.shootTimer <= 0) {
-        e.shootTimer = 0.3;
+        e.shootTimer = rr(s.rng, 0.15, 0.45);
       }
     }
   }
@@ -521,10 +670,13 @@ export function stepGalaga(s: GalagaState, input: GalagaInput, dt: number) {
     s.stageClearT += dt;
     if (s.stageClearT > 1.6) {
       s.stage++;
-      s.enemies = buildStage(s.stage);
+      s.enemies = buildStage(s.stage, s.rng);
       s.bullets = [];
-      s.diveTimer = 2.5;
-      s.beamTimer = Math.max(9, 15 - s.stage);
+      s.swayAmp = rr(s.rng, 19, 33);
+      s.swayFreq = rr(s.rng, 0.4, 0.78);
+      s.swayPhase = s.rng() * Math.PI * 2;
+      s.diveTimer = rr(s.rng, 2, 3.6);
+      s.beamTimer = rr(s.rng, Math.max(8, 13 - s.stage), 21);
       s.stageClearT = 0;
       s.message = `Fase ${s.stage}`;
       s.messageT = 2;
