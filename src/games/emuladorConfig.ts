@@ -11,11 +11,14 @@
 export const EMULATOR_CDN_DATA = 'https://cdn.emulatorjs.org/stable/data/';
 export const EMULATOR_LOADER_URL = EMULATOR_CDN_DATA + 'loader.js';
 
-// Teto do Arcade (compatibilidade): ROMs grandes passam de 100 MB com CHD,
-// que não roda aqui; acima disso o navegador tende a travar na leitura.
-export const MAX_ROM_BYTES = 256 * 1024 * 1024;
-
 const MB = 1024 * 1024;
+
+// Sem limitador de arquivo (decisão de dan): biblioteca privada e ROM local
+// aceitam qualquer tamanho/formato; as extensões de cada sistema são só
+// recomendação — fora delas a tela avisa que pode não abrir, sem barrar.
+// Arquivo gigante ocupa memória do aparelho e pode travar o navegador.
+export const LIBRARY_KINDS = ['ROMS', 'BIOS', 'SAVES', 'COVERS'] as const;
+export type LibraryKind = typeof LIBRARY_KINDS[number];
 
 export type EmulatorSystemId =
   | 'arcade' | 'psx' | 'snes' | 'megadrive' | 'n64'
@@ -43,12 +46,10 @@ export type EmulatorSystem = {
   shortName: string;
   subtitle: string;
   color: string;
-  // Pasta do sistema no bucket privado do dono (arcade fica na raiz, como já
-  // estava; retrô usa subpasta por sistema).
+  // Pasta do sistema no bucket privado do dono: <folder>/ROMS|BIOS|SAVES|COVERS.
   folder: string;
   cores: readonly EmulatorCore[];
   extensions: readonly string[];
-  maxBytes: number;
   bios: BiosRequirement;
   performance: string;
   device: string;
@@ -60,8 +61,8 @@ export type EmulatorSystem = {
   unavailableNote?: string;
 };
 
-const CONTROLS_PAD = 'Teclado (setas + teclas de ação, configurável no menu do emulador), controle USB/Bluetooth e botões de toque na tela no celular. Tela cheia no botão do topo.';
-const CONTROLS_ANALOG = 'Controle USB/Bluetooth é o recomendado (analógico); teclado funciona e dá pra remapear no menu do emulador, e no celular há botões de toque na tela. Tela cheia no botão do topo.';
+const CONTROLS_PAD = 'Teclado (setas + teclas de ação, remapeável no menu lateral), controle USB/Bluetooth e botões de toque na tela no celular. Tela cheia no menu lateral.';
+const CONTROLS_ANALOG = 'Controle USB/Bluetooth é o recomendado (analógico); teclado funciona e dá pra remapear no menu lateral, e no celular há botões de toque na tela. Tela cheia no menu lateral.';
 
 export const EMULATOR_SYSTEMS: readonly EmulatorSystem[] = [
   {
@@ -70,13 +71,12 @@ export const EMULATOR_SYSTEMS: readonly EmulatorSystem[] = [
     shortName: 'Arcade',
     subtitle: 'MAME/FBNeo: traga sua ROM e jogue no navegador',
     color: '#8a6d2f',
-    folder: '',
+    folder: 'arcade',
     cores: [
       { id: 'arcade', label: 'FBNeo', hint: 'Padrão do arcade: CPS, Neo Geo, Sega, Konami e mais' },
       { id: 'mame2003_plus', label: 'MAME 2003', hint: 'Alternativa pros clássicos antigos do MAME' },
     ],
     extensions: ['zip'],
-    maxBytes: MAX_ROM_BYTES,
     bios: {
       level: 'recomendada',
       label: 'BIOS só pra Neo Geo (neogeo.zip)',
@@ -102,7 +102,6 @@ export const EMULATOR_SYSTEMS: readonly EmulatorSystem[] = [
     folder: 'psx',
     cores: [{ id: 'psx', label: 'PlayStation', hint: 'Core pcsx_rearmed do EmulatorJS' }],
     extensions: ['zip', 'iso', 'bin', 'cue', 'chd', 'pbp'],
-    maxBytes: 1024 * MB,
     bios: {
       level: 'recomendada',
       label: 'BIOS do PS1 recomendada (ex.: scph5501.bin)',
@@ -129,7 +128,6 @@ export const EMULATOR_SYSTEMS: readonly EmulatorSystem[] = [
     folder: 'snes',
     cores: [{ id: 'snes', label: 'Super Nintendo', hint: 'Core snes9x do EmulatorJS' }],
     extensions: ['zip', 'smc', 'sfc'],
-    maxBytes: 64 * MB,
     bios: {
       level: 'nenhuma',
       label: 'Sem BIOS',
@@ -150,7 +148,6 @@ export const EMULATOR_SYSTEMS: readonly EmulatorSystem[] = [
     folder: 'megadrive',
     cores: [{ id: 'segaMD', label: 'Mega Drive', hint: 'Core genesis_plus_gx do EmulatorJS' }],
     extensions: ['zip', 'md', 'gen', 'smd', 'bin'],
-    maxBytes: 64 * MB,
     bios: {
       level: 'nenhuma',
       label: 'Sem BIOS',
@@ -171,7 +168,6 @@ export const EMULATOR_SYSTEMS: readonly EmulatorSystem[] = [
     folder: 'n64',
     cores: [{ id: 'n64', label: 'Nintendo 64', hint: 'Core mupen64plus_next do EmulatorJS' }],
     extensions: ['zip', 'n64', 'z64', 'v64'],
-    maxBytes: 128 * MB,
     bios: {
       level: 'nenhuma',
       label: 'Sem BIOS',
@@ -195,7 +191,6 @@ export const EMULATOR_SYSTEMS: readonly EmulatorSystem[] = [
     folder: 'mastersystem',
     cores: [{ id: 'segaMS', label: 'Master System', hint: 'Core smsplus do EmulatorJS' }],
     extensions: ['zip', 'sms'],
-    maxBytes: 32 * MB,
     bios: {
       level: 'nenhuma',
       label: 'Sem BIOS',
@@ -219,7 +214,6 @@ export const EMULATOR_SYSTEMS: readonly EmulatorSystem[] = [
       { id: 'gb', label: 'GB / Color', hint: 'Game Boy e Game Boy Color (core gambatte)' },
     ],
     extensions: ['zip', 'gba', 'gb', 'gbc'],
-    maxBytes: 64 * MB,
     bios: {
       level: 'nenhuma',
       label: 'Sem BIOS',
@@ -243,7 +237,6 @@ export const EMULATOR_SYSTEMS: readonly EmulatorSystem[] = [
     folder: 'nes',
     cores: [{ id: 'nes', label: 'Nintendo (NES)', hint: 'Core fceumm do EmulatorJS' }],
     extensions: ['zip', 'nes'],
-    maxBytes: 32 * MB,
     bios: {
       level: 'nenhuma',
       label: 'Sem BIOS',
@@ -264,7 +257,6 @@ export const EMULATOR_SYSTEMS: readonly EmulatorSystem[] = [
     folder: 'dreamcast',
     cores: [{ id: 'dreamcast', label: 'Dreamcast (Flycast)', hint: 'Core flycast — ainda não existe no EmulatorJS estável' }],
     extensions: ['zip', 'cdi', 'gdi', 'chd', 'cue'],
-    maxBytes: 1024 * MB,
     bios: {
       level: 'obrigatoria',
       label: 'BIOS do Dreamcast obrigatória (dc_boot.bin + dc_flash.bin)',
@@ -334,43 +326,34 @@ export function extensionsLabel(system: EmulatorSystem): string {
 }
 
 export type RomCheck =
-  | { ok: true; gameName: string; extension: string }
+  | { ok: true; gameName: string; extension: string; warning?: string }
   | { ok: false; error: string };
 
-// Valida o arquivo escolhido antes de qualquer leitura, pelas regras do
-// sistema: extensão aceita, nome presente e tamanho dentro do teto honesto
-// daquele sistema (disco de PS1/Dreamcast é grande; cartucho, pequeno).
+// Sem limitador: qualquer formato/tamanho entra. Fora das extensões
+// recomendadas do sistema, avisa (pode não abrir no core) sem barrar.
+// Tamanho só precisa ser positivo; arquivo gigante é risco de memória
+// do aparelho, declarado na tela.
 export function checkRomFile(name: string, size: number, systemId: EmulatorSystemId = 'arcade'): RomCheck {
   const system = systemById(systemId);
   const base = name.split(/[\\/]/).pop() ?? '';
   const extension = extensionOf(base);
-  if (!extension || !system.extensions.includes(extension)) {
-    return {
-      ok: false,
-      error: `Formato não aceito no ${system.shortName}. Aceitos: ${extensionsLabel(system)}.`,
-    };
-  }
-  const gameName = base.slice(0, base.length - extension.length - 1).trim();
-  if (!gameName) return { ok: false, error: 'O arquivo precisa ter nome, ex.: jogo.' + extension + '.' };
+  const gameName = (extension ? base.slice(0, base.length - extension.length - 1) : base).trim();
+  if (!gameName || base.startsWith('.')) return { ok: false, error: 'O arquivo precisa ter nome.' };
   if (!Number.isFinite(size) || size <= 0) return { ok: false, error: 'Esse arquivo está vazio.' };
-  if (size > system.maxBytes) {
-    return {
-      ok: false,
-      error: `Arquivo grande demais pra rodar no navegador no ${system.shortName} (limite de ${formatBytes(system.maxBytes)}).`,
-    };
-  }
-  return { ok: true, gameName, extension };
+  const warning = extension && system.extensions.includes(extension)
+    ? undefined
+    : `Formato fora do recomendado pro ${system.shortName} (${extensionsLabel(system)}): pode não abrir no core. Tentando mesmo assim, sem limitador.`;
+  return { ok: true, gameName, extension, warning };
 }
 
-// BIOS local opcional (PS1): arquivo .bin pequeno, só blob no aparelho.
-export const MAX_BIOS_BYTES = 4 * MB;
+// BIOS local (qualquer sistema): sem limitador de formato/tamanho, só blob.
 export function checkBiosFile(name: string, size: number): RomCheck {
   const base = name.split(/[\\/]/).pop() ?? '';
   const extension = extensionOf(base);
-  if (extension !== 'bin') return { ok: false, error: 'BIOS do PS1 é arquivo .bin (ex.: scph5501.bin).' };
+  const gameName = (extension ? base.slice(0, base.length - extension.length - 1) : base).trim();
+  if (!gameName) return { ok: false, error: 'O arquivo de BIOS precisa ter nome.' };
   if (!Number.isFinite(size) || size <= 0) return { ok: false, error: 'Esse arquivo de BIOS está vazio.' };
-  if (size > MAX_BIOS_BYTES) return { ok: false, error: 'Arquivo grande demais pra ser BIOS (limite de 4 MB).' };
-  return { ok: true, gameName: base.slice(0, -4), extension };
+  return { ok: true, gameName, extension };
 }
 
 export function isBiosFileName(system: EmulatorSystem, name: string): boolean {
@@ -390,6 +373,74 @@ export function gameIdFor(gameName: string, size: number, systemId: EmulatorSyst
   return (hash >>> 0) % 900000000 + 100000000;
 }
 
+
+// Estrutura da pasta exclusiva pessoal no bucket privado:
+// <folder>/ROMS, <folder>/BIOS, <folder>/SAVES, <folder>/COVERS.
+export function libraryFolder(system: EmulatorSystem, kind: LibraryKind): string {
+  return system.folder + '/' + kind + '/';
+}
+export const COVER_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'avif'] as const;
+export function baseNameOf(name: string): string {
+  const base = name.split(/[\\/]/).pop() ?? '';
+  const ext = extensionOf(base);
+  return (ext ? base.slice(0, base.length - ext.length - 1) : base).toLowerCase();
+}
+export function isCoverFileName(name: string): boolean {
+  return (COVER_EXTENSIONS as readonly string[]).includes(extensionOf(name));
+}
+
+// Controles remapeáveis (teclado) salvos no aparelho, por sistema.
+// Slots do EmulatorJS (EJS_defaultControls): 0=B 1=Y 2=SELECT 3=START
+// 4..7=direções 8=A 9=X 10=L 11=R 12=L2 13=R2.
+export type ControlAction = { slot: number; label: string; defaultKey: string; gamepad: string };
+export const CONTROL_ACTIONS: readonly ControlAction[] = [
+  { slot: 4, label: 'Cima', defaultKey: 'up arrow', gamepad: 'DPAD_UP' },
+  { slot: 5, label: 'Baixo', defaultKey: 'down arrow', gamepad: 'DPAD_DOWN' },
+  { slot: 6, label: 'Esquerda', defaultKey: 'left arrow', gamepad: 'DPAD_LEFT' },
+  { slot: 7, label: 'Direita', defaultKey: 'right arrow', gamepad: 'DPAD_RIGHT' },
+  { slot: 8, label: 'A', defaultKey: 'z', gamepad: 'BUTTON_1' },
+  { slot: 0, label: 'B', defaultKey: 'x', gamepad: 'BUTTON_2' },
+  { slot: 9, label: 'X', defaultKey: 'a', gamepad: 'BUTTON_3' },
+  { slot: 1, label: 'Y', defaultKey: 's', gamepad: 'BUTTON_4' },
+  { slot: 10, label: 'L', defaultKey: 'q', gamepad: 'LEFT_TOP_SHOULDER' },
+  { slot: 11, label: 'R', defaultKey: 'e', gamepad: 'RIGHT_TOP_SHOULDER' },
+  { slot: 12, label: 'L2', defaultKey: 'tab', gamepad: 'LEFT_BOTTOM_SHOULDER' },
+  { slot: 13, label: 'R2', defaultKey: 'r', gamepad: 'RIGHT_BOTTOM_SHOULDER' },
+  { slot: 2, label: 'Select', defaultKey: 'v', gamepad: 'SELECT' },
+  { slot: 3, label: 'Start', defaultKey: 'enter', gamepad: 'START' },
+];
+export type ControlMapping = Record<number, string>;
+export function defaultControlMapping(): ControlMapping {
+  return Object.fromEntries(CONTROL_ACTIONS.map(a => [a.slot, a.defaultKey]));
+}
+export function sanitizeControlMapping(raw: unknown): ControlMapping {
+  const out = defaultControlMapping();
+  if (raw && typeof raw === 'object') {
+    for (const action of CONTROL_ACTIONS) {
+      const value = (raw as Record<string, unknown>)[String(action.slot)];
+      if (typeof value === 'string' && value.length > 0 && value.length <= 32 && !/[<>"'\\]/.test(value)) {
+        out[action.slot] = value.toLowerCase();
+      }
+    }
+  }
+  return out;
+}
+// event.key -> nome que o EmulatorJS espera.
+export function emulatorKeyName(key: string): string {
+  const map: Record<string, string> = {
+    ArrowUp: 'up arrow', ArrowDown: 'down arrow', ArrowLeft: 'left arrow', ArrowRight: 'right arrow',
+    ' ': 'space', Enter: 'enter', Tab: 'tab', Escape: 'esc', Shift: 'shift', Control: 'ctrl', Alt: 'alt',
+  };
+  return map[key] ?? key.toLowerCase();
+}
+export function buildDefaultControls(mapping: ControlMapping): Record<string, Record<string, { value: string; value2: string }>> {
+  const player: Record<string, { value: string; value2: string }> = {};
+  for (const action of CONTROL_ACTIONS) {
+    player[String(action.slot)] = { value: mapping[action.slot] ?? action.defaultKey, value2: action.gamepad };
+  }
+  return { '0': player };
+}
+
 function jsString(value: string): string {
   return JSON.stringify(value).replace(/</g, '\\u003c');
 }
@@ -405,6 +456,7 @@ export function buildEmulatorHtml(opts: {
   core: string;
   systemId?: EmulatorSystemId;
   biosUrl?: string;
+  controls?: ControlMapping;
 }): string {
   const system = systemById(opts.systemId ?? 'arcade');
   if (!opts.gameUrl.startsWith('blob:')) {
@@ -434,8 +486,12 @@ export function buildEmulatorHtml(opts: {
     'EJS_language = "pt-BR";',
     'EJS_color = "#d9b66d";',
     'EJS_startOnLoaded = true;',
+    ...(opts.controls ? ['EJS_defaultControls = ' + JSON.stringify(buildDefaultControls(sanitizeControlMapping(opts.controls))).replace(/</g, '\\u003c') + ';'] : []),
     'EJS_Buttons = { playPause:true, restart:true, mute:true, settings:true, fullscreen:true, saveState:true, loadState:true, screenRecord:false, gamepad:true, cheat:false, volume:true, saveSavFiles:true, loadSavFiles:true, quickSave:true, quickLoad:true, screenshot:false, cacheManager:true, exitEmulation:false };',
     'window.addEventListener("error", function (e) { parent.postMessage({ type: "arena-emulador-erro", message: String(e.message || "erro") }, "*"); });',
+    // Menu lateral pede salvar/carregar estado: tenta o botão da barra do
+    // EmulatorJS; se não achar, avisa a tela pra orientar o jogador.
+    'window.addEventListener("message", function (e) { var t = e.data && e.data.type; if (t !== "arena-emulador-save" && t !== "arena-emulador-load") return; var words = t === "arena-emulador-save" ? ["save state", "salvar estado", "quick save"] : ["load state", "carregar estado", "quick load"]; var btns = document.querySelectorAll("button, [role=button]"); for (var i = 0; i < btns.length; i++) { var label = ((btns[i].title || "") + " " + (btns[i].getAttribute("aria-label") || "")).toLowerCase(); if (words.some(function (w) { return label.indexOf(w) >= 0; })) { btns[i].click(); parent.postMessage({ type: "arena-emulador-state-ok", action: t }, "*"); return; } } parent.postMessage({ type: "arena-emulador-state-missing", action: t }, "*"); });',
     '</script>',
     '<script src="' + EMULATOR_LOADER_URL + '" onerror="parent.postMessage({type:\'arena-emulador-erro\',message:\'cdn\'},\'*\')"></script>',
     '</body></html>',
