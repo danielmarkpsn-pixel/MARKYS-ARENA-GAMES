@@ -2043,3 +2043,80 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
 @media (max-width: 560px) {
   .emulador-requirements dl > div { grid-template-columns: 1fr; gap: 2px; }
 }
+
+/* Emulador 16:9 + menu lateral + pasta exclusiva pessoal. */
+.emulador-layout { flex: 1 1 auto; min-height: 0; display: flex; align-items: stretch; }
+.emulador-main { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; }
+.emulador-menu {
+  flex: 0 0 auto; width: 52px; border-right: 1px solid var(--gold-border-soft);
+  background: #0d0b08; display: flex; flex-direction: column; min-height: 0;
+}
+.emulador-menu.open { width: 248px; }
+.emulador-menu-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 10px; color: var(--gold); border-bottom: 1px solid #ffffff12;
+}
+.emulador-menu:not(.open) .emulador-menu-head { flex-direction: column; }
+.emulador-menu:not(.open) .emulador-menu-head b { writing-mode: vertical-rl; }
+.emulador-menu-body { overflow-y: auto; padding: 10px; display: grid; gap: 16px; align-content: start; }
+.emulador-menu-body section { display: grid; gap: 6px; }
+.emulador-menu-body h5 {
+  margin: 0; color: #fff; font-size: 13px; text-transform: uppercase; letter-spacing: .06em;
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.emulador-menu-btn {
+  display: inline-flex; align-items: center; gap: 8px; text-align: left;
+  background: #ffffff08; color: var(--text-soft); border: 1px solid #ffffff18;
+  border-radius: 9px; padding: 8px 10px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+}
+.emulador-menu-btn:hover:not(:disabled) { border-color: var(--gold-border-soft); color: #fff; }
+.emulador-menu-btn.active { background: var(--gold); color: #1a1405; border-color: var(--gold); }
+.emulador-menu-btn:disabled { opacity: .5; cursor: default; }
+.emulador-menu-note { margin: 0; color: var(--text-soft); font-size: 12px; line-height: 1.5; }
+.emulador-controls-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.emulador-controls-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--text-soft); font-size: 13px; }
+.emulador-key {
+  min-width: 74px; text-align: center; background: #000; color: var(--gold);
+  border: 1px solid var(--gold-border-soft); border-radius: 7px; padding: 4px 8px;
+  font: inherit; font-size: 12px; font-weight: 800; cursor: pointer;
+}
+.emulador-key.listening { background: var(--gold); color: #1a1405; }
+.emulador-notice { margin: 8px 12px 0; color: #f2e6c8; font-size: 13px; text-align: center; }
+/* Palco 16:9: largura total, proporção fixa, moldura da casa nas laterais.
+   O canvas do EmulatorJS mantém a proporção do jogo (4:3 não distorce). */
+.emulador-stage { align-items: center; justify-content: center; padding: 10px; gap: 6px; }
+.emulador-169 {
+  width: min(100%, calc((100dvh - 190px) * 16 / 9));
+  aspect-ratio: 16 / 9; max-height: calc(100dvh - 190px);
+  background: radial-gradient(120% 140% at 50% 0%, #2a2110 0%, #14100a 55%, #000 100%);
+  border: 1px solid var(--gold-border-soft); border-radius: 14px; overflow: hidden;
+  display: flex; box-shadow: 0 18px 50px #000a;
+}
+.emulador-169:fullscreen { width: 100%; max-height: none; border: 0; border-radius: 0; }
+.emulador-169 .emulador-frame { flex: 1 1 auto; width: 100%; height: 100%; }
+.emulador-library h5 { margin: 6px 0 0; color: var(--gold); font-size: 14px; }
+.emulador-rom-grid {
+  list-style: none; margin: 0; padding: 0; display: grid; gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  max-height: 460px; overflow-y: auto;
+}
+.emulador-rom-card {
+  display: grid; gap: 6px; justify-items: stretch; text-align: center;
+  border: 1px solid #ffffff14; border-radius: 12px; padding: 8px; background: #ffffff06;
+}
+.emulador-rom-card img, .emulador-rom-nocover {
+  width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 8px; background: #000;
+}
+.emulador-rom-nocover {
+  display: flex; align-items: center; justify-content: center; color: var(--gold);
+  font-weight: 800; border: 1px dashed var(--gold-border-soft);
+}
+.emulador-rom-card .emulador-library-name { white-space: normal; overflow-wrap: anywhere; }
+.emulador-rom-card .hud-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  width: auto; height: 36px; font-weight: 700; font-size: 13px;
+}
+@media (max-width: 720px) {
+  .emulador-menu.open { width: 200px; }
+  .emulador-169 { width: 100%; max-height: none; }
+}
