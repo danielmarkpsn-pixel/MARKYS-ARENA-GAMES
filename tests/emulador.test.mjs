@@ -8,9 +8,9 @@ import {
 } from '../src/games/emuladorConfig.ts';
 
 test('aceita .zip de arcade e extrai o nome do set', () => {
-  assert.deepEqual(checkRomFile('mslug.zip', 8_000_000), { ok: true, gameName: 'mslug' });
-  assert.deepEqual(checkRomFile('KOF98.ZIP', 40_000_000), { ok: true, gameName: 'KOF98' });
-  assert.deepEqual(checkRomFile('C:\\roms\\sf2.zip', 3_000_000), { ok: true, gameName: 'sf2' });
+  assert.deepEqual(checkRomFile('mslug.zip', 8_000_000), { ok: true, gameName: 'mslug', extension: 'zip' });
+  assert.deepEqual(checkRomFile('KOF98.ZIP', 40_000_000), { ok: true, gameName: 'KOF98', extension: 'zip' });
+  assert.deepEqual(checkRomFile('C:\\roms\\sf2.zip', 3_000_000), { ok: true, gameName: 'sf2', extension: 'zip' });
 });
 
 test('recusa formato errado, vazio e gigante', () => {
@@ -59,7 +59,7 @@ test('HTML recusa ROM hospedada e core inválido', () => {
     gameUrl: 'https://exemplo.com/mslug.zip', gameName: 'mslug', gameId: 1, core: 'arcade',
   }));
   assert.throws(() => buildEmulatorHtml({
-    gameUrl: 'blob:x', gameName: 'mslug', gameId: 1, core: 'nes',
+    gameUrl: 'blob:x', gameName: 'mslug', gameId: 1, core: 'dreamcast',
   }));
 });
 

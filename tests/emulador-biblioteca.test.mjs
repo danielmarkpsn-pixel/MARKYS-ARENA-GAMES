@@ -32,11 +32,19 @@ function makeEnv() {
     ['neogeo.zip', new TextEncoder().encode('bios')],
     ['leiame.txt', new TextEncoder().encode('não é rom')],
     ['pasta/sf2.zip', new TextEncoder().encode('subpasta não lista')],
+    ['psx/jogo-psx.iso', new TextEncoder().encode('rom-psx')],
+    ['psx/scph5501.bin', new TextEncoder().encode('bios-psx')],
+    ['psx/leiame.txt', new TextEncoder().encode('não é rom')],
+    ['snes/jogo-snes.sfc', new TextEncoder().encode('rom-snes')],
+    ['snes/sub/jogo.sfc', new TextEncoder().encode('subpasta extra não lista')],
+    ['dreamcast/jogo.cdi', new TextEncoder().encode('rom-dc')],
   ]);
   const ROMS = {
-    async list() {
+    async list({ prefix } = {}) {
       return {
-        objects: [...files.entries()].map(([key, bytes]) => ({ key, size: bytes.length })),
+        objects: [...files.entries()]
+          .filter(([key]) => !prefix || key.startsWith(prefix))
+          .map(([key, bytes]) => ({ key, size: bytes.length })),
         truncated: false,
       };
     },
@@ -145,4 +153,52 @@ test('método errado e rota desconhecida: 404', async () => {
   });
   assert.equal((await handleEmulador(post, env)).status, 404);
   assert.equal((await handleEmulador(req('/api/emulador/outra', dan.cookie), env)).status, 404);
+});
+
+
+test('retrô: admin lista só a pasta/extensões do sistema', async () => {
+  const env = makeEnv();
+  const dan = await register(env, 'DanMarkys', 'dan@exemplo.com', true);
+  const psx = await (await handleEmulador(req('/api/emulador/roms?system=psx', dan.cookie), env)).json();
+  assert.deepEqual(psx.roms.map(r => r.name), ['jogo-psx.iso', 'scph5501.bin']);
+  const snes = await (await handleEmulador(req('/api/emulador/roms?system=snes', dan.cookie), env)).json();
+  assert.deepEqual(snes.roms.map(r => r.name), ['jogo-snes.sfc']);
+  const arcade = await (await handleEmulador(req('/api/emulador/roms', dan.cookie), env)).json();
+  assert.deepEqual(arcade.roms.map(r => r.name), ['kof98.zip', 'mslug.zip', 'neogeo.zip']);
+  const bad = await handleEmulador(req('/api/emulador/roms?system=ps2', dan.cookie), env);
+  assert.equal(bad.status, 404);
+});
+
+test('retrô: admin baixa da subpasta; comum 403; traversal 404', async () => {
+  const env = makeEnv();
+  const dan = await register(env, 'DanMarkys', 'dan@exemplo.com', true);
+  const jogador = await register(env, 'Gladiador', 'g@exemplo.com');
+  const ok = await handleEmulador(req('/api/emulador/roms/psx/jogo-psx.iso', dan.cookie), env);
+  assert.equal(ok.status, 200);
+  assert.equal(ok.headers.get('cache-control'), 'private, no-store');
+  assert.equal(await ok.text(), 'rom-psx');
+  for (const path of ['/api/emulador/roms?system=psx', '/api/emulador/roms/psx/jogo-psx.iso']) {
+    assert.equal((await handleEmulador(req(path, jogador.cookie), env)).status, 403, path);
+    assert.equal((await handleEmulador(req(path), env)).status, 401, path);
+  }
+  for (const path of [
+    '/api/emulador/roms/psx/..%2fmslug.zip',
+    '/api/emulador/roms/psx/%2e%2e%2fmslug.zip',
+    '/api/emulador/roms/snes/sub%2fjogo.sfc',
+    '/api/emulador/roms/psx/leiame.txt',
+    '/api/emulador/roms/ps2/jogo.iso',
+    '/api/emulador/roms/arcade/mslug.zip',
+  ]) {
+    assert.equal((await handleEmulador(req(path, dan.cookie), env)).status, 404, path);
+  }
+});
+
+test('validRomName por sistema: extensão errada não passa', () => {
+  assert.equal(validRomName('jogo.iso', 'psx'), true);
+  assert.equal(validRomName('jogo.iso', 'snes'), false);
+  assert.equal(validRomName('jogo.sfc', 'snes'), true);
+  assert.equal(validRomName('jogo.gba', 'gameboy'), true);
+  assert.equal(validRomName('jogo.cdi', 'dreamcast'), true);
+  assert.equal(validRomName('jogo.cdi', 'psx'), false);
+  assert.equal(validRomName('jogo.iso', 'ps2'), false);
 });
