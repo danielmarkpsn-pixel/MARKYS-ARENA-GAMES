@@ -1,0 +1,31 @@
+/* Xadrez online: só o essencial em volta do tabuleiro clássico (.xadrez). */
+.xad-on {
+  width: min(100%, 620px, calc(100dvh - 300px));
+  min-width: min(100%, 300px);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.xad-on-captured {
+  display: flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 4px;
+}
+.xad-on-status {
+  margin: 2px 0 0;
+  text-align: center;
+  font-family: Oxanium, sans-serif;
+  font-weight: 700;
+  font-size: 15px;
+}
+.xad-on-last { color: var(--text-soft, #b8ab8d); font-weight: 600; font-size: 13px; }
+.xad-on-error {
+  margin: 0;
+  text-align: center;
+  color: #ff8a8e;
+  font-size: 13px;
+  font-weight: 600;
+}
+.xad-on .xad-cell:disabled { cursor: default; }

@@ -1,0 +1,34 @@
+/* 21 online: três assentos na mesma mesa (banca, oponente, você).
+   Reaproveita .vinteum-table/.card21/.vinteum-hand do solo. */
+.v21on-table { display: flex; flex-direction: column; gap: 4px; }
+.v21on-meta {
+  margin: 0; text-align: center; color: #cfe8d8; font-size: 13px;
+  font-family: Oxanium, sans-serif; font-weight: 700; letter-spacing: .4px;
+}
+.v21on-seat { padding: 4px 0 2px; }
+.v21on-seat + .v21on-seat { border-top: 1px solid #ffffff22; }
+.v21on-seat-head {
+  display: flex; align-items: center; justify-content: center; gap: 12px;
+  color: #fff; font-family: Oxanium, sans-serif; flex-wrap: wrap;
+}
+.v21on-seat-head strong { font-size: 15px; }
+.v21on-chips {
+  display: inline-flex; align-items: center; gap: 5px; color: var(--gold, #e7c77f);
+  font-weight: 800; font-size: 14px;
+}
+.v21on-status { color: #cfe8d8; font-size: 13px; font-weight: 700; }
+.v21on-hand { min-height: 0; padding: 4px 0 0; }
+.v21on-hand .card21 { width: 60px; height: 86px; }
+.v21on-hand .card21-suit { font-size: 32px; }
+.v21on-actions {
+  display: flex; flex-wrap: wrap; gap: 10px; justify-content: center;
+  padding-top: 10px; min-height: 48px; align-items: center;
+}
+.v21on-actions button:disabled { opacity: .45; cursor: default; }
+.v21on-wait { margin: 0; color: #fff; font-family: Oxanium, sans-serif; font-weight: 700; text-align: center; }
+.v21on-error { margin: 6px 0 0; color: #ffb4a2; text-align: center; font-weight: 700; }
+@media (max-width: 560px) {
+  .v21on-hand .card21 { width: 50px; height: 72px; }
+  .v21on-hand .card21-suit { font-size: 26px; }
+  .v21on-hand .card21-corner { font-size: 14px; }
+}

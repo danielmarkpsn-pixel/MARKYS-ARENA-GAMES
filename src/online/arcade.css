@@ -1,0 +1,162 @@
+/* Duelo arcade sincronizado (Snake/Tetris/Galaga online).
+   Dentro do jogo é o clássico colorido; a moldura segue a casa
+   (preto/dourado). Tela limpa: faixa de placar, jogo, controles. */
+
+.arc-duel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 0;
+}
+
+.arc-strip {
+  flex: 0 0 auto;
+  width: min(94vw, 640px);
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 10px;
+}
+.arc-player {
+  flex: 1 1 0;
+  min-width: 0;
+  display: grid;
+  gap: 1px;
+  padding: 8px 12px;
+  border: 1px solid #ffffff22;
+  border-radius: 14px;
+  background: #00000055;
+  text-align: center;
+}
+.arc-player b {
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 14px;
+}
+.arc-player .arc-score {
+  font-family: Oxanium, sans-serif;
+  font-size: 26px;
+  line-height: 1.05;
+  color: #f2e6c8;
+}
+.arc-player small { color: #e8d9b8; font-size: 11px; }
+.arc-player.leading { border-color: var(--gold, #d9b66d); }
+.arc-clock {
+  align-self: center;
+  display: grid;
+  justify-items: center;
+  gap: 0;
+  color: var(--gold, #d9b66d);
+  font-family: Oxanium, sans-serif;
+}
+.arc-clock b { font-size: 22px; line-height: 1; }
+.arc-clock small { color: #e8d9b8aa; font-size: 10px; letter-spacing: 1.2px; text-transform: uppercase; }
+
+.arc-stage { position: relative; display: grid; justify-items: center; }
+.arc-overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  z-index: 2;
+}
+.arc-panel {
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+  max-width: 340px;
+  text-align: center;
+  background: #0d0d0dd9;
+  border: 1px solid var(--gold-border-soft, #d9b66d55);
+  border-radius: 14px;
+  padding: 18px 22px;
+  color: #f2e6c8;
+}
+.arc-panel b { font-family: Oxanium, sans-serif; font-size: 22px; color: var(--gold, #d9b66d); }
+.arc-panel p { margin: 0; font-size: 13px; color: #e8d9b8; }
+.arc-countdown {
+  font-family: Oxanium, sans-serif;
+  font-size: clamp(72px, 18vw, 128px);
+  font-weight: 800;
+  color: #fff;
+  text-shadow: 0 6px 30px #000000cc, 0 0 42px #d9b66d88;
+  pointer-events: none;
+}
+.arc-error { margin: 0; color: #ff9d8a; font-size: 13px; text-align: center; }
+
+/* Snake */
+.arc-snake-canvas {
+  display: block;
+  width: min(calc(100dvh - 340px), 94vw, 520px);
+  min-width: 240px;
+  aspect-ratio: 1;
+  height: auto;
+  border: 10px solid transparent;
+  border-image: linear-gradient(160deg, #5a3a1e, #3a2410) 1;
+  border-radius: 14px;
+  box-shadow: 0 24px 50px #00000090;
+  touch-action: none;
+}
+.arc-snake-pad {
+  display: grid;
+  grid-template-columns: repeat(3, 56px);
+  gap: 6px;
+  justify-content: center;
+}
+.arc-snake-pad .secondary { padding: 11px 0; display: grid; place-items: center; }
+
+/* Tetris */
+.arc-tetris-layout { display: flex; gap: 14px; justify-content: center; align-items: flex-start; }
+.arc-tetris-board {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  width: min(calc((100dvh - 330px) / 2), 62vw, 300px);
+  min-width: 170px;
+  aspect-ratio: 1 / 2;
+  background: #10141c;
+  border: 9px solid transparent;
+  border-image: linear-gradient(160deg, #3a3f4a, #171a21) 1;
+  border-radius: 10px;
+  box-shadow: inset 0 0 40px #00000090, 0 24px 50px #00000090;
+  overflow: hidden;
+}
+.arc-tetris-cell { border: 1px solid #ffffff14; border-radius: 3px; }
+.arc-tetris-cell.ghost { background: #ffffff14; border-color: #ffffff30; }
+.arc-tetris-side { display: flex; flex-direction: column; gap: 10px; min-width: 92px; align-items: center; }
+.arc-tetris-next-wrap { display: grid; place-items: center; gap: 4px; }
+.arc-tetris-next-label { color: #e8d9b8; font-size: 11px; letter-spacing: 1.4px; text-transform: uppercase; }
+.arc-tetris-next { display: grid; gap: 2px; justify-content: center; min-height: 36px; align-content: center; }
+.arc-tetris-mini { width: 15px; height: 15px; border-radius: 4px; }
+.arc-tetris-stats { display: grid; gap: 2px; text-align: center; color: #e8d9b8; font-size: 12px; }
+.arc-tetris-stats b { font-family: Oxanium, sans-serif; font-size: 22px; color: var(--gold, #d9b66d); line-height: 1; }
+.arc-tetris-pad { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.arc-tetris-pad button { padding: 12px 16px; display: grid; place-items: center; }
+
+/* Galaga */
+.arc-galaga-canvas {
+  display: block;
+  width: min(calc((100dvh - 330px) * 0.75), 94vw, 430px);
+  min-width: 220px;
+  aspect-ratio: 3 / 4;
+  height: auto;
+  border: 3px solid #d9b66d66;
+  border-radius: 12px;
+  box-shadow: 0 24px 50px #00000090;
+  touch-action: none;
+  background: #070b1c;
+}
+.arc-galaga-pad { display: flex; gap: 10px; justify-content: center; }
+.arc-galaga-pad .secondary { padding: 13px 24px; font-size: 17px; }
+.arc-galaga-fire { padding: 13px 32px; letter-spacing: 2px; }
+
+@media (max-width: 560px) {
+  .arc-player .arc-score { font-size: 21px; }
+  .arc-clock b { font-size: 18px; }
+  .arc-snake-canvas { border-width: 7px; }
+  .arc-tetris-board { border-width: 7px; }
+}

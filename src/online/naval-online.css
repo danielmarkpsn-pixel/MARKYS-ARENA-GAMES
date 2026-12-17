@@ -1,0 +1,55 @@
+/* Batalha Naval online: só o invólucro da sala — tabuleiros, navios,
+   bandeja e botões são as classes naval-* do solo (styles.css). */
+.naval-online {
+  /* Filho flex da sala (chrome acima/abaixo): ocupa o meio sem estourar. */
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  align-self: stretch;
+  height: auto;
+}
+.naval-online-status {
+  flex: 0 0 auto;
+  padding: 6px 12px 2px;
+  font-family: Oxanium, sans-serif;
+  font-weight: 700;
+  font-size: 15px;
+  color: #fff;
+  text-align: center;
+}
+/* Na sala há o chrome da partida acima: tabuleiro inimigo um pouco
+   menor que no solo e frota própria compacta, sem rolagem. */
+.naval-online .naval-enemy .naval-board-shell {
+  width: min(100%, calc(100dvh - 190px), 720px);
+}
+.naval-online .naval-own .naval-board-shell {
+  width: min(100%, calc(100dvh - 330px), 340px);
+}
+.naval-online .naval-layout.setup .naval-board-shell {
+  width: min(100%, calc(100dvh - 150px), 720px);
+}
+.naval-online-waiting { grid-template-columns: minmax(0, 1fr); }
+.naval-online-waiting .naval-own .naval-board-shell {
+  width: min(92vw, calc(100dvh - 220px), 520px);
+}
+.naval-online-remaining {
+  display: grid;
+  gap: 5px;
+  justify-items: start;
+}
+.naval-online-remaining-ship {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-soft);
+  font-size: 12px;
+}
+.naval-online-remaining-ship.sunk { opacity: .45; }
+.naval-online-remaining-ship.sunk small { text-decoration: line-through; }
+@media (max-width: 760px) {
+  .naval-online .naval-enemy .naval-board-shell { width: min(96vw, 44dvh); }
+  .naval-online .naval-own .naval-board-shell { width: min(44vw, 24dvh); }
+  .naval-online .naval-layout.setup .naval-board-shell { width: min(96vw, 47dvh); }
+  .naval-online-remaining-ship small { display: none; }
+  .naval-online-remaining { grid-template-columns: repeat(2, auto); gap: 4px 10px; }
+}

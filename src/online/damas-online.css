@@ -1,0 +1,43 @@
+/* Damas online: só o essencial em volta do tabuleiro de madeira (.damas). */
+.damas-on {
+  width: min(100%, 620px, calc(100dvh - 300px));
+  min-width: min(100%, 300px);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.damas-on-captured {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 22px;
+  padding: 0 4px;
+}
+.damas-on-captured small { color: var(--text-soft, #b8ab8d); font-size: 12px; }
+.damas-on-pips { font-size: 13px; letter-spacing: 2px; line-height: 1; }
+.damas-on-pips.light { color: #e8c491; text-shadow: 0 1px 2px #000; }
+.damas-on-pips.dark { color: #2e1a08; text-shadow: 0 0 3px #c99a5b99; }
+.damas-on-ring {
+  position: absolute;
+  inset: 4%;
+  border: 4px solid #e7c77fcc;
+  border-radius: 50%;
+  box-shadow: 0 0 14px #e7c77f88;
+  pointer-events: none;
+}
+.damas-on-status {
+  margin: 2px 0 0;
+  text-align: center;
+  font-family: Oxanium, sans-serif;
+  font-weight: 700;
+  font-size: 15px;
+}
+.damas-on-error {
+  margin: 0;
+  text-align: center;
+  color: #ff8a8e;
+  font-size: 13px;
+  font-weight: 600;
+}
+.damas-on .damas-cell:disabled { cursor: default; }
