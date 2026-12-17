@@ -1961,3 +1961,85 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
   .online-player .avatar-md { width: 36px; height: 36px; }
   .online-sala .velha-board { width: min(96vw, calc(100dvh - 300px)); }
 }
+
+/* Emulador Arcade (MAME/FBNeo): tela dedicada, ROM local do jogador. */
+.emulador-screen { display: flex; flex-direction: column; }
+.emulador-empty {
+  flex: 1 1 auto; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 12px; text-align: center;
+  padding: 24px 18px; max-width: 680px; margin: 0 auto; width: 100%;
+}
+.emulador-empty h3 { margin: 0; color: #fff; font-size: 24px; }
+.emulador-empty p { margin: 0; color: var(--text-soft); line-height: 1.55; }
+.emulador-privacy {
+  display: inline-flex; align-items: center; gap: 8px;
+  border: 1px solid var(--gold-border-soft); border-radius: 12px;
+  padding: 10px 14px; color: #f2e6c8 !important; font-size: 14px;
+}
+.emulador-pick { display: inline-flex; align-items: center; gap: 8px; }
+.emulador-error { color: #e0655a !important; font-weight: 700; }
+.emulador-tips {
+  text-align: left; color: var(--text-soft); line-height: 1.6;
+  font-size: 14px; margin: 6px 0 0; padding-left: 20px; display: grid; gap: 6px;
+}
+.emulador-tips code { color: var(--gold); }
+.emulador-stage { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.emulador-frame {
+  flex: 1 1 auto; min-height: 0; width: 100%; border: 0; background: #000;
+}
+.emulador-note {
+  flex: 0 0 auto; margin: 0; padding: 7px 12px; text-align: center;
+  color: #e8d9b8aa; font-size: 12px;
+}
+/* Biblioteca privada do dono (só admin): lista das ROMs do bucket fechado. */
+.emulador-library {
+  width: 100%; text-align: left; display: grid; gap: 8px;
+  border: 1px solid var(--gold-border-soft); border-radius: 14px;
+  padding: 14px 16px; background: #ffffff08;
+}
+.emulador-library h4 {
+  margin: 0; color: #fff; font-size: 17px;
+  display: inline-flex; align-items: center; gap: 8px;
+}
+.emulador-library p { font-size: 14px; }
+.emulador-library code { color: var(--gold); }
+.emulador-library-list {
+  list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 6px;
+  max-height: 320px; overflow-y: auto;
+}
+.emulador-library-list li {
+  display: flex; align-items: center; gap: 10px;
+  border: 1px solid #ffffff14; border-radius: 10px; padding: 7px 10px;
+}
+.emulador-library-name {
+  flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; color: #fff; font-weight: 700; font-size: 14px;
+}
+.emulador-library-name small { color: var(--gold); font-weight: 700; margin-left: 8px; }
+.emulador-library-size { color: var(--text-soft); font-size: 13px; white-space: nowrap; }
+.emulador-library-list .hud-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  width: auto; height: 36px; padding: 0 12px; font-weight: 700; font-size: 13px;
+}
+.emulador-library-list .hud-btn:disabled { opacity: .55; cursor: default; }
+.emulador-spin { animation: emulador-spin 1s linear infinite; }
+@keyframes emulador-spin { to { transform: rotate(360deg); } }
+
+/* Emuladores Retrô: exigências do sistema + capa tipográfica provisória. */
+.emulador-requirements {
+  width: 100%; text-align: left; display: grid; gap: 8px;
+  border: 1px solid var(--gold-border-soft); border-radius: 14px;
+  padding: 14px 16px; background: #ffffff08;
+}
+.emulador-requirements h4 { margin: 0; color: var(--gold); font-size: 16px; }
+.emulador-requirements dl { margin: 0; display: grid; gap: 8px; }
+.emulador-requirements dl > div {
+  display: grid; grid-template-columns: 150px 1fr; gap: 10px;
+  border-top: 1px solid #ffffff12; padding-top: 8px;
+}
+.emulador-requirements dt { color: #fff; font-weight: 800; font-size: 13px; }
+.emulador-requirements dd { margin: 0; color: var(--text-soft); font-size: 14px; line-height: 1.5; }
+.emulador-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+@media (max-width: 560px) {
+  .emulador-requirements dl > div { grid-template-columns: 1fr; gap: 2px; }
+}

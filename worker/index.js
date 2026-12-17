@@ -1,6 +1,7 @@
 import { handleAuth, handleAdmin, handlePerfil } from './auth.js';
 import { handleAmigos } from './amigos.js';
 import { handleOnline } from './online.js';
+import { handleEmulador } from './emulador.js';
 
 export default {
   async fetch(request, env) {
@@ -11,6 +12,7 @@ export default {
         if (url.pathname === '/api/perfil') return await handlePerfil(request, env);
         if (url.pathname.startsWith('/api/amigos')) return await handleAmigos(request, env);
         if (url.pathname.startsWith('/api/online')) return await handleOnline(request, env);
+        if (url.pathname.startsWith('/api/emulador')) return await handleEmulador(request, env);
         return await handleAuth(request, env);
       } catch (error) {
         console.error('auth error', error);

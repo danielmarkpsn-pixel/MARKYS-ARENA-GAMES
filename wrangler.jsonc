@@ -19,12 +19,26 @@
       "migrations_dir": "migrations"
     }
   ],
+  // Biblioteca privada de ROMs do dono: bucket SEM acesso público; só a
+  // API /api/emulador/* (somente is_admin) lê dele. Ver docs/emulador.md.
+  "r2_buckets": [
+    {
+      "binding": "ROMS",
+      "bucket_name": "markys-arena-roms"
+    }
+  ],
   "previews": {
     "d1_databases": [
       {
         "binding": "DB",
         "database_name": "markys-arena",
         "database_id": "d231c6c3-395e-4257-8ade-8de29475a3ec"
+      }
+    ],
+    "r2_buckets": [
+      {
+        "binding": "ROMS",
+        "bucket_name": "markys-arena-roms"
       }
     ]
   }
