@@ -1,8 +1,7 @@
 // MARKYS ARENA GAMES — amigos e convites
 // Buscar por apelido, pedido de amizade, presença por heartbeat e convite
-// pra jogar. Letras honestas: convite de Jogo da Velha aceito cria a sala
-// online entre os dois (worker/online.js); nos outros jogos o online ainda
-// está em construção e aceitar abre o jogo solo.
+// pra jogar. Convite aceito de qualquer clássico cria a sala online
+// entre os dois (worker/online.js) — os 10 são online.
 // Presença não é socket: online = heartbeat nos últimos 3 minutos.
 // Nunca expõe e-mail, senha ou token de outro jogador.
 import { json, sameOrigin, readJsonBody, userFromSession, nicknameKey, normalizeFrameId } from './auth.js';

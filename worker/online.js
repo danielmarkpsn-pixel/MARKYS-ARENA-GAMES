@@ -1,6 +1,6 @@
-// MARKYS ARENA GAMES — Arena Online passo 1: partida entre amigos.
-// Prova completa com o Jogo da Velha; a estrutura (tabela matches, sala,
-// polling, revanche) é o framework dos próximos jogos de turno.
+// MARKYS ARENA GAMES — Arena Online: os 10 Jogos Clássicos entre amigos.
+// Tabela matches, sala, polling e revanche são o framework comum; as
+// regras de cada jogo vivem em worker/games/<id>.js.
 //
 // Servidor manda no estado: o cliente manda só a jogada ({move}), nunca o
 // tabuleiro. Cada jogo registra em GAMES: estado inicial, validação da
@@ -13,7 +13,18 @@
 // partida não existisse. Nunca expõe e-mail, senha ou token de ninguém.
 import { json, sameOrigin, readJsonBody, userFromSession, normalizeFrameId } from './auth.js';
 
-export const ONLINE_GAMES = ['velha'];
+import { game as damas } from './games/damas.js';
+import { game as xadrez } from './games/xadrez.js';
+import { game as domino } from './games/domino.js';
+import { game as naval } from './games/naval.js';
+import { game as vinteum } from './games/vinteum.js';
+import { game as sinuca } from './games/sinuca.js';
+import { game as snake } from './games/snake.js';
+import { game as tetris } from './games/tetris.js';
+import { game as galaga } from './games/galaga.js';
+
+export const ONLINE_GAMES = ['velha', 'damas', 'xadrez', 'domino', 'naval',
+  'vinteum', 'sinuca', 'snake', 'tetris', 'galaga'];
 const ONLINE_WINDOW_MS = 3 * 60 * 1000;
 const PRESENCE_TOUCH_MS = 15 * 1000;
 
@@ -64,13 +75,27 @@ const GAMES = {
       return { board: state.board, line: state.line ?? null };
     },
   },
+  damas, xadrez, domino, naval, vinteum, sinuca, snake, tetris, galaga,
 };
+
+// Contexto do servidor pros jogos: relógio e sorteio criptográfico.
+// Sorteio (monte, baralho, semente) nunca vem do cliente.
+function gameCtx() {
+  return {
+    now: Date.now(),
+    random() {
+      const buf = new Uint32Array(1);
+      crypto.getRandomValues(buf);
+      return buf[0] / 4294967296;
+    },
+  };
+}
 
 // Estado completo gravado: parte do jogo + parte da sala (entered/rematch/
 // dismissed/result/round), comum a todos os jogos de turno.
 function freshState(game) {
   return {
-    ...GAMES[game].initialState(),
+    ...GAMES[game].initialState(gameCtx()),
     result: null, // win | draw | resigned | left | cancelled
     resignedBy: null,
     entered: { x: false, o: false },
@@ -123,7 +148,7 @@ function matchDetail(match, meId) {
     status: match.status,
     turn: match.turn,
     mySide: side,
-    myTurn: match.status === 'playing' && match.turn === side,
+    myTurn: match.status === 'playing' && (Boolean(GAMES[match.game]?.simultaneous) || match.turn === side),
     winnerId: match.winner ?? null,
     winnerSide: match.winner ? sideOf(match, match.winner) : null,
     result: state.result,
@@ -142,6 +167,7 @@ function matchDetail(match, meId) {
         frame_id: match.o_frame, last_seen_at: match.o_seen,
       }, now),
     },
+    serverNow: now,
     createdAt: match.created_at,
     updatedAt: match.updated_at,
     lastMoveAt: match.last_move_at ?? null,
@@ -217,14 +243,15 @@ export async function createMatchFromInvite(db, invite) {
   if (existing) return existing.id;
   const state = freshState(invite.game_id);
   state.entered.o = true;
+  const firstTurn = GAMES[invite.game_id].initialTurn?.(state) === 'o' ? 'o' : 'x';
   const now = nowIso();
   const id = crypto.randomUUID();
   await db.prepare(
     `INSERT INTO matches (id, game, player_x, player_o, state, turn, status, winner,
                           invite_id, created_at, updated_at, last_move_at)
-     VALUES (?, ?, ?, ?, ?, 'x', 'waiting', NULL, ?, ?, ?, NULL)`,
+     VALUES (?, ?, ?, ?, ?, ?, 'waiting', NULL, ?, ?, ?, NULL)`,
   ).bind(id, invite.game_id, invite.from_id, invite.to_id,
-    JSON.stringify(state), invite.id, now, now).run();
+    JSON.stringify(state), firstTurn, invite.id, now, now).run();
   return id;
 }
 
@@ -283,6 +310,21 @@ export async function handleOnline(request, env) {
   if (request.method === 'GET' && !action) {
     // Polling da sala também é presença: o oponente vê que estou aqui.
     await touchPresence(db, me);
+    // Jogo com relógio (arcade) pode encerrar por timeout no polling.
+    const tick = GAMES[match.game].tick;
+    if (tick && match.status === 'playing') {
+      const outcome = tick(state, gameCtx());
+      if (outcome?.finished) {
+        await saveMatch(db, match, {
+          state: JSON.stringify({
+            ...state, ...outcome.state, result: outcome.result,
+            rematch: { x: false, o: false },
+          }),
+          status: 'finished',
+          winner: outcome.winnerSide ? playerIdOf(match, outcome.winnerSide) : null,
+        });
+      }
+    }
     const fresh = await loadMatch(db, matchId);
     return json(200, { match: matchDetail(fresh, me.id) });
   }
@@ -313,12 +355,16 @@ export async function handleOnline(request, env) {
 
   if (action === 'jogada') {
     if (match.status !== 'playing') return conflict('A partida não está em andamento.');
-    if (match.turn !== side) return conflict('Não é a sua vez.');
+    if (!GAMES[match.game].simultaneous && match.turn !== side) {
+      return conflict('Não é a sua vez.');
+    }
     let outcome;
     try {
-      outcome = GAMES[match.game].applyMove(state, side, body.move);
+      outcome = GAMES[match.game].applyMove(state, side, body.move, gameCtx());
     } catch (error) {
-      if (error instanceof MoveError) return json(error.status, { error: error.message });
+      if (error && Number.isInteger(error.status)) {
+        return json(error.status, { error: error.message });
+      }
       throw error;
     }
     const nextState = {
@@ -328,7 +374,8 @@ export async function handleOnline(request, env) {
     };
     const saved = await saveMatch(db, match, {
       state: JSON.stringify(nextState),
-      turn: otherSide(side),
+      turn: outcome.nextTurn === 'x' || outcome.nextTurn === 'o'
+        ? outcome.nextTurn : otherSide(side),
       status: outcome.finished ? 'finished' : 'playing',
       winner: outcome.winnerSide ? playerIdOf(match, outcome.winnerSide) : null,
       last_move_at: nowIso(),
@@ -389,7 +436,7 @@ export async function handleOnline(request, env) {
         player_x: match.player_o,
         player_o: match.player_x,
         state: JSON.stringify(next),
-        turn: 'x',
+        turn: GAMES[match.game].initialTurn?.(next) === 'o' ? 'o' : 'x',
         status: 'playing',
         winner: null,
         last_move_at: null,
