@@ -1,4 +1,4 @@
-// Testes da Arena Online passo 1: dois jogadores de verdade, fim a fim —
+// Testes da Arena Online (Velha + framework): dois jogadores de verdade, fim a fim —
 // convite de Velha aceito cria a sala, jogadas alternadas validadas no
 // servidor, vitória/empate, fora da vez, casa ocupada, revanche trocando
 // lados, desistência, sair/cancelar e terceiro barrado.
@@ -86,7 +86,7 @@ const jogar = (env, who, id, cell, extra = {}) =>
 test('convite de Velha aceito cria sala; outro jogo abre solo sem sala', async () => {
   const env = makeEnv();
   const { a, b } = await makeFriends(env);
-  assert.deepEqual(ONLINE_GAMES, ['velha']);
+  assert.equal(ONLINE_GAMES.length, 10);
 
   const matchId = await makeMatch(env, a, b);
   const salaB = await matchOf(await online(env, b.cookie, `/api/online/partidas/${matchId}`));
@@ -116,7 +116,7 @@ test('convite de Velha aceito cria sala; outro jogo abre solo sem sala', async (
   assert.equal(salaA.myTurn, true);
   assert.equal((await entrar(env, a, matchId)).status, 200);
 
-  // Convite de outro jogo: aceito sem sala (online em construção).
+  // Convite de outro clássico também cria sala (todos online).
   const c = await register(env, 'Campeao', 'c@exemplo.com');
   await amigos(env, a.cookie, '/api/amigos/pedir', { userId: c.user.id });
   await amigos(env, c.cookie, '/api/amigos/responder', { userId: a.user.id, accept: true });
@@ -124,9 +124,9 @@ test('convite de Velha aceito cria sala; outro jogo abre solo sem sala', async (
     { userId: c.user.id, gameId: 'damas' })).json();
   const accepted = await (await amigos(env, c.cookie, '/api/amigos/convite/responder',
     { inviteId: invite.id, accept: true })).json();
-  assert.equal(accepted.online, false);
-  assert.equal(accepted.matchId, null);
-  assert.equal(env.sqlite.prepare('SELECT COUNT(*) AS n FROM matches').get().n, 1);
+  assert.equal(accepted.online, true);
+  assert.ok(accepted.matchId);
+  assert.equal(env.sqlite.prepare('SELECT COUNT(*) AS n FROM matches').get().n, 2);
 });
 
 test('jogadas alternadas até a vitória; fora da vez e casa ocupada recusadas', async () => {

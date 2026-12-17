@@ -3,15 +3,35 @@ import { ArrowLeft, Flag, LogOut, RotateCcw, Swords } from 'lucide-react';
 import GameHud from './games/GameHud';
 import { Avatar } from './Perfil';
 import {
-  onlineApi, presenceLabel, type MatchDetail, type OnlinePlayer,
+  ONLINE_GAME_NAMES, onlineApi, presenceLabel,
+  type MatchDetail, type OnlinePlayer,
 } from './online';
+import VelhaOnline from './online/VelhaOnline';
+import DamasOnline from './online/DamasOnline';
+import XadrezOnline from './online/XadrezOnline';
+import DominoOnline from './online/DominoOnline';
+import NavalOnline from './online/NavalOnline';
+import VinteUmOnline from './online/VinteUmOnline';
+import SinucaOnline from './online/SinucaOnline';
+import SnakeOnline from './online/SnakeOnline';
+import TetrisOnline from './online/TetrisOnline';
+import GalagaOnline from './online/GalagaOnline';
 
-// Sala online do Jogo da Velha: tabuleiro grande e limpo, só o essencial.
+// Sala online genérica dos 10 clássicos: casca comum (jogadores, presença,
+// revanche, desistir, reconectar) + tabuleiro/campo de cada jogo.
 // Estado vem do servidor por polling de ~1,5s (sem socket fingido); a
 // jogada só é mandada, quem valida e grava é o servidor. Voltar é só
 // navegação — a partida continua ativa e dá pra reconectar por Amigos.
 
 const POLL_MS = 1500;
+const BOARDS: Record<string, React.ComponentType<{
+  match: MatchDetail; onMove: (move: unknown) => Promise<void>; busy: boolean;
+}>> = {
+  velha: VelhaOnline, damas: DamasOnline, xadrez: XadrezOnline,
+  domino: DominoOnline, naval: NavalOnline, vinteum: VinteUmOnline,
+  sinuca: SinucaOnline, snake: SnakeOnline, tetris: TetrisOnline,
+  galaga: GalagaOnline,
+};
 
 type Props = {
   matchId: string;
@@ -19,7 +39,7 @@ type Props = {
   notify: (message: string) => void;
 };
 
-export default function OnlineVelha({ matchId, onBack, notify }: Props) {
+export default function OnlineRoom({ matchId, onBack, notify }: Props) {
   const [match, setMatch] = useState<MatchDetail | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -47,7 +67,7 @@ export default function OnlineVelha({ matchId, onBack, notify }: Props) {
     return () => { alive.current = false; window.clearInterval(timer); };
   }, [matchId, load]);
 
-  const act = async (path: string, body: unknown, success?: string) => {
+  const act = async (path: string, body: unknown, success?: string, silent = false) => {
     setBusy(true);
     try {
       const data = await onlineApi(`/api/online/partidas/${matchId}/${path}`, body);
@@ -55,8 +75,8 @@ export default function OnlineVelha({ matchId, onBack, notify }: Props) {
       if (success) notify(success);
       return data.match as MatchDetail;
     } catch (e) {
-      notify(e instanceof Error ? e.message : 'Não foi possível concluir.');
-      void load();
+      if (!silent) notify(e instanceof Error ? e.message : 'Não foi possível concluir.');
+      if (!silent) void load();
       return null;
     } finally {
       if (alive.current) setBusy(false);
@@ -66,7 +86,7 @@ export default function OnlineVelha({ matchId, onBack, notify }: Props) {
   if (!match) {
     return (
       <section className="damas velha online-sala game-screen">
-        <GameHud title="Jogo da Velha online" onBack={onBack}>
+        <GameHud title="Sala online" onBack={onBack}>
           <span className="hud-status" role="status">
             {error || 'Entrando na sala…'}
           </span>
@@ -125,13 +145,12 @@ export default function OnlineVelha({ matchId, onBack, notify }: Props) {
     );
   };
 
-  const canPlay = match.status === 'playing' && match.myTurn && !busy;
   const myRematch = match.rematch[match.mySide];
   const opponentRematch = match.rematch[opponentSide];
 
   return (
     <section className="damas velha online-sala game-screen">
-      <GameHud title="Jogo da Velha online" onBack={onBack}>
+      <GameHud title={`${ONLINE_GAME_NAMES[match.game] ?? 'Arena'} online`} onBack={onBack}>
         <span className={`hud-status${over ? ' winner' : ''}`} role="status">{status}</span>
         <span className="hud-score" title="Rodada da sala">
           <small>Rodada</small> {match.round}
@@ -145,23 +164,20 @@ export default function OnlineVelha({ matchId, onBack, notify }: Props) {
           {playerCard(match.players.o, 'o')}
         </div>
 
-        <div className="velha-board" role="grid" aria-label="Tabuleiro do jogo da velha online">
-          {match.state.board.map((cell, i) => (
-            <button key={i} role="gridcell"
-              className={`velha-cell${match.state.line?.includes(i) ? ' win' : ''}`}
-              onClick={() => void act('jogada', { move: { cell: i } })}
-              disabled={!canPlay || !!cell}
-              aria-label={`Casa ${i + 1}${cell ? `, ${cell}` : ', vazia'}`}>
-              {cell === 'X' && <svg viewBox="0 0 60 60" className="velha-mark x" aria-hidden="true"><path d="M14 14 L46 46 M46 14 L14 46" /></svg>}
-              {cell === 'O' && <svg viewBox="0 0 60 60" className="velha-mark o" aria-hidden="true"><circle cx="30" cy="30" r="17" /></svg>}
-            </button>
-          ))}
-        </div>
+        {(() => {
+          const Board = BOARDS[match.game] ?? VelhaOnline;
+          return <Board match={match} busy={busy}
+            onMove={async (move: unknown) => {
+              const done = await act('jogada', { move }, undefined,
+                ['snake', 'tetris', 'galaga'].includes(match.game));
+              if (!done) throw new Error('Jogada recusada.');
+            }} />;
+        })()}
 
         {error && <p className="online-message" role="alert">{error} Tentando reconectar…</p>}
         {match.status === 'waiting' && (
           <p className="online-message">
-            Você é o {match.mySide.toUpperCase()}. A partida começa quando{' '}
+            A partida começa quando{' '}
             {opponent.nickname} entrar — ele foi chamado no badge de Amigos.
           </p>
         )}
@@ -170,7 +186,7 @@ export default function OnlineVelha({ matchId, onBack, notify }: Props) {
             {myRematch && !opponentRematch
               ? `Revanche pedida. Aguardando ${opponent.nickname} aceitar…`
               : opponentRematch && !myRematch
-                ? `${opponent.nickname} pediu revanche. Aceitar troca os lados: quem era O abre de X.`
+                ? `${opponent.nickname} pediu revanche. Aceitar troca os lados: quem era O abre a nova rodada.`
                 : 'Revanche só começa com os dois aceitando, trocando os lados.'}
           </p>
         )}
