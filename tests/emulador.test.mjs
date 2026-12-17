@@ -3,23 +3,24 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  EMULATOR_CDN_DATA, EMULATOR_LOADER_URL, MAX_ROM_BYTES,
+  EMULATOR_CDN_DATA, EMULATOR_LOADER_URL,
   buildEmulatorHtml, checkRomFile, gameIdFor, isArcadeCore,
 } from '../src/games/emuladorConfig.ts';
 
 test('aceita .zip de arcade e extrai o nome do set', () => {
-  assert.deepEqual(checkRomFile('mslug.zip', 8_000_000), { ok: true, gameName: 'mslug', extension: 'zip' });
-  assert.deepEqual(checkRomFile('KOF98.ZIP', 40_000_000), { ok: true, gameName: 'KOF98', extension: 'zip' });
-  assert.deepEqual(checkRomFile('C:\\roms\\sf2.zip', 3_000_000), { ok: true, gameName: 'sf2', extension: 'zip' });
+  assert.equal(checkRomFile('mslug.zip', 8_000_000).gameName, 'mslug');
+  assert.equal(checkRomFile('KOF98.ZIP', 40_000_000).extension, 'zip');
+  assert.equal(checkRomFile('C:\\roms\\sf2.zip', 3_000_000).gameName, 'sf2');
 });
 
-test('recusa formato errado, vazio e gigante', () => {
-  assert.equal(checkRomFile('jogo.nes', 1000).ok, false);
-  assert.equal(checkRomFile('jogo.7z', 1000).ok, false);
+test('sem limitador: qualquer formato/tamanho entra, com aviso fora do recomendado', () => {
+  assert.equal(checkRomFile('jogo.7z', 1000).ok, true);
+  assert.match(checkRomFile('jogo.7z', 1000).warning, /sem limitador/);
+  assert.equal(checkRomFile('mslug.zip', 5 * 1024 * 1024 * 1024).ok, true);
+  assert.equal(checkRomFile('sem-extensao', 1000).ok, true);
   assert.equal(checkRomFile('.zip', 1000).ok, false);
   assert.equal(checkRomFile('mslug.zip', 0).ok, false);
-  assert.equal(checkRomFile('mslug.zip', MAX_ROM_BYTES + 1).ok, false);
-  assert.equal(checkRomFile('mslug.zip', MAX_ROM_BYTES).ok, true);
+  assert.equal(checkRomFile('mslug.zip', 1000).warning, undefined);
 });
 
 test('cores: só arcade (FBNeo) e mame2003_plus', () => {

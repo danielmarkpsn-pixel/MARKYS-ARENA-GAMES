@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { handleAuth } from '../worker/auth.js';
-import { handleEmulador, validRomName } from '../worker/emulador.js';
+import { handleEmulador, parseLibraryPath, validRomName } from '../worker/emulador.js';
 
 function makeEnv() {
   const sqlite = new DatabaseSync(':memory:');
@@ -38,6 +38,16 @@ function makeEnv() {
     ['snes/jogo-snes.sfc', new TextEncoder().encode('rom-snes')],
     ['snes/sub/jogo.sfc', new TextEncoder().encode('subpasta extra não lista')],
     ['dreamcast/jogo.cdi', new TextEncoder().encode('rom-dc')],
+    ['arcade/ROMS/sf2.zip', new TextEncoder().encode('rom-sf2-nova')],
+    ['arcade/ROMS/mslug.zip', new TextEncoder().encode('rom-mslug-nova')],
+    ['arcade/BIOS/neogeo.zip', new TextEncoder().encode('bios-nova')],
+    ['arcade/COVERS/mslug.png', new TextEncoder().encode('capa-mslug')],
+    ['arcade/SAVES/mslug.srm', new TextEncoder().encode('save-mslug')],
+    ['snes/ROMS/Jogo Acentuado (BR).sfc', new TextEncoder().encode('rom-acentuada')],
+    ['snes/COVERS/Jogo Acentuado (BR).jpg', new TextEncoder().encode('capa-acentuada')],
+    ['psx/BIOS/scph5501.bin', new TextEncoder().encode('bios-psx-nova')],
+    ['psx/SAVES/jogo-psx.mcr', new TextEncoder().encode('save-psx')],
+    ['psx/ROMS/qualquer.coisa', new TextEncoder().encode('sem-limitador')],
   ]);
   const ROMS = {
     async list({ prefix } = {}) {
@@ -75,27 +85,48 @@ async function register(env, nickname, email, admin = false) {
   return { cookie: cookieOf(res), user };
 }
 
-test('validRomName: só basename .zip simples', () => {
+test('validRomName: basename seguro, qualquer formato (sem limitador)', () => {
   assert.equal(validRomName('mslug.zip'), true);
-  assert.equal(validRomName('KOF98.ZIP'), true);
+  assert.equal(validRomName('jogo.7z'), true);
+  assert.equal(validRomName('Jogo Acentuado (BR).sfc', 'snes'), true);
   assert.equal(validRomName('../mslug.zip'), false);
   assert.equal(validRomName('pasta/mslug.zip'), false);
   assert.equal(validRomName('..\\mslug.zip'), false);
   assert.equal(validRomName('%2e%2e%2fmslug.zip'), false);
   assert.equal(validRomName('mslug..zip'), false);
   assert.equal(validRomName('.zip'), false);
-  assert.equal(validRomName('mslug.7z'), false);
   assert.equal(validRomName(''), false);
   assert.equal(validRomName(null), false);
+  assert.equal(validRomName('jogo.iso', 'ps2'), false);
 });
 
-test('admin lista só os .zip da raiz, com tamanho, ordenados', async () => {
+test('parseLibraryPath: estrutura nova, legado e traversal', () => {
+  assert.deepEqual(parseLibraryPath('arcade/ROMS/mslug.zip', 'arcade'),
+    { kind: 'ROMS', name: 'mslug.zip', path: 'arcade/ROMS/mslug.zip', legacy: false });
+  assert.equal(parseLibraryPath('psx/COVERS/jogo.png', 'psx').kind, 'COVERS');
+  assert.equal(parseLibraryPath('mslug.zip', 'arcade').legacy, true);
+  assert.equal(parseLibraryPath('neogeo.zip', 'arcade').kind, 'BIOS');
+  assert.equal(parseLibraryPath('psx/scph5501.bin', 'psx').kind, 'BIOS');
+  assert.equal(parseLibraryPath('psx/jogo.iso', 'psx').kind, 'ROMS');
+  for (const bad of ['arcade/ROMS/../mslug.zip', 'arcade/OUTRA/mslug.zip', 'snes/ROMS/jogo.sfc',
+    'psx/ROMS/sub/jogo.iso', '/psx/ROMS/jogo.iso', 'psx//jogo.iso', 'psx/ROMS/%2e%2e.zip']) {
+    assert.equal(parseLibraryPath(bad, 'psx'), null, bad);
+  }
+});
+
+test('admin lista pastas novas + legado, capa casada, bios/save separados', async () => {
   const env = makeEnv();
   const dan = await register(env, 'DanMarkys', 'dan@exemplo.com', true);
   const res = await handleEmulador(req('/api/emulador/roms', dan.cookie), env);
   assert.equal(res.status, 200);
-  const { roms } = await res.json();
-  assert.deepEqual(roms.map(r => r.name), ['kof98.zip', 'mslug.zip', 'neogeo.zip']);
+  const { roms, bios, saves, covers } = await res.json();
+  assert.deepEqual(bios.map(r => r.name), ['neogeo.zip']);
+  assert.deepEqual(saves.map(r => r.name), ['mslug.srm']);
+  assert.deepEqual(covers.map(r => r.name), ['mslug.png']);
+  assert.deepEqual(roms.map(r => r.name), ['kof98.zip', 'leiame.txt', 'mslug.zip', 'sf2.zip']);
+  const mslug = roms.find(r => r.name === 'mslug.zip');
+  assert.equal(mslug.path, 'arcade/ROMS/mslug.zip');
+  assert.equal(mslug.cover.name, 'mslug.png');
   assert.ok(roms.every(r => r.size > 0));
 });
 
@@ -136,7 +167,6 @@ test('traversal e nomes fora do padrão: 404, nunca entrega', async () => {
     '/api/emulador/roms/..%2fmslug.zip',
     '/api/emulador/roms/%2e%2e%2fmslug.zip',
     '/api/emulador/roms/pasta%2fsf2.zip',
-    '/api/emulador/roms/leiame.txt',
     '/api/emulador/roms/mslug.zip%00.png',
   ];
   for (const path of attempts) {
@@ -156,15 +186,19 @@ test('método errado e rota desconhecida: 404', async () => {
 });
 
 
-test('retrô: admin lista só a pasta/extensões do sistema', async () => {
+test('retrô: admin lista estrutura do sistema sem limitador', async () => {
   const env = makeEnv();
   const dan = await register(env, 'DanMarkys', 'dan@exemplo.com', true);
   const psx = await (await handleEmulador(req('/api/emulador/roms?system=psx', dan.cookie), env)).json();
-  assert.deepEqual(psx.roms.map(r => r.name), ['jogo-psx.iso', 'scph5501.bin']);
+  assert.deepEqual(psx.roms.map(r => r.name), ['jogo-psx.iso', 'leiame.txt', 'qualquer.coisa']);
+  assert.deepEqual(psx.bios.map(r => r.name), ['scph5501.bin']);
+  assert.equal(psx.bios[0].path, 'psx/BIOS/scph5501.bin');
+  assert.deepEqual(psx.saves.map(r => r.name), ['jogo-psx.mcr']);
   const snes = await (await handleEmulador(req('/api/emulador/roms?system=snes', dan.cookie), env)).json();
-  assert.deepEqual(snes.roms.map(r => r.name), ['jogo-snes.sfc']);
+  assert.deepEqual(snes.roms.map(r => r.name), ['Jogo Acentuado (BR).sfc', 'jogo-snes.sfc']);
+  assert.equal(snes.roms[0].cover.name, 'Jogo Acentuado (BR).jpg');
   const arcade = await (await handleEmulador(req('/api/emulador/roms', dan.cookie), env)).json();
-  assert.deepEqual(arcade.roms.map(r => r.name), ['kof98.zip', 'mslug.zip', 'neogeo.zip']);
+  assert.ok(arcade.roms.some(r => r.name === 'sf2.zip'));
   const bad = await handleEmulador(req('/api/emulador/roms?system=ps2', dan.cookie), env);
   assert.equal(bad.status, 404);
 });
@@ -185,7 +219,6 @@ test('retrô: admin baixa da subpasta; comum 403; traversal 404', async () => {
     '/api/emulador/roms/psx/..%2fmslug.zip',
     '/api/emulador/roms/psx/%2e%2e%2fmslug.zip',
     '/api/emulador/roms/snes/sub%2fjogo.sfc',
-    '/api/emulador/roms/psx/leiame.txt',
     '/api/emulador/roms/ps2/jogo.iso',
     '/api/emulador/roms/arcade/mslug.zip',
   ]) {
@@ -193,12 +226,20 @@ test('retrô: admin baixa da subpasta; comum 403; traversal 404', async () => {
   }
 });
 
-test('validRomName por sistema: extensão errada não passa', () => {
-  assert.equal(validRomName('jogo.iso', 'psx'), true);
-  assert.equal(validRomName('jogo.iso', 'snes'), false);
-  assert.equal(validRomName('jogo.sfc', 'snes'), true);
-  assert.equal(validRomName('jogo.gba', 'gameboy'), true);
-  assert.equal(validRomName('jogo.cdi', 'dreamcast'), true);
-  assert.equal(validRomName('jogo.cdi', 'psx'), false);
-  assert.equal(validRomName('jogo.iso', 'ps2'), false);
+test('arquivo novo: admin baixa ROMS/BIOS/SAVES/COVERS; comum 403; traversal 404', async () => {
+  const env = makeEnv();
+  const dan = await register(env, 'DanMarkys', 'dan@exemplo.com', true);
+  const jogador = await register(env, 'Gladiador', 'g@exemplo.com');
+  const dl = path => handleEmulador(req('/api/emulador/arquivo?system=arcade&path=' + encodeURIComponent(path), dan.cookie), env);
+  assert.equal(await (await dl('arcade/ROMS/mslug.zip')).text(), 'rom-mslug-nova');
+  assert.equal(await (await dl('arcade/SAVES/mslug.srm')).text(), 'save-mslug');
+  const cover = await dl('arcade/COVERS/mslug.png');
+  assert.equal(cover.headers.get('content-type'), 'image/png');
+  assert.equal(cover.headers.get('cache-control'), 'private, no-store');
+  for (const bad of ['arcade/ROMS/../BIOS/neogeo.zip', 'snes/ROMS/jogo.sfc', 'arcade/OUTRA/x.zip', '../mslug.zip']) {
+    assert.equal((await dl(bad)).status, 404, bad);
+  }
+  const path = '/api/emulador/arquivo?system=arcade&path=' + encodeURIComponent('arcade/ROMS/mslug.zip');
+  assert.equal((await handleEmulador(req(path, jogador.cookie), env)).status, 403);
+  assert.equal((await handleEmulador(req(path), env)).status, 401);
 });
