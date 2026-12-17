@@ -1,0 +1,50 @@
+/* Dominó online: só o invólucro da sala — mesa, cobra, pedras e monte
+   são as classes dom2-* do solo (styles.css). */
+.domino-online {
+  /* Filho flex da sala (chrome acima/abaixo): ocupa o meio sem estourar. */
+  flex: 1 1 auto;
+  min-height: 420px;
+  width: 100%;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  max-width: none;
+}
+.domino-online-status {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 6px 12px 2px;
+  font-family: Oxanium, sans-serif;
+  font-weight: 700;
+  font-size: 15px;
+  color: #fff;
+  text-align: center;
+}
+.domino-online-ends {
+  color: var(--gold);
+  border: 1px solid var(--gold-border-soft);
+  border-radius: 999px;
+  padding: 1px 10px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.domino-online-opp {
+  color: #d8efe2cc;
+  font-family: Oxanium, sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .6px;
+  padding-top: 9px;
+  margin-right: 6px;
+  white-space: nowrap;
+}
+/* Na sala há o chrome da partida acima: mão um pouco menor que no solo
+   pra mesa caber sem rolagem. */
+.domino-online .dom2-tile.hand { height: clamp(62px, 11.5dvh, 96px); }
+.domino-online .dom2-actions.floating {
+  bottom: calc(clamp(62px, 11.5dvh, 96px) + 30px);
+}
+.domino-online .dom2-layout { flex: 1; min-height: 0; }
