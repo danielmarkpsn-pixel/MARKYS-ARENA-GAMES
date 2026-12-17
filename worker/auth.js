@@ -88,7 +88,7 @@ export function normalizeNickname(value) {
 export function validPassword(value) {
   return typeof value === 'string' && value.length >= 8 && value.length <= 128;
 }
-function nicknameKey(nickname) {
+export function nicknameKey(nickname) {
   return nickname.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 }
 
@@ -108,7 +108,7 @@ export function normalizeBio(value) {
 }
 
 // ---------- respostas ----------
-function json(status, body, extraHeaders = {}) {
+export function json(status, body, extraHeaders = {}) {
   return new Response(JSON.stringify(body), {
     status,
     headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...extraHeaders },
@@ -143,7 +143,7 @@ function readCookie(request, name) {
   }
   return null;
 }
-function sameOrigin(request) {
+export function sameOrigin(request) {
   const origin = request.headers.get('origin');
   if (origin) {
     try { return new URL(origin).host === new URL(request.url).host; } catch { return false; }
@@ -151,7 +151,7 @@ function sameOrigin(request) {
   const fetchSite = request.headers.get('sec-fetch-site');
   return !fetchSite || fetchSite === 'same-origin' || fetchSite === 'none';
 }
-async function readJsonBody(request) {
+export async function readJsonBody(request) {
   const type = request.headers.get('content-type') || '';
   if (!type.includes('application/json')) return null;
   const text = await request.text();
@@ -196,10 +196,14 @@ async function createSession(db, userId, request) {
     (request.headers.get('user-agent') || '').slice(0, 200)).run();
   await db.prepare('UPDATE users SET last_login_at = ?, updated_at = ? WHERE id = ?')
     .bind(now.toISOString(), now.toISOString(), userId).run();
+  try {
+    await db.prepare('UPDATE users SET last_seen_at = ? WHERE id = ?')
+      .bind(now.toISOString(), userId).run();
+  } catch { /* coluna de presença entra na migration 0004 */ }
   return token;
 }
 
-async function userFromSession(db, request) {
+export async function userFromSession(db, request) {
   const token = readCookie(request, SESSION_COOKIE);
   if (!token) return null;
   const tokenHash = await sha256Hex(token);
