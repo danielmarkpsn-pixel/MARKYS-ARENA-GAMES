@@ -2024,3 +2024,36 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
 .emulador-library-list .hud-btn:disabled { opacity: .55; cursor: default; }
 .emulador-spin { animation: emulador-spin 1s linear infinite; }
 @keyframes emulador-spin { to { transform: rotate(360deg); } }
+
+/* Emuladores Retrô: exigências do sistema + capa tipográfica provisória. */
+.emulador-requirements {
+  width: 100%; text-align: left; display: grid; gap: 8px;
+  border: 1px solid var(--gold-border-soft); border-radius: 14px;
+  padding: 14px 16px; background: #ffffff08;
+}
+.emulador-requirements h4 { margin: 0; color: var(--gold); font-size: 16px; }
+.emulador-requirements dl { margin: 0; display: grid; gap: 8px; }
+.emulador-requirements dl > div {
+  display: grid; grid-template-columns: 150px 1fr; gap: 10px;
+  border-top: 1px solid #ffffff12; padding-top: 8px;
+}
+.emulador-requirements dt { color: #fff; font-weight: 800; font-size: 13px; }
+.emulador-requirements dd { margin: 0; color: var(--text-soft); font-size: 14px; line-height: 1.5; }
+.emulador-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+@media (max-width: 560px) {
+  .emulador-requirements dl > div { grid-template-columns: 1fr; gap: 2px; }
+}
+.game-cover-typo {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 10px; background: radial-gradient(circle at 50% 38%, #2a2110 0%, #000 68%);
+  border: 1px solid var(--gold-border-soft); box-sizing: border-box; padding: 18px;
+}
+.game-cover-typo-emblem {
+  font-family: Oxanium, sans-serif; font-weight: 800; font-size: clamp(44px, 7vw, 76px);
+  line-height: 1; color: var(--gold); letter-spacing: 2px;
+  text-shadow: 0 0 24px #d9b66d55;
+}
+.game-cover-typo-name {
+  font-family: Oxanium, sans-serif; font-weight: 700; font-size: clamp(13px, 2vw, 19px);
+  letter-spacing: 3px; color: #fff; text-align: center;
+}
