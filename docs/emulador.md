@@ -129,9 +129,12 @@ peso/performance, aparelho recomendado e controles — fonte única em
   o par dentro. Dreamcast `.gdi` idem (aponta pras trilhas).
 - **Game Boy**: `.gba` abre no core GBA e `.gb/.gbc` no GB/Color
   automaticamente; seletor no topo pra trocar.
-- Capas dos sistemas retrô são **tipográficas provisórias** da casa
-  (preto/dourado/branco, `src/games/covers.tsx`) até dan aprovar capas
-  geradas por sistema.
+- Capas dos 8 sistemas retrô são imagens geradas aprovadas por dan
+  (preto/dourado/branco, sem coroa), em `public/capas/emu-<sistema>.webp`
+  640×640, servidas por `src/games/covers.tsx` como as demais capas.
+- O Space Attack saiu do Retrô por decisão de dan: card, textos e capa
+  removidos; favorito antigo com id `space` é filtrado na carga
+  (`loadFavorites` só mantém ids que existem no catálogo).
 
 ### Biblioteca privada por sistema
 
