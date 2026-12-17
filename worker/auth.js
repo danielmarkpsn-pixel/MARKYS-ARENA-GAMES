@@ -92,6 +92,21 @@ function nicknameKey(nickname) {
   return nickname.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 }
 
+// ---------- perfil ----------
+// Itens grátis que todo jogador possui. Id fora da lista (futuro item
+// pago da loja) é recusado: equipar só o que a conta realmente tem.
+export const FREE_AVATARS = ['padrao', 'leao', 'lobo', 'aguia', 'dragao', 'raposa', 'coruja', 'tigre', 'touro'];
+export const FREE_FRAMES = ['azul', 'verde', 'rosa'];
+// Ids antigos das molduras grátis (antes da correção: grátis é infantil
+// e colorido, dourado é premium). Aceitos e gravados já no id novo.
+const LEGACY_FRAMES = { classica: 'azul', dupla: 'verde', prata: 'rosa' };
+export const normalizeFrameId = (frameId) => (frameId ? (LEGACY_FRAMES[frameId] ?? frameId) : null);
+export function normalizeBio(value) {
+  if (typeof value !== 'string') return null;
+  const bio = value.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().replace(/\s+/g, ' ');
+  return bio.length <= 80 ? bio : null;
+}
+
 // ---------- respostas ----------
 function json(status, body, extraHeaders = {}) {
   return new Response(JSON.stringify(body), {
@@ -110,7 +125,9 @@ function publicUser(row) {
     email: row.email,
     nickname: row.nickname,
     avatarId: row.avatar_id,
-    frameId: row.frame_id,
+    frameId: normalizeFrameId(row.frame_id),
+    bio: row.bio ?? '',
+    createdAt: row.created_at ?? null,
     coins: row.coins_balance,
     isAdmin: row.is_admin === 1,
   };
@@ -210,7 +227,8 @@ async function insertUser(db, { email, passwordHash, nickname }) {
   const user = {
     id: crypto.randomUUID(), email, password_hash: passwordHash,
     nickname, nickname_key: nicknameKey(nickname),
-    avatar_id: 'padrao', frame_id: null, coins_balance: 0, is_admin: 0,
+    avatar_id: 'padrao', frame_id: null, bio: null, coins_balance: 0, is_admin: 0,
+    created_at: now,
   };
   await db.prepare(
     `INSERT INTO users (id, email, password_hash, nickname, nickname_key, avatar_id, frame_id, coins_balance, created_at, updated_at)
@@ -428,7 +446,7 @@ async function adminUsuarios(request, env) {
       criadoEm: row.created_at,
       coins: row.coins_balance,
       avatarId: row.avatar_id,
-      frameId: row.frame_id,
+      frameId: normalizeFrameId(row.frame_id),
       isAdmin: row.is_admin === 1,
       ultimaSessao: row.ultima_sessao ?? null,
     })),
@@ -447,6 +465,58 @@ export async function handleAdmin(request, env) {
   if (path === '/api/admin/resumo') return adminResumo(env);
   if (path === '/api/admin/usuarios') return adminUsuarios(request, env);
   return json(404, { error: 'Não encontrado.' });
+}
+
+// ---------- perfil (avatar, moldura, apelido, bio) ----------
+// PATCH/POST /api/perfil, autenticado, mesma origem. Atualização parcial:
+// só os campos enviados mudam. Avatar/moldura só da lista grátis.
+export async function handlePerfil(request, env) {
+  if (!env.DB) return json(503, { error: 'Login em configuração.' });
+  if (new URL(request.url).pathname !== '/api/perfil') return json(404, { error: 'Não encontrado.' });
+  if (request.method !== 'PATCH' && request.method !== 'POST') return json(404, { error: 'Não encontrado.' });
+  if (!sameOrigin(request)) return json(403, { error: 'Origem não permitida.' });
+  const user = await userFromSession(env.DB, request);
+  if (!user) return json(401, { error: 'Entre para continuar.' });
+  const body = await readJsonBody(request);
+  if (!body || typeof body !== 'object') return json(400, { error: 'Dados inválidos.' });
+
+  const sets = [];
+  const params = [];
+  if ('avatarId' in body) {
+    if (!FREE_AVATARS.includes(body.avatarId)) return json(400, { error: 'Avatar indisponível.' });
+    sets.push('avatar_id = ?'); params.push(body.avatarId);
+  }
+  if ('frameId' in body) {
+    const frameId = normalizeFrameId(body.frameId);
+    if (frameId !== null && !FREE_FRAMES.includes(frameId)) {
+      return json(400, { error: 'Moldura indisponível.' });
+    }
+    sets.push('frame_id = ?'); params.push(frameId);
+  }
+  if ('nickname' in body) {
+    const nickname = normalizeNickname(body.nickname);
+    if (!nickname) return json(400, { error: 'Apelido inválido: de 3 a 20 caracteres, letras e números.' });
+    const taken = await env.DB.prepare('SELECT id FROM users WHERE nickname_key = ? AND id <> ?')
+      .bind(nicknameKey(nickname), user.id).first();
+    if (taken) return json(409, { error: 'Apelido indisponível.' });
+    sets.push('nickname = ?', 'nickname_key = ?'); params.push(nickname, nicknameKey(nickname));
+  }
+  if ('bio' in body) {
+    const bio = normalizeBio(body.bio);
+    if (bio === null) return json(400, { error: 'Bio de até 80 caracteres.' });
+    sets.push('bio = ?'); params.push(bio || null);
+  }
+  if (sets.length === 0) return json(400, { error: 'Nada para salvar.' });
+
+  sets.push('updated_at = ?'); params.push(new Date().toISOString(), user.id);
+  try {
+    await env.DB.prepare(`UPDATE users SET ${sets.join(', ')} WHERE id = ?`).bind(...params).run();
+  } catch {
+    // Corrida de apelido único entre a checagem e o update.
+    return json(409, { error: 'Apelido indisponível.' });
+  }
+  const updated = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(user.id).first();
+  return json(200, { user: publicUser(updated) });
 }
 
 // ---------- rotas ----------

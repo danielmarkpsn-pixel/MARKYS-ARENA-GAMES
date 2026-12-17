@@ -1,13 +1,13 @@
-import { handleAuth, handleAdmin } from './auth.js';
+import { handleAuth, handleAdmin, handlePerfil } from './auth.js';
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname.startsWith('/api/')) {
       try {
-        return url.pathname.startsWith('/api/admin/')
-          ? await handleAdmin(request, env)
-          : await handleAuth(request, env);
+        if (url.pathname.startsWith('/api/admin/')) return await handleAdmin(request, env);
+        if (url.pathname === '/api/perfil') return await handlePerfil(request, env);
+        return await handleAuth(request, env);
       } catch (error) {
         console.error('auth error', error);
         return new Response(JSON.stringify({ error: 'Erro interno. Tente de novo.' }), {

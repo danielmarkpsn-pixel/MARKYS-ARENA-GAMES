@@ -487,8 +487,8 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
   .search { flex: 1; width: auto; min-width: 0; gap: 7px; padding: 10px 11px; }
   .search input { font-size: 11px; }
   .top-actions { gap: 7px; }
-  .coins span, .icon-btn { display: none; }
-  .coins { padding: 8px; }
+  .icon-btn { display: none; }
+  .coins { padding: 8px; gap: 5px; font-size: 11px; }
   .login { padding: 9px; }
   .login svg { display: none; }
   .content { padding: 15px 13px 40px; }
@@ -1874,3 +1874,39 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
 .galaga-pad .secondary { padding: 14px 26px; font-size: 18px; }
 .galaga-fire { padding: 14px 34px; letter-spacing: 2px; }
 @media (max-width: 560px) { .galaga-table { padding: 8px; } }
+
+/* Perfil / inventário: avatar com moldura, grades de itens grátis */
+.avatar-frame { display: inline-grid; place-items: center; border-radius: 50%; flex: none; overflow: hidden; background: #000; box-sizing: border-box; }
+.avatar-frame img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.avatar-sm { width: 28px; height: 28px; }
+.avatar-md { width: 72px; height: 72px; }
+.avatar-lg { width: 128px; height: 128px; }
+.avatar-initial-fill { display: grid; place-items: center; width: 100%; height: 100%; background: linear-gradient(160deg, #3b82f6, #1e3a8a); color: #fff; font-weight: 800; }
+.avatar-sm .avatar-initial-fill { font-size: 14px; }
+.avatar-md .avatar-initial-fill { font-size: 30px; }
+.avatar-lg .avatar-initial-fill { font-size: 54px; }
+.frame-nenhuma { border: 2px solid #ffffff22; }
+/* Molduras grátis: simples, coloridas e infantis. Dourado é premium. */
+.frame-azul { border: 3px solid #38bdf8; box-shadow: 0 0 0 2px #0d0d0f, 0 0 12px #38bdf855; }
+.frame-verde { border: 3px solid #4ade80; box-shadow: 0 0 0 2px #0d0d0f, 0 0 12px #4ade8055; }
+.frame-rosa { border: 3px solid #f472b6; box-shadow: 0 0 0 2px #0d0d0f, 0 0 12px #f472b655; }
+.perfil { display: grid; gap: 18px; max-width: 860px; }
+.perfil-head { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; border: 1px solid var(--gold-border-soft); border-radius: 16px; padding: 22px; background: #0d0d0f; }
+.perfil-id { flex: 1 1 240px; display: grid; gap: 4px; }
+.perfil-id h3 { margin: 0; font-size: 26px; color: #fff; }
+.perfil-id p { margin: 0; color: var(--text-soft); font-size: 14px; display: flex; align-items: center; gap: 6px; }
+.perfil-title { color: var(--gold) !important; font-weight: 800; letter-spacing: .4px; text-transform: uppercase; font-size: 13px !important; }
+.perfil-bio { color: #f2e6c8 !important; font-style: italic; }
+.perfil-note { font-size: 12px !important; }
+.perfil-block { border: 1px solid var(--gold-border-soft); border-radius: 16px; padding: 20px; background: #0d0d0f; display: grid; gap: 12px; }
+.perfil-block h3 { margin: 0; color: #fff; display: flex; align-items: center; gap: 8px; }
+.perfil-block > p { margin: 0; color: var(--text-soft); font-size: 14px; display: flex; align-items: center; gap: 7px; }
+.perfil-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 12px; }
+.perfil-item { display: grid; justify-items: center; gap: 7px; padding: 14px 8px 11px; border-radius: 14px; border: 1px solid var(--gold-border-soft); background: #111114; color: var(--text-soft); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.perfil-item:hover:not(:disabled) { border-color: var(--gold-border); color: #fff; }
+.perfil-item.equipped { border-color: #d9b66d; background: #d9b66d14; color: #fff; cursor: default; }
+.perfil-item small { display: inline-flex; align-items: center; gap: 4px; color: var(--gold); font-size: 11px; text-transform: uppercase; letter-spacing: .4px; }
+.perfil-item:disabled:not(.equipped) { opacity: .55; cursor: wait; }
+.perfil-form { max-width: 440px; }
+.admin-avatar { display: inline-flex; align-items: center; gap: 8px; }
+@media (max-width: 560px) { .perfil-head { justify-content: center; text-align: center; } .perfil-id p { justify-content: center; } }

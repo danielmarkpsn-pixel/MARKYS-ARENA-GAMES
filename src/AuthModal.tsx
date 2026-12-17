@@ -7,6 +7,8 @@ export type ArenaUser = {
   nickname: string;
   avatarId: string;
   frameId: string | null;
+  bio: string;
+  createdAt: string | null;
   coins: number;
   isAdmin: boolean;
 };
