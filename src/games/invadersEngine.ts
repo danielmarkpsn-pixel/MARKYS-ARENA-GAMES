@@ -24,6 +24,7 @@ export type InvadersState = {
   lives: number;
   extraLifeGiven: boolean;
   playerX: number;
+  playerVel: number;
   aliens: Alien[];
   originX: number;
   originY: number;
@@ -36,6 +37,7 @@ export type InvadersState = {
   mothershipTimer: number;
   alienFireTimer: number;
   respawnTimer: number;
+  invulnTimer: number;
   bursts: Burst[];
   over: boolean;
   message: string;
@@ -79,7 +81,8 @@ export function createInvaders(rng: () => number = Math.random): InvadersState {
     score: 0,
     lives: 3,
     extraLifeGiven: false,
-    playerX: INV_W / 2,
+    playerX: 46 + 5 * GAP_X + ALIEN_W / 2, // alinhado à coluna central
+    playerVel: 0,
     aliens: freshAliens(),
     originX: 46,
     originY: 84,
@@ -90,8 +93,9 @@ export function createInvaders(rng: () => number = Math.random): InvadersState {
     shields: freshShields(),
     mothership: null,
     mothershipTimer: 14 + rng() * 10,
-    alienFireTimer: 0.9,
+    alienFireTimer: 1.8,
     respawnTimer: 0,
+    invulnTimer: 0,
     bursts: [],
     over: false,
     message: '',
@@ -155,16 +159,21 @@ export function stepInvaders(s: InvadersState, input: InvadersInput, dt: number)
   s.bursts = s.bursts.filter(b => (b.t += step) < 0.45);
   if (s.message && s.respawnTimer <= 0) s.message = '';
 
-  // jogador
+  // jogador: movimento contínuo com aceleração — toque curto anda pouco,
+  // segurar ganha velocidade; mira fina sem saltos de um espaçamento.
+  if (s.invulnTimer > 0) s.invulnTimer -= step;
   if (s.respawnTimer > 0) {
     s.respawnTimer -= step;
+    s.playerVel = 0;
   } else {
+    let desired = input.move * 235;
     if (input.targetX != null) {
       const dx = input.targetX - s.playerX;
-      s.playerX += Math.max(-420 * step, Math.min(420 * step, dx));
-    } else {
-      s.playerX += input.move * 270 * step;
+      desired = Math.abs(dx) < 1 ? 0 : Math.max(-380, Math.min(380, dx * 9));
     }
+    const accel = 1500 * step;
+    s.playerVel += Math.max(-accel, Math.min(accel, desired - s.playerVel));
+    s.playerX += s.playerVel * step;
     s.playerX = Math.max(PLAYER_W / 2 + 4, Math.min(INV_W - PLAYER_W / 2 - 4, s.playerX));
     if (input.fire && !s.bullets.some(b => b.from === 'player')) {
       s.bullets.push({ x: s.playerX, y: PLAYER_Y - 16, vy: -460, from: 'player' });
@@ -202,9 +211,9 @@ export function stepInvaders(s: InvadersState, input: InvadersInput, dt: number)
   // tiros dos aliens: só o mais baixo de cada coluna atira
   s.alienFireTimer -= step;
   const alienBullets = s.bullets.filter(b => b.from === 'alien').length;
-  const maxAlienBullets = Math.min(6, 2 + s.wave);
+  const maxAlienBullets = Math.min(6, 1 + s.wave);
   if (s.alienFireTimer <= 0 && s.respawnTimer <= 0) {
-    s.alienFireTimer = Math.max(0.28, 0.85 - s.wave * 0.07) * (0.6 + s.rng() * 0.8);
+    s.alienFireTimer = Math.max(0.55, 1.65 - (s.wave - 1) * 0.18) * (0.75 + s.rng() * 0.5);
     if (alienBullets < maxAlienBullets) {
       const bottomByCol = new Map<number, Alien>();
       for (const a of s.aliens) {
@@ -216,12 +225,12 @@ export function stepInvaders(s: InvadersState, input: InvadersInput, dt: number)
       if (shooters.length > 0) {
         // mira levemente na coluna do jogador metade das vezes
         let shooter = shooters[Math.floor(s.rng() * shooters.length)];
-        if (s.rng() < 0.5) {
+        if (s.rng() < Math.min(0.5, 0.2 + s.wave * 0.05)) {
           shooter = shooters.reduce((best, a) =>
             Math.abs(alienPos(s, a).x + ALIEN_W / 2 - s.playerX) < Math.abs(alienPos(s, best).x + ALIEN_W / 2 - s.playerX) ? a : best);
         }
         const p = alienPos(s, shooter);
-        s.bullets.push({ x: p.x + ALIEN_W / 2, y: p.y + ALIEN_H + 2, vy: 175 + s.wave * 14, from: 'alien' });
+        s.bullets.push({ x: p.x + ALIEN_W / 2, y: p.y + ALIEN_H + 2, vy: 125 + s.wave * 13, from: 'alien' });
       }
     }
   }
@@ -243,7 +252,7 @@ export function stepInvaders(s: InvadersState, input: InvadersInput, dt: number)
   const dead = new Set<Bullet>();
   for (const b of s.bullets) {
     b.y += b.vy * step;
-    if (b.y < 26 || b.y > INV_H - 8) { dead.add(b); continue; }
+    if (b.y < 26 || b.y >= INV_H - 26) { dead.add(b); continue; }
     if (damageShield(s, b.x, b.y, b.from === 'player' ? 7 : 9)) { dead.add(b); continue; }
     if (b.from === 'player') {
       if (s.mothership && Math.abs(b.x - s.mothership.x) < 26 && b.y > 34 && b.y < 62) {
@@ -266,7 +275,7 @@ export function stepInvaders(s: InvadersState, input: InvadersInput, dt: number)
           break;
         }
       }
-    } else if (s.respawnTimer <= 0 && Math.abs(b.x - s.playerX) < PLAYER_W / 2 && b.y > PLAYER_Y - 14 && b.y < PLAYER_Y + 14) {
+    } else if (s.respawnTimer <= 0 && s.invulnTimer <= 0 && Math.abs(b.x - s.playerX) < PLAYER_W / 2 && b.y > PLAYER_Y - 14 && b.y < PLAYER_Y + 14) {
       dead.add(b);
       s.lives -= 1;
       s.bursts.push({ x: s.playerX, y: PLAYER_Y, t: 0, gold: true });
@@ -275,7 +284,9 @@ export function stepInvaders(s: InvadersState, input: InvadersInput, dt: number)
         s.over = true;
         s.message = 'Fim de jogo';
       } else {
-        s.respawnTimer = 1.4;
+        s.respawnTimer = 0.7;
+        s.invulnTimer = 2.2; // renasce piscando e invulnerável, podendo se mover
+        s.alienFireTimer = Math.max(s.alienFireTimer, 1.2);
         s.message = `Nave atingida — restam ${s.lives}`;
       }
     }

@@ -76,8 +76,9 @@ function draw(ctx: CanvasRenderingContext2D, s: InvadersState, stars: { x: numbe
     }
   }
 
-  // canhão do jogador (pisca ao renascer)
-  if (!(s.respawnTimer > 0 && Math.floor(s.respawnTimer * 8) % 2 === 0)) {
+  // canhão do jogador (pisca ao renascer e enquanto invulnerável)
+  const blinkT = Math.max(s.respawnTimer, s.invulnTimer);
+  if (!(blinkT > 0 && Math.floor(blinkT * 8) % 2 === 0)) {
     const x = s.playerX;
     ctx.fillStyle = '#e7c77f';
     ctx.fillRect(x - 2, PLAYER_Y - 16, 4, 10);
@@ -92,17 +93,28 @@ function draw(ctx: CanvasRenderingContext2D, s: InvadersState, stars: { x: numbe
     ctx.fillRect(x - 1.5, PLAYER_Y - 14, 3, 6);
   }
 
-  // balas
+  // balas (recortadas no campo, nada sobre a borda inferior)
+  ctx.save();
+  ctx.beginPath(); ctx.rect(0, 0, INV_W, INV_H - 24); ctx.clip();
   for (const b of s.bullets) {
-    ctx.fillStyle = b.from === 'player' ? '#ffffff' : '#f2d492';
-    if (b.from === 'player') ctx.fillRect(b.x - 1.5, b.y - 7, 3, 12);
-    else {
+    if (b.from === 'player') {
+      const trail = ctx.createLinearGradient(b.x, b.y + 26, b.x, b.y - 10);
+      trail.addColorStop(0, '#d9b66d00');
+      trail.addColorStop(1, '#f2d492cc');
+      ctx.fillStyle = trail;
+      ctx.fillRect(b.x - 3, b.y - 8, 6, 34);
+      ctx.fillStyle = '#ffffff';
+      ctx.shadowColor = '#f2d492'; ctx.shadowBlur = 9;
+      ctx.fillRect(b.x - 2, b.y - 10, 4, 16);
+      ctx.shadowBlur = 0;
+    } else {
       ctx.beginPath();
       ctx.moveTo(b.x - 2.5, b.y - 6); ctx.lineTo(b.x + 2.5, b.y - 2);
       ctx.lineTo(b.x - 2.5, b.y + 2); ctx.lineTo(b.x + 2.5, b.y + 6);
       ctx.strokeStyle = '#f2d492'; ctx.lineWidth = 2; ctx.stroke();
     }
   }
+  ctx.restore();
 
   // explosões
   for (const burst of s.bursts) {
@@ -192,6 +204,8 @@ export default function SpaceInvaders({ onBack }: { onBack: () => void }) {
   }, [paint]);
 
   const restart = useCallback(() => {
+    keysRef.current = { left: false, right: false, fire: false };
+    targetRef.current = null;
     simRef.current = createInvaders();
     setHud({ score: 0, lives: 3, wave: 1, over: false, message: '' });
     setStarted(true);
@@ -250,6 +264,12 @@ export default function SpaceInvaders({ onBack }: { onBack: () => void }) {
           <button type="button" className="primary invaders-start" onClick={start}>
             <Play size={18} fill="currentColor" /> Defender a Terra
           </button>
+        )}
+        {started && !running && !hud.over && (
+          <div className="invaders-over invaders-paused">
+            <b>Pausado</b>
+            <button type="button" className="primary" onClick={start}>Continuar</button>
+          </div>
         )}
         {hud.over && (
           <div className="invaders-over">
