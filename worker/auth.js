@@ -96,7 +96,11 @@ function nicknameKey(nickname) {
 // Itens grátis que todo jogador possui. Id fora da lista (futuro item
 // pago da loja) é recusado: equipar só o que a conta realmente tem.
 export const FREE_AVATARS = ['padrao', 'leao', 'lobo', 'aguia', 'dragao', 'raposa', 'coruja', 'tigre', 'touro'];
-export const FREE_FRAMES = ['classica', 'dupla', 'prata'];
+export const FREE_FRAMES = ['azul', 'verde', 'rosa'];
+// Ids antigos das molduras grátis (antes da correção: grátis é infantil
+// e colorido, dourado é premium). Aceitos e gravados já no id novo.
+const LEGACY_FRAMES = { classica: 'azul', dupla: 'verde', prata: 'rosa' };
+export const normalizeFrameId = (frameId) => (frameId ? (LEGACY_FRAMES[frameId] ?? frameId) : null);
 export function normalizeBio(value) {
   if (typeof value !== 'string') return null;
   const bio = value.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().replace(/\s+/g, ' ');
@@ -121,7 +125,7 @@ function publicUser(row) {
     email: row.email,
     nickname: row.nickname,
     avatarId: row.avatar_id,
-    frameId: row.frame_id,
+    frameId: normalizeFrameId(row.frame_id),
     bio: row.bio ?? '',
     createdAt: row.created_at ?? null,
     coins: row.coins_balance,
@@ -442,7 +446,7 @@ async function adminUsuarios(request, env) {
       criadoEm: row.created_at,
       coins: row.coins_balance,
       avatarId: row.avatar_id,
-      frameId: row.frame_id,
+      frameId: normalizeFrameId(row.frame_id),
       isAdmin: row.is_admin === 1,
       ultimaSessao: row.ultima_sessao ?? null,
     })),
@@ -483,10 +487,11 @@ export async function handlePerfil(request, env) {
     sets.push('avatar_id = ?'); params.push(body.avatarId);
   }
   if ('frameId' in body) {
-    if (body.frameId !== null && !FREE_FRAMES.includes(body.frameId)) {
+    const frameId = normalizeFrameId(body.frameId);
+    if (frameId !== null && !FREE_FRAMES.includes(frameId)) {
       return json(400, { error: 'Moldura indisponível.' });
     }
-    sets.push('frame_id = ?'); params.push(body.frameId);
+    sets.push('frame_id = ?'); params.push(frameId);
   }
   if ('nickname' in body) {
     const nickname = normalizeNickname(body.nickname);
