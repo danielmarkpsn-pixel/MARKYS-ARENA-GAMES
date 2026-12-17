@@ -8,13 +8,13 @@ import Sinuca from './games/Sinuca';
 import Snake from './games/Snake';
 import Tetris from './games/Tetris';
 import BatalhaNaval from './games/BatalhaNaval';
-import SpaceInvaders from './games/SpaceInvaders';
+import Galaga from './games/Galaga';
 import { GameCover } from './games/covers';
 import AuthModal, { type ArenaUser } from './AuthModal';
 import AdminPanel from './AdminPanel';
 import { Gamepad2, House, LayoutGrid, Swords, Trophy, Users, ShoppingBag, Backpack, CircleUserRound, Search, Coins, Bell, Menu, X, Share2, Crown, Sparkles, Play, Heart, ArrowRight, Joystick, Monitor, Dice5, LockKeyhole, LogOut, LayoutDashboard } from 'lucide-react';
 
-type Section = 'inicio' | 'damas' | 'domino' | 'xadrez' | 'velha' | 'vinteum' | 'sinuca' | 'snake' | 'tetris' | 'naval' | 'invaders' | 'jogos' | 'classicos' | 'fliperama' | 'retro' | 'online' | 'ranking' | 'amigos' | 'loja' | 'inventario' | 'perfil' | 'painel';
+type Section = 'inicio' | 'damas' | 'domino' | 'xadrez' | 'velha' | 'vinteum' | 'sinuca' | 'snake' | 'tetris' | 'naval' | 'galaga' | 'jogos' | 'classicos' | 'fliperama' | 'retro' | 'online' | 'ranking' | 'amigos' | 'loja' | 'inventario' | 'perfil' | 'painel';
 type Category = 'Jogos Clássicos' | 'Fliperama' | 'Retrô';
 type Game = { id: string; name: string; category: Category; subtitle: string; players: string; color: string };
 const games: Game[] = [
@@ -23,7 +23,7 @@ const games: Game[] = [
   {id:'domino',name:'Dominó',category:'Jogos Clássicos',subtitle:'Cobra em L, arraste a pedra',players:'1 jogador · CPU',color:'#327b81'},
   {id:'velha',name:'Jogo da Velha',category:'Jogos Clássicos',subtitle:'Três em linha: contra a CPU ou a dois',players:'1–2 jogadores · local',color:'#8a7648'},
   {id:'blackjack',name:'21',category:'Jogos Clássicos',subtitle:'Blackjack com fichas fictícias',players:'1 jogador',color:'#1d7a5f'},
-  {id:'invaders',name:'Space Invaders',category:'Jogos Clássicos',subtitle:'Defenda a Terra da invasão',players:'1 jogador',color:'#8a6d2f'},
+  {id:'galaga',name:'Galaga',category:'Jogos Clássicos',subtitle:'Enxames mergulhando do espaço',players:'1 jogador',color:'#8a6d2f'},
   {id:'sinuca',name:'Sinuca',category:'Jogos Clássicos',subtitle:'Bola 8 na mesa verde clássica',players:'1 jogador · CPU',color:'#0e5c3c'},
   {id:'pinball',name:'Neon Pinball',category:'Fliperama',subtitle:'Luzes, reflexos e pontos',players:'1 jogador',color:'#a34fa8'},
   {id:'racing',name:'Turbo Run',category:'Fliperama',subtitle:'Velocidade sem limites',players:'1 jogador',color:'#b05d40'},
@@ -49,7 +49,7 @@ const storeAreas = [
   {id:'domino',name:'Dominó',slots:'Temas · Mesas · Pedras · Versos'},
   {id:'velha',name:'Jogo da Velha',slots:'Temas · Marcas · Tabuleiros'},
   {id:'blackjack',name:'21',slots:'Temas · Baralhos · Fichas · Mesas'},
-  {id:'invaders',name:'Space Invaders',slots:'Temas · Naves · Aliens · Escudos · Céus'},
+  {id:'galaga',name:'Galaga',slots:'Temas · Naves · Enxames · Céus'},
   {id:'sinuca',name:'Sinuca',slots:'Temas · Mesas · Feltros · Tacos · Bolas'},
   {id:'snake',name:'Snake',slots:'Temas · Serpentes · Campos · Comidas'},
   {id:'naval',name:'Batalha Naval',slots:'Temas · Mares · Navios · Explosões'},
@@ -79,10 +79,10 @@ const gameDetails: Record<string, GameDetails> = {
     objective:'Chegar o mais perto de 21 sem estourar, com uma mão maior que a da banca.',
     how:['Escolha a aposta em fichas fictícias da Arena e distribua as cartas.','"Pedir carta" compra outra; "Parar" encerra sua mão e a banca revela a carta virada.','Total com ás valendo 11 aparece como 7/17: vale 7 ou 17, o que for melhor para a mão.'],
     rules:['Ás vale 1 ou 11; a banca compra até 17 e para. Blackjack (21 de primeira) paga 3:2 exato — aposta de 25 paga 37,5 fichas.','Baralho novo embaralhado a cada mão. Sem dobrar, dividir ou seguro nesta versão.','As fichas são fictícias, só da brincadeira — sem dinheiro real. Abaixo de 10 fichas, recarrega 1.000 grátis.'] },
-  invaders: { section:'invaders',
-    objective:'Destruir as fileiras de invasores antes que pousem. Quanto menos aliens restam, mais rápido eles marcham.',
-    how:['Setas ou A/D movem o canhão, espaço atira. No celular, arraste no campo para mover e segure TIRO.','Use os quatro escudos como cobertura — eles se desfazem com os tiros dos dois lados.','A nave-mãe que cruza o topo vale bônus de 50 a 300 pontos.'],
-    rules:['Fileiras valem 30, 20 e 10 pontos. A cada onda os invasores começam mais baixo e atiram mais.','3 vidas, com vida extra aos 1.500 pontos. Se os aliens alcançarem sua linha, acabou.','O recorde fica salvo neste aparelho.'] },
+  galaga: { section:'galaga',
+    objective:'Destruir o enxame fase após fase: abelhas, borboletas e chefões que entram em curvas, formam fileiras no topo e mergulham atirando.',
+    how:['Setas ou A/D movem a nave, espaço atira. No celular, arraste no campo para mover e atirar, ou use os botões.','Inimigo em mergulho vale o dobro — arrisque o tiro quando ele descer. O chefão aguenta dois tiros e muda de cor no primeiro.','Cuidado com o raio trator do chefão: se ele capturar sua nave, derrube esse chefão em mergulho para resgatar e voar com nave dupla.'],
+    rules:['Abelha 50, borboleta 80, chefão 150 pontos na formação — o dobro em mergulho (chefão 400).','3 vidas, com vida extra aos 10.000 pontos. Cada fase o enxame entra e mergulha mais rápido.','Se o chefão com sua nave for destruído na formação, a nave capturada se perde. O recorde fica salvo neste aparelho.'] },
   sinuca: { section:'sinuca',
     objective:'Encaçapar todas as bolas do seu grupo (lisas ou listradas) e só então a bola 8.',
     how:['Mire com o mouse ou o dedo sobre a mesa e clique para travar o taco; clique de novo para destravar. Com o taco travado, ajuste força e efeito sem perder a mira, e os botões de mira fina refinam o ângulo segurando.','Ajuste a força (o toque suave anda pouco, a saída abre o triângulo) e o efeito pelo ponto de contato na bola branca: alto avança, baixo puxa, lateral curva e chuta na tabela.','Aperte "Tacar". Força e efeito voltam ao padrão a cada tacada.'],
@@ -100,9 +100,9 @@ const gameDetails: Record<string, GameDetails> = {
     how:['Posicione a frota: arraste o navio até o tabuleiro ou selecione e toque na casa. O botão Girar (ou a tecla R) alterna horizontal/vertical; verde cabe, vermelho não. Toque num navio já posicionado para reposicionar, ou use Aleatório.','Na batalha, toque numa casa do tabuleiro inimigo para atirar. Água passa a vez; acerto joga de novo.'],
     rules:['Frota clássica em tabuleiro 10×10: Porta-aviões (5), Encouraçado (4), Cruzador (3), Submarino (3) e Destruidor (2).','Navios podem encostar um no outro, mas nunca se sobrepor.','Contra a CPU em 3 níveis: no Fácil ela atira mais ao acaso; no Médio persegue os acertos; no Difícil caça em padrão eficiente e segue a linha até afundar — sem enxergar sua frota.'] },
 };
-const gameSections: Section[] = ['damas','domino','xadrez','velha','vinteum','sinuca','snake','tetris','naval','invaders'];
+const gameSections: Section[] = ['damas','domino','xadrez','velha','vinteum','sinuca','snake','tetris','naval','galaga'];
 const categorySections: Record<string, Category> = {classicos:'Jogos Clássicos',fliperama:'Fliperama',retro:'Retrô'};
-const sectionTitle: Record<Section,string> = {damas:'Damas Arena',domino:'Dominó',xadrez:'Xadrez Real',velha:'Jogo da Velha',vinteum:'21',sinuca:'Sinuca',snake:'Snake',tetris:'Tetris',naval:'Batalha Naval',invaders:'Space Invaders',inicio:'Sua arena começa aqui',jogos:'Todos os jogos',classicos:'Jogos Clássicos',fliperama:'Fliperama',retro:'Jogos retrô',online:'Arena Online',ranking:'Ranking',amigos:'Amigos',loja:'MARKYS STORE',inventario:'Meu inventário',perfil:'Meu perfil',painel:'Painel'};
+const sectionTitle: Record<Section,string> = {damas:'Damas Arena',domino:'Dominó',xadrez:'Xadrez Real',velha:'Jogo da Velha',vinteum:'21',sinuca:'Sinuca',snake:'Snake',tetris:'Tetris',naval:'Batalha Naval',galaga:'Galaga',inicio:'Sua arena começa aqui',jogos:'Todos os jogos',classicos:'Jogos Clássicos',fliperama:'Fliperama',retro:'Jogos retrô',online:'Arena Online',ranking:'Ranking',amigos:'Amigos',loja:'MARKYS STORE',inventario:'Meu inventário',perfil:'Meu perfil',painel:'Painel'};
 const FAVORITES_KEY='markys-arena-favoritos';
 function loadFavorites():string[]{ try{ const raw=window.localStorage.getItem(FAVORITES_KEY); const parsed:unknown=raw?JSON.parse(raw):[]; return Array.isArray(parsed)?parsed.filter((id):id is string=>typeof id==='string'&&games.some(g=>g.id===id)):[]; }catch{ return []; } }
 function shareArena(notify:(message:string)=>void){ const url=window.location.href; if(navigator.share){void navigator.share({title:'MARKYS ARENA GAMES',text:'Jogue comigo na arena!',url}).catch(()=>{});}else{void navigator.clipboard.writeText(url).then(()=>notify('Link copiado! Compartilhe a arena com seus amigos.')).catch(()=>notify('Copie o link da arena: '+url));}}
@@ -162,8 +162,8 @@ export default function App(){
     {section==='snake'&&<Snake onBack={()=>change('classicos')}/>}
     {section==='tetris'&&<Tetris onBack={()=>change('classicos')}/>}
     {section==='naval'&&<BatalhaNaval onBack={()=>change('classicos')}/>}
-    {section==='invaders'&&<SpaceInvaders onBack={()=>change('classicos')}/>}
-    {section!=='damas'&&section!=='domino'&&section!=='xadrez'&&section!=='velha'&&section!=='vinteum'&&section!=='sinuca'&&section!=='snake'&&section!=='tetris'&&section!=='naval'&&section!=='invaders'&&<div className="heading-row"><div><span className="eyebrow subdued">{section==='inicio'?'ESCOLHA SUA PRÓXIMA AVENTURA':'MARKYS ARENA GAMES'}</span><h2>{section==='inicio'?'Jogos em destaque':sectionTitle[section]}</h2></div>{section==='inicio'&&<button className="text-link" onClick={()=>change('jogos')}>Ver todos <ArrowRight size={17}/></button>}{inCatalog&&<button className={onlyFavorites?'fav-filter active':'fav-filter'} aria-pressed={onlyFavorites} onClick={()=>setOnlyFavorites(v=>!v)}><Heart size={16} fill={onlyFavorites?'#d9b66d':'none'}/> Só favoritos{favorites.length>0?' ('+favorites.length+')':''}</button>}</div>}
+    {section==='galaga'&&<Galaga onBack={()=>change('classicos')}/>}
+    {section!=='damas'&&section!=='domino'&&section!=='xadrez'&&section!=='velha'&&section!=='vinteum'&&section!=='sinuca'&&section!=='snake'&&section!=='tetris'&&section!=='naval'&&section!=='galaga'&&<div className="heading-row"><div><span className="eyebrow subdued">{section==='inicio'?'ESCOLHA SUA PRÓXIMA AVENTURA':'MARKYS ARENA GAMES'}</span><h2>{section==='inicio'?'Jogos em destaque':sectionTitle[section]}</h2></div>{section==='inicio'&&<button className="text-link" onClick={()=>change('jogos')}>Ver todos <ArrowRight size={17}/></button>}{inCatalog&&<button className={onlyFavorites?'fav-filter active':'fav-filter'} aria-pressed={onlyFavorites} onClick={()=>setOnlyFavorites(v=>!v)}><Heart size={16} fill={onlyFavorites?'#d9b66d':'none'}/> Só favoritos{favorites.length>0?' ('+favorites.length+')':''}</button>}</div>}
     {(section==='inicio'||section==='jogos'||section in categorySections)&&<div className="games-grid">{(section==='inicio'?filtered.slice(0,8):filtered).map(renderGame)}{filtered.length===0&&<p className="empty">{onlyFavorites&&favorites.length===0?'Você ainda não tem favoritos. Toque no coração de um jogo para ele aparecer aqui.':onlyFavorites?'Nenhum favorito encontrado nesta lista.':'Nenhum jogo encontrado para a busca.'}</p>}</div>}
     {section==='inicio'&&<><div className="heading-row"><div><span className="eyebrow subdued">NOVIDADES NA ARENA</span><h2>Recentemente adicionados</h2></div></div><div className="home-row">{[...games].reverse().slice(0,6).map(renderGame)}</div><div className="heading-row"><div><span className="eyebrow subdued">FEITO PRA VOCÊ</span><h2>Recomendado para você</h2></div></div><div className="home-row">{(favorites.length>0?games.filter(g=>!favorites.includes(g.id)&&games.some(f=>favorites.includes(f.id)&&f.category===g.category)):games.slice(4)).slice(0,6).map(renderGame)}</div></>}
     {section==='inicio'&&<section className="promo"><div><span className="eyebrow">SEU ESTILO, SUAS REGRAS</span><h2>Deixe sua marca na arena.</h2><p>A loja de temas está em construção, com áreas dos Jogos Clássicos e área geral. Tema é só visual, sem vantagem — o clássico de cada jogo continua grátis e completo.</p><button className="primary" onClick={()=>change('loja')}><ShoppingBag size={17}/> Conhecer a loja</button></div><div className="promo-art"><Crown size={100}/></div></section>}
