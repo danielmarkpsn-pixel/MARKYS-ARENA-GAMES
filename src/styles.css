@@ -1933,3 +1933,31 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
 .amigo-search { display: flex; gap: 10px; flex-wrap: wrap; }
 .amigo-search input { flex: 1 1 220px; background: #111114; color: #fff; border: 1px solid var(--gold-border-soft); border-radius: 10px; padding: 11px 14px; font: inherit; }
 .amigo-search button { display: inline-flex; align-items: center; gap: 6px; }
+
+/* Arena Online passo 1: sala do Jogo da Velha entre amigos.
+   Tela dedicada e limpa: jogadores, tabuleiro grande, ações mínimas. */
+.online-sala .online-table { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.online-players { flex: 0 0 auto; width: min(94vw, 640px); display: flex; align-items: stretch; justify-content: space-between; gap: 10px; }
+.online-player { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 8px 12px; border: 1px solid #ffffff22; border-radius: 14px; background: #00000055; }
+.online-player.turn { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold), 0 8px 24px #00000070; }
+.online-player.winner { border-color: var(--gold); background: #d9b66d22; }
+.online-player .avatar-md { width: 44px; height: 44px; }
+.online-player .avatar-md .avatar-initial-fill { font-size: 19px; }
+.online-player-id { min-width: 0; display: grid; gap: 2px; }
+.online-player-id b { color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.online-player-id small { color: #e8d9b8; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.online-mark { font-weight: 900; }
+.online-mark.x { color: #e0655a; }
+.online-mark.o { color: #6ea8e0; }
+.online-vs { align-self: center; color: var(--gold); display: grid; place-items: center; }
+.online-sala .velha-board { width: min(94vw, calc(100dvh - 330px), 560px); margin: auto; }
+.online-message { flex: 0 0 auto; margin: 0; max-width: 640px; text-align: center; color: #f2e6c8; font-size: 14px; }
+.online-actions { flex: 0 0 auto; display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.online-actions button { display: inline-flex; align-items: center; gap: 6px; }
+.online-actions button:disabled { opacity: .55; cursor: default; }
+.online-note { flex: 0 0 auto; margin: 0; text-align: center; color: #e8d9b8aa; font-size: 12px; }
+@media (max-width: 560px) {
+  .online-player { padding: 6px 8px; gap: 7px; }
+  .online-player .avatar-md { width: 36px; height: 36px; }
+  .online-sala .velha-board { width: min(96vw, calc(100dvh - 300px)); }
+}

@@ -1,10 +1,14 @@
 // MARKYS ARENA GAMES — amigos e convites
 // Buscar por apelido, pedido de amizade, presença por heartbeat e convite
-// pra jogar. Letras honestas: o convite chama o amigo pro jogo escolhido e
-// aceitar abre esse jogo; a partida online entre os dois é passo seguinte.
+// pra jogar. Letras honestas: convite de Jogo da Velha aceito cria a sala
+// online entre os dois (worker/online.js); nos outros jogos o online ainda
+// está em construção e aceitar abre o jogo solo.
 // Presença não é socket: online = heartbeat nos últimos 3 minutos.
 // Nunca expõe e-mail, senha ou token de outro jogador.
 import { json, sameOrigin, readJsonBody, userFromSession, nicknameKey, normalizeFrameId } from './auth.js';
+import { ONLINE_GAMES, activeMatchesFor, createMatchFromInvite, matchesNeedingAttention } from './online.js';
+
+export { ONLINE_GAMES };
 
 export const ONLINE_WINDOW_MS = 3 * 60 * 1000;
 export const INVITE_TTL_MS = 10 * 60 * 1000;
@@ -53,7 +57,7 @@ async function expireInvites(db) {
   ).bind(nowIso()).run();
 }
 
-async function counts(db, meId) {
+async function counts(db, meId, activeMatches = null) {
   await expireInvites(db);
   const row = await db.prepare(
     `SELECT
@@ -62,7 +66,10 @@ async function counts(db, meId) {
   ).bind(meId, meId).first();
   const requests = row?.requests ?? 0;
   const invites = row?.invites ?? 0;
-  return { requests, invites, total: requests + invites };
+  // Partida esperando o jogador (entrar, vez dele, revanche) também chama
+  // no badge: é assim que quem convidou descobre que a sala foi criada.
+  const matches = matchesNeedingAttention(activeMatches ?? await activeMatchesFor(db, meId));
+  return { requests, invites, matches, total: requests + invites + matches };
 }
 
 async function listAll(db, me) {
@@ -120,9 +127,11 @@ async function listAll(db, me) {
     expiresAt: row.expires_at,
     to: publicPlayer({ ...row, id: row.pid }, now),
   }));
+  const activeMatches = await activeMatchesFor(db, me.id);
   return {
-    friends, incoming, outgoing, blocked, invites, sentInvites,
-    counts: await counts(db, me.id),
+    friends, incoming, outgoing, blocked, invites, sentInvites, activeMatches,
+    onlineGames: ONLINE_GAMES,
+    counts: await counts(db, me.id, activeMatches),
     onlineWindowMinutes: ONLINE_WINDOW_MS / 60000,
   };
 }
@@ -256,6 +265,16 @@ export async function handleAmigos(request, env) {
       `UPDATE game_invites SET status = 'expired'
        WHERE status = 'pending' AND ((from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?))`,
     ).bind(me.id, user.id, user.id, me.id).run();
+    // Partida online ativa entre os dois é cancelada, sem vencedor:
+    // bloquear encerra o contato também na sala.
+    await db.prepare(
+      `UPDATE matches
+       SET status = 'finished', winner = NULL, updated_at = ?,
+           state = json_set(state, '$.result', 'cancelled',
+                            '$.rematch.x', json('false'), '$.rematch.o', json('false'))
+       WHERE status IN ('waiting', 'playing')
+         AND ((player_x = ? AND player_o = ?) OR (player_x = ? AND player_o = ?))`,
+    ).bind(nowIso(), me.id, user.id, user.id, me.id).run();
     return json(200, { ok: true, relation: 'blocked-by-me' });
   }
 
@@ -313,9 +332,19 @@ export async function handleAmigos(request, env) {
     ).bind(body.inviteId, me.id).first();
     if (!invite) return json(404, { error: 'Convite não encontrado ou expirado.' });
     const status = body.accept ? 'accepted' : 'declined';
-    await db.prepare('UPDATE game_invites SET status = ?, responded_at = ? WHERE id = ?')
-      .bind(status, nowIso(), invite.id).run();
-    return json(200, { ok: true, status, gameId: invite.game_id });
+    const updated = await db.prepare(
+      "UPDATE game_invites SET status = ?, responded_at = ? WHERE id = ? AND status = 'pending'",
+    ).bind(status, nowIso(), invite.id).run();
+    if ((updated?.meta?.changes ?? updated?.changes ?? 1) !== 1) {
+      return json(404, { error: 'Convite não encontrado ou expirado.' });
+    }
+    // Jogo online: aceitar cria a sala (quem convidou = X, convidado = O).
+    // Outro jogo: sem sala ainda, o cliente abre o jogo solo e diz isso.
+    const matchId = body.accept ? await createMatchFromInvite(db, invite) : null;
+    return json(200, {
+      ok: true, status, gameId: invite.game_id,
+      online: Boolean(matchId), matchId,
+    });
   }
 
   return json(404, { error: 'Não encontrado.' });

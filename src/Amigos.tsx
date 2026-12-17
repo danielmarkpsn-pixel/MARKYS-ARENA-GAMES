@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Ban, Check, Gamepad2, Search, Share2, Trophy, UserPlus, Users, X } from 'lucide-react';
+import { Ban, Check, Gamepad2, Search, Share2, Swords, Trophy, UserPlus, Users, X } from 'lucide-react';
 import type { ArenaUser } from './AuthModal';
 import { Avatar } from './Perfil';
+import { isOnlineGame, matchStatusLabel, type MatchSummary } from './online';
 
-// Amigos e convites. Letras honestas: o convite chama o amigo pro jogo
-// escolhido e aceitar abre esse jogo — a partida online entre os dois e
-// compartilhar vitórias vêm nos passos seguintes (online/ranking).
+// Amigos e convites. Letras honestas: convite de Jogo da Velha aceito cria
+// a sala online entre os dois (Arena Online passo 1); nos outros jogos o
+// online ainda está em construção e aceitar abre o jogo solo.
+// Compartilhar vitórias vem no passo de ranking.
 // Presença: online = heartbeat nos últimos 3 minutos, não é socket.
 
 export const INVITE_GAMES = [
@@ -29,11 +31,11 @@ type Player = {
 type Invite = { id: string; gameId: string; expiresAt: string; from?: Player; to?: Player };
 type AmigosData = {
   friends: Player[]; incoming: Player[]; outgoing: Player[]; blocked: Player[];
-  invites: Invite[]; sentInvites: Invite[];
-  counts: { requests: number; invites: number; total: number };
+  invites: Invite[]; sentInvites: Invite[]; activeMatches: MatchSummary[];
+  counts: { requests: number; invites: number; matches: number; total: number };
 };
 
-function presenceLabel(player: Player): string {
+function presenceLabel(player: { online: boolean; lastSeenAt: string | null }): string {
   if (player.online) return 'Online agora';
   if (!player.lastSeenAt) return 'Ainda não entrou';
   const minutes = Math.floor((Date.now() - Date.parse(player.lastSeenAt)) / 60000);
@@ -59,10 +61,11 @@ type Props = {
   user: ArenaUser;
   notify: (message: string) => void;
   onPlay: (gameId: string) => void;
+  onOpenMatch: (matchId: string) => void;
   onCounts: (total: number) => void;
 };
 
-export default function Amigos({ user, notify, onPlay, onCounts }: Props) {
+export default function Amigos({ user, notify, onPlay, onOpenMatch, onCounts }: Props) {
   const [data, setData] = useState<AmigosData | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -132,8 +135,56 @@ export default function Amigos({ user, notify, onPlay, onCounts }: Props) {
   if (!data && !error) return <div className="state-card"><Users size={55} /><h3>Carregando amigos…</h3></div>;
   if (!data) return <div className="state-card"><Users size={55} /><h3>Amigos</h3><p>{error}</p><button className="primary" onClick={() => void load()}>Tentar de novo</button></div>;
 
+  const acceptInvite = async (invite: Invite) => {
+    setBusy(true);
+    try {
+      const res = await api('/api/amigos/convite/responder', { inviteId: invite.id, accept: true });
+      if (res.online && res.matchId) {
+        notify('Sala criada! Você joga de O contra ' + (invite.from?.nickname ?? 'seu amigo') + '.');
+        onOpenMatch(res.matchId as string);
+      } else {
+        notify('Convite aceito! O online deste jogo está em construção, então o jogo abriu solo.');
+        onPlay(res.gameId as string);
+      }
+    } catch (e) {
+      notify(e instanceof Error ? e.message : 'Não foi possível aceitar o convite.');
+      await load();
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <div className="perfil amigos">
+      {data.activeMatches.length > 0 && (
+        <section className="perfil-block">
+          <h3><Swords size={20} /> Partidas ativas</h3>
+          <p>Partida online entre amigos: volte pra sala quando quiser, ela fica salva aqui.</p>
+          {data.activeMatches.map((match) => (
+            <div className="amigo-row" key={match.id}>
+              <span className="amigo-avatar">
+                <Avatar nickname={match.opponent.nickname} avatarId={match.opponent.avatarId}
+                  frameId={match.opponent.frameId} size="md" />
+                <i className={match.opponent.online ? 'presence-dot on' : 'presence-dot'} aria-hidden="true" />
+              </span>
+              <div className="amigo-id">
+                <b>{gameName(match.game)} contra {match.opponent.nickname}</b>
+                <small>{matchStatusLabel(match)} · você é o {match.mySide.toUpperCase()}
+                  {match.round > 1 ? ` · rodada ${match.round}` : ''}</small>
+                <small className={match.opponent.online ? 'presence on' : 'presence'}>
+                  {presenceLabel(match.opponent)}
+                </small>
+              </div>
+              <div className="amigo-actions">
+                <button className="primary" onClick={() => onOpenMatch(match.id)}>
+                  <Swords size={16} /> Entrar na sala
+                </button>
+              </div>
+            </div>
+          ))}
+        </section>
+      )}
+
       {data.invites.length > 0 && (
         <section className="perfil-block">
           <h3><Gamepad2 size={20} /> Convites pra jogar</h3>
@@ -143,14 +194,13 @@ export default function Amigos({ user, notify, onPlay, onCounts }: Props) {
               <div className="amigo-id">
                 <b>{invite.from.nickname}</b>
                 <small>chamou você pra <b>{gameName(invite.gameId)}</b></small>
-                <small className="presence">Aceitar abre o jogo; a partida online entre vocês vem no passo da Arena Online.</small>
+                <small className="presence">{isOnlineGame(invite.gameId)
+                  ? 'Aceitar cria a sala online entre vocês: ele abre de X, você joga de O.'
+                  : 'Online deste jogo em construção: aceitar abre o jogo solo por enquanto.'}</small>
               </div>
               <div className="amigo-actions">
-                <button className="primary" disabled={busy} onClick={() => void act(async () => {
-                  const res = await api('/api/amigos/convite/responder', { inviteId: invite.id, accept: true });
-                  onPlay(res.gameId as string);
-                }, 'Convite aceito! Bom jogo.')}>
-                  <Check size={16} /> Aceitar e jogar
+                <button className="primary" disabled={busy} onClick={() => void acceptInvite(invite)}>
+                  <Check size={16} /> {isOnlineGame(invite.gameId) ? 'Aceitar e entrar na sala' : 'Aceitar e jogar'}
                 </button>
                 <button className="secondary" disabled={busy} onClick={() => void act(
                   () => api('/api/amigos/convite/responder', { inviteId: invite.id, accept: false }),
@@ -184,6 +234,7 @@ export default function Amigos({ user, notify, onPlay, onCounts }: Props) {
       <section className="perfil-block">
         <h3><Users size={20} /> Meus amigos ({data.friends.length})</h3>
         <p>Online = entrou nos últimos 3 minutos. A lista atualiza sozinha a cada minuto.</p>
+        <p>Convite de <b>Jogo da Velha</b> cria partida online entre vocês. Nos outros jogos, o online ainda está em construção e aceitar abre o jogo solo.</p>
         {data.friends.length === 0 && (
           <p>Nenhum amigo ainda, {user.nickname}. Busque um jogador pelo apelido aqui embaixo e envie o pedido.</p>
         )}
@@ -192,11 +243,15 @@ export default function Amigos({ user, notify, onPlay, onCounts }: Props) {
             aria-label={`Jogo para convidar ${player.nickname}`}
             value={gameByFriend[player.id] ?? 'galaga'}
             onChange={(e) => setGameByFriend({ ...gameByFriend, [player.id]: e.target.value })}>
-            {INVITE_GAMES.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+            {INVITE_GAMES.map((g) => (
+              <option key={g.id} value={g.id}>{g.name}{isOnlineGame(g.id) ? ' (online)' : ''}</option>
+            ))}
           </select>
           <button className="primary" disabled={busy} onClick={() => void act(
             () => api('/api/amigos/convite', { userId: player.id, gameId: gameByFriend[player.id] ?? 'galaga' }),
-            `Convite enviado pra ${player.nickname}! Vale por 10 minutos.`)}>
+            isOnlineGame(gameByFriend[player.id] ?? 'galaga')
+              ? `Convite enviado pra ${player.nickname}! Se ele aceitar, a sala online abre e você joga de X. Vale por 10 minutos.`
+              : `Convite enviado pra ${player.nickname}! Vale por 10 minutos.`)}>
             <Gamepad2 size={16} /> Convidar
           </button>
           <button className="secondary" disabled={busy} title="Desfazer amizade" onClick={() => void act(
@@ -211,7 +266,11 @@ export default function Amigos({ user, notify, onPlay, onCounts }: Props) {
           </button>
         </>))}
         {data.sentInvites.length > 0 && (
-          <p>Convites aguardando resposta: {data.sentInvites.map((i) => `${i.to?.nickname} (${gameName(i.gameId)})`).join(', ')}.</p>
+          <p>Convites aguardando resposta: {data.sentInvites.map((i) =>
+            `${i.to?.nickname} (${gameName(i.gameId)}${isOnlineGame(i.gameId) ? ' online' : ''})`).join(', ')}.
+            {data.sentInvites.some((i) => isOnlineGame(i.gameId))
+              ? ' Quando o convite de Velha for aceito, a sala aparece em partidas ativas e o badge te chama.'
+              : ''}</p>
         )}
       </section>
 

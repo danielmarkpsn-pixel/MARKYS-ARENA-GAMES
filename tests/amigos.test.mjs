@@ -8,7 +8,7 @@ import { handleAmigos, INVITE_GAMES } from '../worker/amigos.js';
 
 function makeEnv() {
   const sqlite = new DatabaseSync(':memory:');
-  for (const file of ['0001_login.sql', '0002_admin.sql', '0003_perfil.sql', '0004_amigos.sql']) {
+  for (const file of ['0001_login.sql', '0002_admin.sql', '0003_perfil.sql', '0004_amigos.sql', '0005_online.sql']) {
     sqlite.exec(readFileSync(new URL(`../migrations/${file}`, import.meta.url), 'utf8'));
   }
   const DB = {
@@ -17,7 +17,10 @@ function makeEnv() {
       return {
         bind(...values) { params = values; return this; },
         async first() { return sqlite.prepare(sql).get(...params) ?? null; },
-        async run() { sqlite.prepare(sql).run(...params); return { success: true }; },
+        async run() {
+          const info = sqlite.prepare(sql).run(...params);
+          return { success: true, meta: { changes: Number(info.changes) } };
+        },
         async all() { return { results: sqlite.prepare(sql).all(...params) }; },
       };
     },

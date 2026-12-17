@@ -19,16 +19,18 @@ pra jogar. Compartilhar vitórias fica pro passo de ranking/pontos.
 - **Convite pra jogar**: só entre amigos, pra um dos 10 jogos jogáveis,
   expira em **10 minutos**, um pendente por amigo e no máximo 10 por hora
   por remetente (anti-spam). O convidado vê badge no menu/sino e a lista na
-  seção Amigos; aceitar abre o jogo escolhido.
-- **Letras honestas**: aceitar o convite abre o jogo — a partida online
-  entre os dois é o passo da Arena Online, ainda em construção. Nada aqui
-  finge multiplayer.
+  seção Amigos.
+- **Letras honestas**: convite de **Jogo da Velha** aceito cria a sala
+  online entre os dois (Arena Online passo 1, ver `docs/arena-online.md`);
+  nos outros jogos o online ainda está em construção e aceitar abre o jogo
+  solo — a tela diz isso. Partidas ativas e revanche pendente aparecem em
+  Amigos e chamam no badge.
 
 ## API (`worker/amigos.js`, autenticada, mesma origem nas mutações)
 
 | Rota | O que faz |
 | --- | --- |
-| `GET /api/amigos` | amigos (online primeiro), pedidos recebidos/enviados, bloqueados, convites recebidos/enviados e contadores do badge |
+| `GET /api/amigos` | amigos (online primeiro), pedidos recebidos/enviados, bloqueados, convites recebidos/enviados, partidas ativas e contadores do badge |
 | `GET /api/amigos/buscar?q=` | busca por apelido com a relação atual |
 | `POST /api/amigos/pedir` | `{userId}` envia pedido |
 | `POST /api/amigos/responder` | `{userId, accept}` aceita/recusa pedido recebido |
@@ -36,7 +38,7 @@ pra jogar. Compartilhar vitórias fica pro passo de ranking/pontos.
 | `POST /api/amigos/bloquear` / `desbloquear` | `{userId}` |
 | `POST /api/amigos/presenca` | heartbeat; devolve contadores do badge |
 | `POST /api/amigos/convite` | `{userId, gameId}` convida amigo |
-| `POST /api/amigos/convite/responder` | `{inviteId, accept}`; aceitar devolve o `gameId` pra abrir |
+| `POST /api/amigos/convite/responder` | `{inviteId, accept}`; aceitar jogo online cria a sala e devolve `{online, matchId}`, senão devolve o `gameId` solo pra abrir |
 
 Erros genéricos; nunca expõe e-mail, senha ou token de outro jogador.
 
