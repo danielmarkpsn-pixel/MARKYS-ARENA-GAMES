@@ -1,8 +1,14 @@
-// Arena Online passo 1 (cliente): tipos e chamadas da sala.
+// Arena Online (cliente): tipos e chamadas da sala dos 10 clássicos.
 // O servidor manda no estado; aqui só mandamos a jogada e lemos o estado
 // por polling (~1,5s na sala) — sem fingir socket.
 
-export const ONLINE_GAMES = ['velha'] as const;
+export const ONLINE_GAMES = ['velha', 'damas', 'xadrez', 'domino', 'naval',
+  'vinteum', 'sinuca', 'snake', 'tetris', 'galaga'] as const;
+export const ONLINE_GAME_NAMES: Record<string, string> = {
+  velha: 'Jogo da Velha', damas: 'Damas Arena', xadrez: 'Xadrez Real',
+  domino: 'Dominó', naval: 'Batalha Naval', vinteum: '21', sinuca: 'Sinuca',
+  snake: 'Snake', tetris: 'Tetris', galaga: 'Galaga',
+};
 export const isOnlineGame = (gameId: string) =>
   (ONLINE_GAMES as readonly string[]).includes(gameId);
 
@@ -24,7 +30,9 @@ export type MatchDetail = {
   result: string | null; resignedBy: 'x' | 'o' | null; round: number;
   entered: { x: boolean; o: boolean };
   rematch: { x: boolean; o: boolean };
-  state: { board: ('X' | 'O' | null)[]; line: number[] | null };
+  // View do jogo projetada pelo servidor pra este jogador (cada jogo tem a sua).
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  state: any;
   players: { x: OnlinePlayer; o: OnlinePlayer };
   createdAt: string; updatedAt: string; lastMoveAt: string | null;
 };

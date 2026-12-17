@@ -1934,7 +1934,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
 .amigo-search input { flex: 1 1 220px; background: #111114; color: #fff; border: 1px solid var(--gold-border-soft); border-radius: 10px; padding: 11px 14px; font: inherit; }
 .amigo-search button { display: inline-flex; align-items: center; gap: 6px; }
 
-/* Arena Online passo 1: sala do Jogo da Velha entre amigos.
+/* Arena Online: sala entre amigos (10 clássicos).
    Tela dedicada e limpa: jogadores, tabuleiro grande, ações mínimas. */
 .online-sala .online-table { display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .online-players { flex: 0 0 auto; width: min(94vw, 640px); display: flex; align-items: stretch; justify-content: space-between; gap: 10px; }
