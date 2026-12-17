@@ -224,3 +224,98 @@ test('simulação de 3 minutos com piloto automático não trava nem sai do camp
   }
   assert.ok(s.score > 0, 'piloto pontuou');
 });
+
+test('entrada varia entre partidas e repete com a mesma semente', () => {
+  const signature = (seed) => createGalaga(seeded(seed)).enemies
+    .map(e => `${e.species}:${e.delay.toFixed(2)}:${e.speedFactor.toFixed(2)}:`
+      + e.waypoints.map(w => `${Math.round(w.x)},${Math.round(w.y)}`).join('|'))
+    .join(';');
+  assert.equal(signature(11), signature(11), 'mesma semente, mesma onda');
+  const sigs = new Set([1, 2, 3, 4, 5, 6].map(signature));
+  assert.equal(sigs.size, 6, 'cada partida entra de um jeito');
+  // balanço da formação também muda
+  const sways = new Set([1, 2, 3, 4, 5, 6].map(seed => {
+    const s = createGalaga(seeded(seed));
+    return `${s.swayAmp.toFixed(1)}/${s.swayFreq.toFixed(2)}`;
+  }));
+  assert.ok(sways.size >= 5);
+});
+
+test('mergulhos não seguem trajetória nem alvo fixos', () => {
+  const signatures = new Set();
+  const divers = new Set();
+  for (let seed = 1; seed <= 14; seed++) {
+    const s = createGalaga(seeded(seed * 17));
+    settle(s);
+    s.beamTimer = 999;
+    s.diveTimer = 0;
+    s.playerX = 240;
+    stepGalaga(s, idle, 1 / 60);
+    const diver = s.enemies.find(e => e.state === 'mergulho');
+    assert.ok(diver, 'alguém mergulhou');
+    divers.add(`${diver.species}@${diver.slotX},${diver.slotY}`);
+    signatures.add(diver.waypoints.map(w => `${Math.round(w.x)},${Math.round(w.y)}`).join('|'));
+    // justiça: velocidade do mergulho dentro de faixa desviável
+    assert.ok(diver.speed > 200 && diver.speed < 340, `velocidade justa: ${diver.speed}`);
+    // e o mergulho sempre desce fundo, sem ficar preso no topo
+    assert.ok(Math.max(...diver.waypoints.map(w => w.y)) > 500);
+  }
+  assert.ok(signatures.size >= 12, `trajetórias variadas: ${signatures.size}/14`);
+  assert.ok(divers.size >= 6, `quem mergulha varia: ${divers.size}`);
+});
+
+test('física do jogador: inércia leve, parada suave e arrastar sem oscilar', () => {
+  const s = createGalaga(seeded());
+  settle(s);
+  s.diveTimer = 999; s.beamTimer = 999;
+  s.invulnTimer = 999; s.bullets = [];
+  s.playerX = 240; s.playerVx = 0;
+  stepGalaga(s, { move: 1, fire: false, targetX: null }, 1 / 60);
+  const vxAfterTap = s.playerVx;
+  assert.ok(vxAfterTap > 20 && vxAfterTap < 120, `acelera sem tranco: ${vxAfterTap}`);
+  for (let t = 0; t < 0.5; t += 1 / 60) stepGalaga(s, { move: 1, fire: false, targetX: null }, 1 / 60);
+  assert.ok(s.playerVx > 320, 'ganha velocidade segurando');
+  const vxBeforeRelease = s.playerVx;
+  stepGalaga(s, idle, 1 / 60);
+  assert.ok(s.playerVx < vxBeforeRelease && s.playerVx > vxBeforeRelease * 0.6,
+    'soltar desliza, não trava de repente');
+  for (let t = 0; t < 1; t += 1 / 60) stepGalaga(s, idle, 1 / 60);
+  assert.ok(Math.abs(s.playerVx) < 20, 'para suave');
+
+  // arrastar: persegue o alvo e assenta sem passar voando
+  s.playerX = 80; s.playerVx = 0;
+  let maxX = 0;
+  for (let t = 0; t < 2; t += 1 / 60) {
+    stepGalaga(s, { move: 0, fire: false, targetX: 380 }, 1 / 60);
+    maxX = Math.max(maxX, s.playerX);
+  }
+  assert.ok(Math.abs(s.playerX - 380) < 6, `assentou no alvo: ${s.playerX}`);
+  assert.ok(maxX < 410, `sem oscilação exagerada: pico ${maxX}`);
+});
+
+test('várias sementes: simulação longa justa, sem sair do campo nem travar', () => {
+  for (const seed of [3, 21, 77, 123, 2024]) {
+    const s = createGalaga(seeded(seed));
+    let maxEnemyBullets = 0;
+    for (let t = 0; t < 75 && !s.over; t += 1 / 60) {
+      const dodge = s.bullets.some(b => b.from === 'enemy'
+        && Math.abs(b.x - s.playerX) < 30 && b.y > PLAYER_Y - 150);
+      stepGalaga(s, {
+        move: 0,
+        fire: true,
+        targetX: dodge ? (s.playerX < GAL_W / 2 ? GAL_W - 34 : 34) : 120 + 240 * (0.5 + 0.5 * Math.sin(t * 0.7 + seed)),
+      }, 1 / 60);
+      maxEnemyBullets = Math.max(maxEnemyBullets, s.bullets.filter(b => b.from === 'enemy').length);
+      for (const e of s.enemies) {
+        if (e.state === 'morto' || e.state === 'espera') continue;
+        assert.ok(Number.isFinite(e.x) && Number.isFinite(e.y) && Number.isFinite(e.curSpeed));
+        assert.ok(e.x > -150 && e.x < GAL_W + 150 && e.y > -170 && e.y < 770,
+          `semente ${seed}: inimigo fora do campo ${e.x},${e.y} ${e.state}`);
+      }
+      for (const b of s.bullets.filter(b => b.from === 'enemy')) {
+        assert.ok(Math.hypot(b.vx, b.vy) < 340, 'bala inimiga em velocidade desviável');
+      }
+    }
+    assert.ok(maxEnemyBullets <= 3 + s.stage + 1, 'teto de balas inimigas respeitado');
+  }
+});
