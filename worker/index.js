@@ -8,6 +8,7 @@ export default {
     const url = new URL(request.url);
     if (url.pathname.startsWith('/api/')) {
       try {
+        if (url.pathname === '/api/destaques') return await handleDestaques(env);
         if (url.pathname.startsWith('/api/admin/')) return await handleAdmin(request, env);
         if (url.pathname === '/api/perfil') return await handlePerfil(request, env);
         if (url.pathname.startsWith('/api/amigos')) return await handleAmigos(request, env);
@@ -28,3 +29,16 @@ export default {
     return new Response('Não encontrado.', { status: 404 });
   },
 };
+
+// Destaques da home: 3 jogos com mais partidas online registradas
+// (playing/finished). Sem dado inventado: sem partidas, lista vazia.
+async function handleDestaques(env) {
+  const { results } = await env.DB.prepare(
+    `SELECT game, COUNT(*) AS matches FROM matches
+     WHERE status IN ('playing','finished')
+     GROUP BY game ORDER BY matches DESC, game ASC LIMIT 3`,
+  ).all();
+  return new Response(JSON.stringify({ maisJogados: results ?? [] }), {
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+  });
+}
