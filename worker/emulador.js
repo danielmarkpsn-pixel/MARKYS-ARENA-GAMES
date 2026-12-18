@@ -5,34 +5,51 @@
 // nem baixa; pra ele os emuladores seguem "traga sua ROM" local.
 //
 // Estrutura por sistema (pastas criadas por dan no Cloudflare, nomes
-// EXATOS): DREAMCAST, GAMEBOY, MASTER SYSTEM, MEGA DRIVE, NINTENDO 64,
-// NINTENDO, PS1, SUPER NINTENDO — cada uma com BIOS/COVERS/ROMS/SAVES.
-// Arcade ele ainda não criou: o nome esperado é ARCADE (mesmo padrão).
-// Compatibilidade com os nomes antigos (psx, snes, megadrive, n64,
-// mastersystem, gameboy, nes, dreamcast, arcade), Arcade na raiz e retrô
-// direto em <pasta>/<arquivo>: tudo continua listado/baixável (legado),
-// sem duplicar — pasta do dan vence nome antigo, que vence arquivo solto.
+// EXATOS): DREAMCAST, GAMEBOY, MASTER SYSTEM, MEGA DRIVE, MAME (arcade),
+// NINTENDO 64, NINTENDO, PS1, SUPER NINTENDO — cada uma com
+// BIOS/COVERS/ROMS/SAVES. Compatibilidade com os nomes antigos (ARCADE,
+// arcade, psx, snes, megadrive, n64, mastersystem, gameboy, nes,
+// dreamcast), Arcade na raiz e retrô direto em <pasta>/<arquivo>: tudo
+// continua listado/baixável (legado), sem duplicar — pasta do dan vence
+// nome antigo, que vence arquivo solto. Cada sistema lê SÓ a própria
+// pasta (dan renomeou NINTENDO/* → MASTER SYSTEM/* no bucket e recriou a
+// NINTENDO vazia: Master System lê só MASTER SYSTEM, NES só NINTENDO).
 // Placeholders DAN.txt e objetos-pasta vazios são ignorados.
+//
+// NES ignora .sms/.gg se algum aparecer na pasta dele (não são ROM dele,
+// não executam no core dele). .srm nunca é ROM jogável em nenhum
+// sistema: é save, e arquivo .srm achado em ROMS (ou solto) é
+// classificado como SAVES.
 //
 // Sem limitador de arquivos: qualquer nome/formato/tamanho na biblioteca.
 // Validação só de segurança: caminho dentro da estrutura conhecida, basename
-// simples, sem traversal ("..", barra extra, "%", controle) = 404.
+// simples, sem traversal (segmento "."/"..", barra extra, "%", controle)
+// = 404. Espaço, colchete "[!]", parêntese, apóstrofo e acento valem e
+// atravessam a rota /arquivo via encodeURIComponent do front.
 import { json, userFromSession } from './auth.js';
 
 export const LIBRARY_KINDS = ['ROMS', 'BIOS', 'SAVES', 'COVERS'];
 
 // Pasta de cada sistema + nomes de BIOS conhecidos (pra classificar legado).
 export const LIBRARY_SYSTEMS = {
-  arcade: { folder: 'ARCADE', legacyFolders: ['arcade'], biosNames: ['neogeo.zip'] },
+  arcade: { folder: 'MAME', legacyFolders: ['ARCADE', 'arcade', 'mame'], biosNames: ['neogeo.zip'] },
   psx: { folder: 'PS1', legacyFolders: ['psx'], biosNames: ['scph1001.bin', 'scph1001-us.bin', 'scph1001_us.bin', 'scph5500.bin', 'scph5501.bin', 'scph5502.bin', 'scph7001.bin', 'scph7502.bin', 'scph1000.bin'] },
   snes: { folder: 'SUPER NINTENDO', legacyFolders: ['snes'], biosNames: [] },
   megadrive: { folder: 'MEGA DRIVE', legacyFolders: ['megadrive'], biosNames: [] },
   n64: { folder: 'NINTENDO 64', legacyFolders: ['n64'], biosNames: [] },
   mastersystem: { folder: 'MASTER SYSTEM', legacyFolders: ['mastersystem'], biosNames: [] },
   gameboy: { folder: 'GAMEBOY', legacyFolders: ['gameboy'], biosNames: [] },
-  nes: { folder: 'NINTENDO', legacyFolders: ['nes'], biosNames: [] },
+  // NES não lista .sms/.gg (Master System/Game Gear morando na pasta dele).
+  nes: { folder: 'NINTENDO', legacyFolders: ['nes'], biosNames: [], excludeRomExtensions: ['sms', 'gg'] },
   dreamcast: { folder: 'DREAMCAST', legacyFolders: ['dreamcast'], biosNames: ['dc_boot.bin', 'dc_flash.bin'] },
 };
+
+// Apelido de sistema na query: dan chama o arcade de MAME.
+const SYSTEM_ALIASES = { mame: 'arcade' };
+export function resolveSystemId(value) {
+  const id = SYSTEM_ALIASES[value] ?? value;
+  return LIBRARY_SYSTEMS[id] ? id : null;
+}
 
 export function libraryFolders(system) {
   return [system.folder, ...(system.legacyFolders ?? [])];
@@ -44,20 +61,24 @@ export function isPlaceholderName(name) {
 }
 
 const COVER_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'avif'];
+// Save de bateria: nunca ROM jogável, em sistema nenhum.
+export const SAVE_EXTENSIONS = ['srm'];
 
-// Basename seguro, qualquer formato: sem barra, sem "..", sem "%", sem
-// controle, sem começar com ponto. Acento/espaço/parêntese valem.
+// Basename seguro, qualquer formato: sem barra, sem "%", sem controle, sem
+// começar com ponto e sem ser "."/"..". ".." NO MEIO do nome vale (ex.:
+// "Jogo... Final.sms"): sem barra não há traversal. Acento, espaço,
+// parêntese, colchete e apóstrofo valem.
 export function validFileName(name) {
   if (typeof name !== 'string') return false;
   if (name.length < 1 || name.length > 255) return false;
-  if (name.startsWith('.') || name.includes('..')) return false;
+  if (name.startsWith('.')) return false;
   if (/[/\\%\u0000-\u001f\u007f]/.test(name)) return false;
   return name.trim().length > 0;
 }
 
 // Compat: nome de ROM válido = basename seguro (sem limitador de extensão).
 export function validRomName(name, systemId = 'arcade') {
-  return Boolean(LIBRARY_SYSTEMS[systemId]) && validFileName(name);
+  return Boolean(resolveSystemId(systemId)) && validFileName(name);
 }
 
 function baseNameOf(name) {
@@ -69,12 +90,24 @@ function extensionOf(name) {
   return dot > 0 ? name.slice(dot + 1).toLowerCase() : '';
 }
 
+// Classificação final de um arquivo dentro do sistema: .srm em ROMS vira
+// SAVES; extensão excluída do sistema (ex.: .sms no NES) não é ROM dele
+// (null = nem lista nem baixa por este sistema; o sistema dono lê).
+function classify(system, kind, name) {
+  const ext = extensionOf(name);
+  if (kind === 'ROMS' && SAVE_EXTENSIONS.includes(ext)) return 'SAVES';
+  if (kind === 'ROMS' && (system.excludeRomExtensions ?? []).includes(ext)) return null;
+  return kind;
+}
+
 // Caminho válido dentro da estrutura do sistema:
 // <PASTA DO DAN>/<KIND>/<nome> (atual), <pasta antiga>/<KIND>/<nome> ou
-// legado solto: raiz (arcade) / <pasta>/<nome>. Objeto-pasta vazio
-// ("PS1/", "PS1/ROMS", "PS1/ROMS/") e DAN.txt retornam null.
+// legado solto: raiz (arcade) / <pasta>/<nome>. Pasta de outro sistema
+// nunca entra (Master System não lê NINTENDO, NES não lê MASTER SYSTEM).
+// Objeto-pasta vazio ("PS1/", "PS1/ROMS", "PS1/ROMS/") e DAN.txt = null.
 export function parseLibraryPath(path, systemId) {
-  const system = LIBRARY_SYSTEMS[systemId];
+  const id = resolveSystemId(systemId);
+  const system = id ? LIBRARY_SYSTEMS[id] : null;
   if (!system || typeof path !== 'string' || path.includes('%') || path.includes('\\')) return null;
   if (path.endsWith('/')) return null;
   const parts = path.split('/');
@@ -83,15 +116,21 @@ export function parseLibraryPath(path, systemId) {
   if (isPlaceholderName(name)) return null;
   const folders = libraryFolders(system);
   if (parts.length === 3 && folders.includes(parts[0]) && LIBRARY_KINDS.includes(parts[1]) && validFileName(parts[2])) {
-    return { kind: parts[1], name: parts[2], path, legacy: parts[0] !== system.folder };
+    const kind = classify(system, parts[1], parts[2]);
+    if (!kind) return null;
+    return { kind, name: parts[2], path, legacy: parts[0] !== system.folder };
   }
-  if (systemId === 'arcade' && parts.length === 1 && validFileName(parts[0])
+  if (id === 'arcade' && parts.length === 1 && validFileName(parts[0])
       && !folders.includes(parts[0]) && !LIBRARY_KINDS.includes(parts[0])) {
-    return { kind: legacyKind(system, parts[0]), name: parts[0], path, legacy: true };
+    const kind = classify(system, legacyKind(system, parts[0]), parts[0]);
+    if (!kind) return null;
+    return { kind, name: parts[0], path, legacy: true };
   }
   if (parts.length === 2 && folders.includes(parts[0])
       && !LIBRARY_KINDS.includes(parts[1]) && validFileName(parts[1])) {
-    return { kind: legacyKind(system, parts[1]), name: parts[1], path, legacy: true };
+    const kind = classify(system, legacyKind(system, parts[1]), parts[1]);
+    if (!kind) return null;
+    return { kind, name: parts[1], path, legacy: true };
   }
   return null;
 }
@@ -119,27 +158,43 @@ async function requireAdmin(request, env) {
   return { user };
 }
 
-async function listPrefix(env, prefix) {
+// Lista TODAS as páginas do prefixo (cursor loop): biblioteca com centenas
+// de ROMs não trunca na primeira página do R2. Cursor repetido encerra
+// (defesa contra loop infinito se o storage devolver o mesmo cursor).
+async function listPrefix(env, prefix, options = {}) {
   const objects = [];
   let cursor;
+  const seenCursors = new Set();
   do {
-    const page = await env.ROMS.list({ limit: 1000, cursor, prefix: prefix || undefined });
+    const page = await env.ROMS.list({
+      limit: 1000, cursor, prefix: prefix || undefined, ...options,
+    });
     objects.push(...(page.objects ?? []));
     cursor = page.truncated ? page.cursor : undefined;
+    if (cursor && seenCursors.has(cursor)) break;
+    if (cursor) seenCursors.add(cursor);
   } while (cursor);
   return objects;
 }
 
+// Prioridade na deduplicação (menor vence): pasta atual do dan vence
+// nome antigo/arquivo solto.
+function entryRank(parsed) {
+  return parsed.legacy ? 1 : 0;
+}
+
 async function listLibrary(env, systemId) {
   const system = LIBRARY_SYSTEMS[systemId];
-  // Pasta do dan primeiro, nomes antigos depois, raiz do arcade por
-  // último: a ordem é a prioridade na deduplicação abaixo.
+  // Pasta do dan primeiro, nomes antigos e raiz do arcade por último:
+  // a ordem + rank decidem a deduplicação abaixo.
   const objects = [];
-  for (const folder of libraryFolders(system)) {
+  objects.push(...await listPrefix(env, system.folder + '/'));
+  for (const folder of system.legacyFolders ?? []) {
     objects.push(...await listPrefix(env, folder + '/'));
   }
   if (systemId === 'arcade') {
-    for (const object of await listPrefix(env, '')) {
+    // delimiter: só objetos da raiz, sem varrer o bucket inteiro.
+    for (const object of await listPrefix(env, '', { delimiter: '/' })) {
       if (!object.key.includes('/')) objects.push(object);
     }
   }
@@ -153,11 +208,12 @@ async function listLibrary(env, systemId) {
     };
     const key = parsed.name.toLowerCase();
     const existing = byKind[parsed.kind].get(key);
-    // Pasta do dan vence legado; entre legados, o primeiro listado
-    // (nome antigo estruturado antes de arquivo solto) fica.
-    if (!existing || (existing.legacy && !parsed.legacy)) byKind[parsed.kind].set(key, entry);
+    if (!existing || entryRank(parsed) < existing.rank) {
+      byKind[parsed.kind].set(key, { entry, rank: entryRank(parsed) });
+    }
   }
-  const sorted = kind => [...byKind[kind].values()].sort((a, b) => a.name.localeCompare(b.name));
+  const sorted = kind => [...byKind[kind].values()].map(v => v.entry)
+    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', { numeric: true }));
   const covers = sorted('COVERS');
   const coverByBase = new Map();
   for (const cover of covers) {
@@ -177,6 +233,12 @@ async function listLibrary(env, systemId) {
   });
 }
 
+// filename* (RFC 5987): encodeURIComponent deixa ' ( ) * ! ~ crus, e o
+// apóstrofo cru quebra o parsing do nome (ex.: "Alex's ... [!].sms").
+function encodeFilenameStar(name) {
+  return encodeURIComponent(name).replace(/['()*]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase());
+}
+
 async function downloadPath(env, systemId, path) {
   const parsed = parseLibraryPath(path, systemId);
   if (!parsed) return json(404, { error: 'Não encontrado.' });
@@ -186,7 +248,7 @@ async function downloadPath(env, systemId, path) {
   const headers = {
     'content-type': contentTypeFor(parsed.name),
     'cache-control': 'private, no-store',
-    'content-disposition': `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(parsed.name)}`,
+    'content-disposition': `attachment; filename="${ascii}"; filename*=UTF-8''${encodeFilenameStar(parsed.name)}`,
     'x-content-type-options': 'nosniff',
   };
   if (typeof object.size === 'number') headers['content-length'] = String(object.size);
@@ -200,15 +262,17 @@ export async function handleEmulador(request, env) {
   const url = new URL(request.url);
   const path = url.pathname;
   if (path === '/api/emulador/roms') {
-    const systemId = url.searchParams.get('system') || 'arcade';
-    if (!LIBRARY_SYSTEMS[systemId]) return json(404, { error: 'Não encontrado.' });
+    const systemId = resolveSystemId(url.searchParams.get('system') || 'arcade');
+    if (!systemId) return json(404, { error: 'Não encontrado.' });
     return listLibrary(env, systemId);
   }
   // Atual: /api/emulador/arquivo?system=psx&path=PS1/ROMS/jogo.iso
+  // O front manda path com encodeURIComponent (espaço/colchete/apóstrofo/
+  // acento viram %XX e searchParams devolve o nome exato do R2).
   if (path === '/api/emulador/arquivo') {
-    const systemId = url.searchParams.get('system') || 'arcade';
+    const systemId = resolveSystemId(url.searchParams.get('system') || 'arcade');
     const filePath = url.searchParams.get('path') || '';
-    if (!LIBRARY_SYSTEMS[systemId]) return json(404, { error: 'Não encontrado.' });
+    if (!systemId) return json(404, { error: 'Não encontrado.' });
     return downloadPath(env, systemId, filePath);
   }
   // Legado: /api/emulador/roms/<nome> (arcade raiz) e /roms/<sistema>/<nome>.
