@@ -46,7 +46,9 @@ export type EmulatorSystem = {
   shortName: string;
   subtitle: string;
   color: string;
-  // Pasta do sistema no bucket privado do dono: <folder>/ROMS|BIOS|SAVES|COVERS.
+  // Pasta do sistema no bucket privado do dono, nome EXATO criado por dan
+  // no Cloudflare: <folder>/ROMS|BIOS|SAVES|COVERS (nomes antigos seguem
+  // lidos pela API como legado). Arcade ainda não criado: esperado ARCADE.
   folder: string;
   cores: readonly EmulatorCore[];
   extensions: readonly string[];
@@ -71,7 +73,7 @@ export const EMULATOR_SYSTEMS: readonly EmulatorSystem[] = [
     shortName: 'Arcade',
     subtitle: 'MAME/FBNeo: traga sua ROM e jogue no navegador',
     color: '#8a6d2f',
-    folder: 'arcade',
+    folder: 'ARCADE',
     cores: [
       { id: 'arcade', label: 'FBNeo', hint: 'Padrão do arcade: CPS, Neo Geo, Sega, Konami e mais' },
       { id: 'mame2003_plus', label: 'MAME 2003', hint: 'Alternativa pros clássicos antigos do MAME' },
@@ -99,14 +101,14 @@ export const EMULATOR_SYSTEMS: readonly EmulatorSystem[] = [
     shortName: 'PS1',
     subtitle: 'PS1 no navegador: traga seu jogo e jogue',
     color: '#5b6ab8',
-    folder: 'psx',
+    folder: 'PS1',
     cores: [{ id: 'psx', label: 'PlayStation', hint: 'Core pcsx_rearmed do EmulatorJS' }],
     extensions: ['zip', 'iso', 'bin', 'cue', 'chd', 'pbp'],
     bios: {
       level: 'recomendada',
       label: 'BIOS do PS1 recomendada (ex.: scph5501.bin)',
       note: 'O core tem BIOS interna e muitos jogos abrem sem nada; alguns títulos só abrem ou só rodam bem com a BIOS real. Se tiver a sua, selecione em "BIOS (opcional)" antes do jogo — ela fica só no seu aparelho, sem upload. A Arena não fornece BIOS.',
-      fileNames: ['scph1001.bin', 'scph5500.bin', 'scph5501.bin', 'scph5502.bin', 'scph7001.bin', 'scph7502.bin', 'scph1000.bin'],
+      fileNames: ['scph1001.bin', 'scph1001-us.bin', 'scph1001_us.bin', 'scph5500.bin', 'scph5501.bin', 'scph5502.bin', 'scph7001.bin', 'scph7502.bin', 'scph1000.bin'],
       localUpload: true,
     },
     performance: 'Pesado: é o retrô que mais exige do navegador. Pode travar ou engasgar em aparelho fraco, principalmente em 3D.',
@@ -125,7 +127,7 @@ export const EMULATOR_SYSTEMS: readonly EmulatorSystem[] = [
     shortName: 'SNES',
     subtitle: 'SNES no navegador: traga sua ROM e jogue',
     color: '#7a5fb0',
-    folder: 'snes',
+    folder: 'SUPER NINTENDO',
     cores: [{ id: 'snes', label: 'Super Nintendo', hint: 'Core snes9x do EmulatorJS' }],
     extensions: ['zip', 'smc', 'sfc'],
     bios: {
@@ -145,7 +147,7 @@ export const EMULATOR_SYSTEMS: readonly EmulatorSystem[] = [
     shortName: 'Mega Drive',
     subtitle: 'Mega Drive no navegador: traga sua ROM e jogue',
     color: '#3f6fb5',
-    folder: 'megadrive',
+    folder: 'MEGA DRIVE',
     cores: [{ id: 'segaMD', label: 'Mega Drive', hint: 'Core genesis_plus_gx do EmulatorJS' }],
     extensions: ['zip', 'md', 'gen', 'smd', 'bin'],
     bios: {
@@ -165,7 +167,7 @@ export const EMULATOR_SYSTEMS: readonly EmulatorSystem[] = [
     shortName: 'N64',
     subtitle: 'N64 no navegador: traga sua ROM e jogue',
     color: '#b05d40',
-    folder: 'n64',
+    folder: 'NINTENDO 64',
     cores: [{ id: 'n64', label: 'Nintendo 64', hint: 'Core mupen64plus_next do EmulatorJS' }],
     extensions: ['zip', 'n64', 'z64', 'v64'],
     bios: {
@@ -188,7 +190,7 @@ export const EMULATOR_SYSTEMS: readonly EmulatorSystem[] = [
     shortName: 'Master System',
     subtitle: 'Master System no navegador: traga sua ROM e jogue',
     color: '#a34f4f',
-    folder: 'mastersystem',
+    folder: 'MASTER SYSTEM',
     cores: [{ id: 'segaMS', label: 'Master System', hint: 'Core smsplus do EmulatorJS' }],
     extensions: ['zip', 'sms'],
     bios: {
@@ -208,7 +210,7 @@ export const EMULATOR_SYSTEMS: readonly EmulatorSystem[] = [
     shortName: 'Game Boy',
     subtitle: 'GBA e Game Boy Color no navegador: traga sua ROM',
     color: '#4f8a5b',
-    folder: 'gameboy',
+    folder: 'GAMEBOY',
     cores: [
       { id: 'gba', label: 'GBA', hint: 'Game Boy Advance (core mgba)' },
       { id: 'gb', label: 'GB / Color', hint: 'Game Boy e Game Boy Color (core gambatte)' },
@@ -234,7 +236,7 @@ export const EMULATOR_SYSTEMS: readonly EmulatorSystem[] = [
     shortName: 'NES',
     subtitle: 'NES no navegador: traga sua ROM e jogue',
     color: '#8a8f98',
-    folder: 'nes',
+    folder: 'NINTENDO',
     cores: [{ id: 'nes', label: 'Nintendo (NES)', hint: 'Core fceumm do EmulatorJS' }],
     extensions: ['zip', 'nes'],
     bios: {
@@ -254,7 +256,7 @@ export const EMULATOR_SYSTEMS: readonly EmulatorSystem[] = [
     shortName: 'Dreamcast',
     subtitle: 'Dreamcast: exigências e estado do core no navegador',
     color: '#d97b2f',
-    folder: 'dreamcast',
+    folder: 'DREAMCAST',
     cores: [{ id: 'dreamcast', label: 'Dreamcast (Flycast)', hint: 'Core flycast — ainda não existe no EmulatorJS estável' }],
     extensions: ['zip', 'cdi', 'gdi', 'chd', 'cue'],
     bios: {

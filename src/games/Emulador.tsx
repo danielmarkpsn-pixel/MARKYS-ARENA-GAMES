@@ -376,7 +376,7 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
                   <p>Só você vê: <code>{libraryFolder(system, 'ROMS')}</code> <code>{libraryFolder(system, 'BIOS')}</code>{' '}
                     <code>{libraryFolder(system, 'SAVES')}</code> <code>{libraryFolder(system, 'COVERS')}</code> no bucket{' '}
                     <code>markys-arena-roms</code>, sem limitador — suba as pastas inteiras pelo Cloudflare.
-                    Arquivo antigo {system.id === 'arcade' ? 'na raiz' : `direto em ${system.folder}/`} continua aparecendo.
+                    Arquivo antigo {system.id === 'arcade' ? 'na raiz ou em arcade/' : 'nos nomes antigos de pasta'} continua aparecendo.
                     Capa em COVERS com o mesmo nome da ROM aparece no card dela.</p>
                   {libraryError && <p className="emulador-error" role="alert">{libraryError}</p>}
                   {!library && !libraryError && <p>Carregando sua pasta…</p>}
