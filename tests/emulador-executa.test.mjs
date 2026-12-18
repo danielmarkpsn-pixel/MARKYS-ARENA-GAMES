@@ -212,7 +212,10 @@ test('MAME pula tela de configurações/disclaimer e vai direto ao jogo', () => 
   });
   assert.ok(html.includes('mame2003-plus_skip_disclaimer'));
   assert.ok(html.includes('mame2003-plus_skip_warnings'));
-  assert.ok(html.includes('mame2003-plus_display_mame_menu'));
+  assert.ok(html.includes('mame2003-plus_display_setup'), 'nome real da opção do core');
+  assert.ok(!html.includes('display_mame_menu'), 'nome errado não volta');
+  assert.ok(html.includes('settings:false'), 'sem botão/painel de configurações do EmulatorJS');
+  assert.ok(html.includes('.ejs_settings_parent'), 'painel de configurações escondido no iframe');
   assert.ok(html.includes('EJS_defaultOptions'));
   assert.ok(html.includes('-mame-'), 'seed na chave genérica mame do EmulatorJS');
   const fbneo = buildEmulatorHtml({
