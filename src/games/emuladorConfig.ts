@@ -572,17 +572,31 @@ function jsString(value: string): string {
 // HTML do iframe do emulador. EmulatorJS não roda direto numa SPA (mexe no
 // DOM global), então vive num iframe próprio, como a doc oficial recomenda.
 //
-// A ROM (e a BIOS opcional) entra como File COM NOME+EXTENSÃO, entregue por
-// postMessage da tela pai — nunca como blob URL. Blob URL é um uuid sem
-// nome: o EmulatorJS deriva o nome do conteúdo da URL, então o core
-// recebia um arquivo sem extensão e sem nome de set (arcade perdia o
-// "mslug.zip", Master System perdia o ".sms", PS1 o ".iso") e não
-// executava. EJS_gameUrl/EJS_biosUrl aceitam File (doc oficial), e o File
-// preserva o nome exato — espaços, "[!]", apóstrofo e acento inclusos.
-// ROM/BIOS hospedada não entra nem por engano: aqui só vão nomes de
-// arquivo local, core do sistema e o CDN oficial.
+// CAUSA RAIZ (conferida no emulator.js 4.2.3 do CDN estável): passar a ROM
+// ou a BIOS como File QUEBRA o EmulatorJS. Em downloadGameFile (BIOS), o
+// caminho HEAD faz assetUrl.split("/") — File não tem split, lança
+// TypeError, a promise nunca resolve e startGame nunca é chamado: tela
+// preta eterna em todo jogo com BIOS (Neo Geo/Fliperama, PS1). E blob URL
+// puro também quebra: getBaseFileName deriva o nome de EJS_gameName, que
+// ia SEM extensão — arcade recebia "mslug" em vez de "mslug.zip" e o
+// Master System perdia o ".sms".
+//
+// Desenho que o core aceita (provado lendo o fonte do CDN):
+// - ROM: blob URL criada DENTRO do iframe a partir do ArrayBuffer, com
+//   EJS_gameName = nome EXATO do arquivo, com extensão ("mslug.zip",
+//   "Alex Kidd... [!].sms"). downloadFile busca o blob; getBaseFileName
+//   devolve o gameName com extensão; o arquivo entra no FS do core com o
+//   nome certo.
+// - BIOS: NUNCA EJS_biosUrl com File/blob (nome se perde ou quebra).
+//   Vai em EJS_externalFiles com chave "/<nome exato>" e valor blob URL:
+//   o GameManager escreve o arquivo nesse caminho exato, sem descompactar
+//   (neogeo.zip continua zip, como o FBNeo espera; scph1001-us.bin idem).
+// ROM/BIOS hospedada não entra: só ArrayBuffer de arquivo local/pasta
+// privada, core do sistema e o CDN oficial.
 export const EMULATOR_FILE_MESSAGE = 'arena-emulador-arquivo';
 export const EMULATOR_READY_MESSAGE = 'arena-emulador-aguardando-arquivo';
+export const EMULATOR_ERROR_MESSAGE = 'arena-emulador-erro';
+export const EMULATOR_STAGE_MESSAGE = 'arena-emulador-etapa';
 
 function validLocalFileName(name: string): boolean {
   return typeof name === 'string' && name.length > 0 && name.length <= 255
@@ -590,15 +604,11 @@ function validLocalFileName(name: string): boolean {
 }
 
 export function buildEmulatorHtml(opts: {
-  // Nome exato do arquivo da ROM (com extensão), ex.: "mslug.zip",
-  // "Alex Kidd in Miracle World (USA, Europe) [!].sms".
   gameFileName: string;
-  // Título do jogo (sem extensão): chave de save state/screenshot.
   gameName: string;
   gameId: number;
   core: string;
   systemId?: EmulatorSystemId;
-  // Nome exato do arquivo de BIOS (ex.: "neogeo.zip"), se houver.
   biosFileName?: string;
   controls?: ControlMapping;
   gamepadControls?: GamepadMapping;
@@ -614,6 +624,7 @@ export function buildEmulatorHtml(opts: {
     throw new Error(system.shortName + ' ainda não tem core no EmulatorJS estável.');
   }
   if (!isValidCore(system, opts.core)) throw new Error('Core inválido pro ' + system.shortName + '.');
+  const diag = jsString(opts.core + ' · ' + opts.gameFileName + (opts.biosFileName ? ' · BIOS ' + opts.biosFileName : ''));
   return [
     '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
@@ -621,36 +632,50 @@ export function buildEmulatorHtml(opts: {
     '#game{width:100%;height:100%}</style></head><body>',
     '<div id="game"></div>',
     '<script>',
+    'var arenaDiag = ' + diag + ';',
+    'var arenaStage = "aguardando arquivo";',
+    'function arenaPost(type, message) { parent.postMessage({ type: type, message: message || "", stage: arenaStage, diag: arenaDiag }, "*"); }',
+    'function arenaSetStage(stage) { arenaStage = stage; arenaPost(' + jsString(EMULATOR_STAGE_MESSAGE) + ', stage); }',
+    'window.addEventListener("error", function (e) { arenaPost(' + jsString(EMULATOR_ERROR_MESSAGE) + ', String(e.message || "erro")); });',
+    'window.addEventListener("unhandledrejection", function (e) { arenaPost(' + jsString(EMULATOR_ERROR_MESSAGE) + ', String((e.reason && e.reason.message) || e.reason || "erro")); });',
     'EJS_player = "#game";',
     'EJS_core = ' + jsString(opts.core) + ';',
-    'EJS_gameName = ' + jsString(opts.gameName) + ';',
+    // gameName COM extensão e nome exato: é dele que o EmulatorJS deriva o
+    // nome do arquivo no FS do core quando a ROM vem de blob URL.
+    'EJS_gameName = ' + jsString(opts.gameFileName) + ';',
     'EJS_gameID = ' + String(Math.trunc(opts.gameId)) + ';',
     'EJS_pathtodata = ' + jsString(EMULATOR_CDN_DATA) + ';',
     'EJS_language = "pt-BR";',
     'EJS_color = "#d9b66d";',
     'EJS_startOnLoaded = true;',
+    'EJS_onGameStart = function () { arenaSetStage("jogando"); };',
+    'EJS_ready = function () { arenaSetStage("emulador pronto"); };',
     ...((opts.controls || opts.gamepadControls) ? ['EJS_defaultControls = ' + JSON.stringify(buildDefaultControls(sanitizeControlMapping(opts.controls), sanitizeGamepadMapping(opts.gamepadControls))).replace(/</g, '\\u003c') + ';'] : []),
     'EJS_Buttons = { playPause:true, restart:true, mute:true, settings:true, fullscreen:true, saveState:true, loadState:true, screenRecord:false, gamepad:true, cheat:false, volume:true, saveSavFiles:true, loadSavFiles:true, quickSave:true, quickLoad:true, screenshot:false, cacheManager:true, exitEmulation:false };',
-    'window.addEventListener("error", function (e) { parent.postMessage({ type: "arena-emulador-erro", message: String(e.message || "erro") }, "*"); });',
-    // Espera o File da ROM (e da BIOS) da tela pai e só então carrega o
-    // loader do EmulatorJS, que lê os EJS_* uma única vez. Sem arquivo em
-    // 15s, avisa a tela (erro visível, nunca tela preta muda).
     'var arenaStarted = false;',
-    'var arenaFileTimer = setTimeout(function () { if (!arenaStarted) parent.postMessage({ type: "arena-emulador-erro", message: "arquivo-nao-chegou" }, "*"); }, 15000);',
+    'var arenaFileTimer = setTimeout(function () { if (!arenaStarted) arenaPost(' + jsString(EMULATOR_ERROR_MESSAGE) + ', "arquivo-nao-chegou"); }, 20000);',
+    // Se o jogo não começar em 90s, avisa com a etapa onde parou (core
+    // baixando, ROM recusada etc.) — nunca tela preta muda.
+    'var arenaStartTimer = setTimeout(function () { if (arenaStage !== "jogando") arenaPost(' + jsString(EMULATOR_ERROR_MESSAGE) + ', "nao-iniciou"); }, 90000);',
     'window.addEventListener("message", function (e) {',
     '  if (e.source !== parent || !e.data || e.data.type !== ' + jsString(EMULATOR_FILE_MESSAGE) + ') return;',
-    '  if (arenaStarted || !e.data.gameFile) return;',
+    '  if (arenaStarted || !e.data.gameData) return;',
     '  arenaStarted = true; clearTimeout(arenaFileTimer);',
-    '  EJS_gameUrl = e.data.gameFile;',
-    ...(opts.biosFileName ? ['  if (e.data.biosFile) EJS_biosUrl = e.data.biosFile;'] : []),
+    '  arenaSetStage("carregando core e jogo");',
+    '  EJS_gameUrl = URL.createObjectURL(new Blob([e.data.gameData]));',
+    ...(opts.biosFileName ? [
+      '  if (e.data.biosData) {',
+      '    var arenaBios = {};',
+      '    arenaBios[' + jsString('/' + opts.biosFileName) + '] = URL.createObjectURL(new Blob([e.data.biosData]));',
+      '    EJS_externalFiles = arenaBios;',
+      '  }',
+    ] : []),
     '  var s = document.createElement("script");',
     '  s.src = ' + jsString(EMULATOR_LOADER_URL) + ';',
-    '  s.onerror = function () { parent.postMessage({ type: "arena-emulador-erro", message: "cdn" }, "*"); };',
+    '  s.onerror = function () { arenaPost(' + jsString(EMULATOR_ERROR_MESSAGE) + ', "cdn"); };',
     '  document.body.appendChild(s);',
     '});',
     'parent.postMessage({ type: ' + jsString(EMULATOR_READY_MESSAGE) + ' }, "*");',
-    // Menu lateral pede salvar/carregar estado: tenta o botão da barra do
-    // EmulatorJS; se não achar, avisa a tela pra orientar o jogador.
     'window.addEventListener("message", function (e) { var t = e.data && e.data.type; if (t !== "arena-emulador-save" && t !== "arena-emulador-load") return; var words = t === "arena-emulador-save" ? ["save state", "salvar estado", "quick save"] : ["load state", "carregar estado", "quick load"]; var btns = document.querySelectorAll("button, [role=button]"); for (var i = 0; i < btns.length; i++) { var label = ((btns[i].title || "") + " " + (btns[i].getAttribute("aria-label") || "")).toLowerCase(); if (words.some(function (w) { return label.indexOf(w) >= 0; })) { btns[i].click(); parent.postMessage({ type: "arena-emulador-state-ok", action: t }, "*"); return; } } parent.postMessage({ type: "arena-emulador-state-missing", action: t }, "*"); });',
     '</script>',
     '</body></html>',

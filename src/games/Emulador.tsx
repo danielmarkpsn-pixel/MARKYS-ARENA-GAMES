@@ -59,6 +59,7 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
   const [warning, setWarning] = useState('');
   const [notice, setNotice] = useState('');
   const [loadError, setLoadError] = useState(false);
+  const [loadDiag, setLoadDiag] = useState('');
   const [session, setSession] = useState(0);
   const [library, setLibrary] = useState<Library | null>(null);
   const [libraryError, setLibraryError] = useState('');
@@ -100,13 +101,24 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
       // Iframe do player pronto: entrega o File da ROM (e da BIOS) com
       // nome+extensão exatos. Sem isso o core recebe conteúdo sem nome.
       if (data?.type === EMULATOR_READY_MESSAGE && romFileRef.current) {
-        frameRef.current?.contentWindow?.postMessage({
-          type: EMULATOR_FILE_MESSAGE,
-          gameFile: romFileRef.current,
-          biosFile: biosFileRef.current ?? undefined,
-        }, window.location.origin);
+        // ArrayBuffer, nunca File: File quebra o EmulatorJS (split em
+        // downloadGameFile). O iframe cria o blob e o nome exato vai no
+        // EJS_gameName/EJS_externalFiles do HTML gerado.
+        const rom = romFileRef.current;
+        const biosFile = biosFileRef.current;
+        void (async () => {
+          const gameData = await rom.arrayBuffer();
+          const biosData = biosFile ? await biosFile.arrayBuffer() : undefined;
+          frameRef.current?.contentWindow?.postMessage({
+            type: EMULATOR_FILE_MESSAGE, gameData, biosData,
+          }, window.location.origin);
+        })();
       }
-      if (data?.type === 'arena-emulador-erro') setLoadError(true);
+      if (data?.type === 'arena-emulador-erro') {
+        const d = data as { message?: string; stage?: string; diag?: string };
+        setLoadDiag([d.diag, d.stage ? 'etapa: ' + d.stage : '', d.message].filter(Boolean).join(' · '));
+        setLoadError(true);
+      }
       if (data?.type === 'arena-emulador-state-ok') {
         setNotice(data.action === 'arena-emulador-save' ? 'Estado salvo neste aparelho.' : 'Estado carregado.');
       }
@@ -772,6 +784,7 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
                     <TriangleAlert size={40} />
                     <h3>Não foi possível carregar o emulador</h3>
                     <p>O carregador do EmulatorJS (CDN oficial) não respondeu, ou o core não abriu este jogo. Confira conexão e formato e tente de novo.</p>
+                    {loadDiag && <p className="emulador-note">Diagnóstico: {loadDiag}</p>}
                     <button type="button" className="primary emulador-pick"
                       onClick={() => { setLoadError(false); setSession(s => s + 1); }}>
                       <RotateCcw size={17} /> Tentar de novo

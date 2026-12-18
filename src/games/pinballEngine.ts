@@ -1,11 +1,15 @@
 // Motor puro do Neon Pinball da casa: física multi-bola com gravidade,
 // paredes, palhetas responsivas com segurada (cradle) e efeito (spin),
-// bumpers, alvos, rollovers NEON que sobem o multiplicador, slingshots,
-// rampa, captura do Núcleo (segura, carrega travas e dispara MULTIBALL),
-// missões em ciclo com recompensa, combo com bônus de patamar, skill shot
-// no lançador, ball save, empurrão (nudge) com risco de TILT e jackpot no
-// multiball. Sem DOM e sem aleatoriedade: o desenho, as partículas e o som
-// ficam em Pinball.tsx, alimentados pela fila de eventos do estado.
+// bumpers e mini-bumpers, alvos, banco de drop targets, spinner da pista
+// orbital, pistas laterais acesas, rollovers de letras que sobem o
+// multiplicador, slingshots, rampa, captura do Núcleo (segura, carrega
+// travas e dispara MULTIBALL), missões em ciclo com recompensa, combo com
+// bônus de patamar, skill shot no lançador, ball save, empurrão (nudge)
+// com risco de TILT e jackpot no multiball. Três mesas selecionáveis
+// (Neon, Galáxia e Ouro) variam letras e posição dos itens sobre a mesma
+// estrutura (paredes, rampa, Núcleo e palhetas). Sem DOM e sem
+// aleatoriedade: o desenho, as partículas e o som ficam em Pinball.tsx,
+// alimentados pela fila de eventos do estado.
 
 export const PIN_W = 420;
 export const PIN_H = 720;
@@ -82,6 +86,18 @@ export const WALLS: Wall[] = [
 
 export interface Bumper { x: number; y: number; r: number; flash: number; cooldown: number }
 export interface Target { x: number; y: number; r: number; lit: boolean; flash: number }
+// Drop target: fica de pé até a bola derrubar; derrubado, a bola passa por
+// cima. Banco inteiro no chão paga bônus (jackpot no multiball) e levanta
+// de novo depois de uma pausa.
+export interface DropTarget { x: number; y: number; r: number; down: boolean; flash: number }
+// Spinner: lâmina livre na saída da pista orbital. A bola atravessa
+// girando a lâmina; quanto mais rápida a passagem, mais giros e pontos.
+export interface Spinner {
+  x: number; y: number; angle: number; angVel: number; flash: number; cooldown: number;
+}
+// Pista lateral (outlane): sensor que acende ao passar; as duas acesas
+// pagam bônus e apagam pro próximo ciclo.
+export interface Lane { x: number; y: number; lit: boolean; flash: number; cooldown: number }
 export interface Rollover { x: number; y: number; letter: string; lit: boolean; cooldown: number }
 export interface Sling {
   ax: number; ay: number; bx: number; by: number; cx: number; cy: number;
@@ -89,16 +105,64 @@ export interface Sling {
 }
 export interface Post { x: number; y: number; r: number }
 
-export const BUMPER_DEFS = [
-  { x: 116, y: 214 }, { x: 272, y: 214 }, { x: 194, y: 308 },
+// Mesas selecionáveis: mesma estrutura (paredes, rampa, Núcleo, palhetas),
+// mas letras e posição de bumpers/alvos/banco/spinner variam por mesa. A
+// identidade visual (paleta) de cada uma vive em Pinball.tsx.
+export type PinballTableId = 'neon' | 'galaxia' | 'ouro';
+export interface PinballTableDef {
+  id: PinballTableId;
+  name: string;
+  tagline: string;
+  letters: string; // 4 letras dos rollovers do topo
+  bumpers: { x: number; y: number }[];
+  miniBumpers: { x: number; y: number }[];
+  targets: { x: number; y: number }[];
+  drops: { x: number; y: number }[];
+  spinner: { x: number; y: number };
+  lanes: { x: number; y: number }[];
+}
+export const PINBALL_TABLES: PinballTableDef[] = [
+  {
+    id: 'neon', name: 'Neon', tagline: 'A clássica da casa, azul-noite e magenta',
+    letters: 'NEON',
+    bumpers: [{ x: 116, y: 214 }, { x: 272, y: 214 }, { x: 194, y: 308 }],
+    miniBumpers: [{ x: 84, y: 286 }, { x: 304, y: 286 }],
+    targets: [
+      { x: 44, y: 332 }, { x: 44, y: 392 }, { x: 344, y: 332 }, { x: 344, y: 392 },
+    ],
+    drops: [{ x: 146, y: 364 }, { x: 194, y: 364 }, { x: 242, y: 364 }],
+    spinner: { x: 332, y: 202 },
+    lanes: [{ x: 34, y: 512 }, { x: 354, y: 512 }],
+  },
+  {
+    id: 'galaxia', name: 'Galáxia', tagline: 'Bumpers abertos, banco em arco guardando o Núcleo',
+    letters: 'STAR',
+    bumpers: [{ x: 104, y: 226 }, { x: 284, y: 226 }, { x: 194, y: 296 }],
+    miniBumpers: [{ x: 70, y: 306 }, { x: 318, y: 306 }],
+    targets: [
+      { x: 44, y: 320 }, { x: 44, y: 384 }, { x: 344, y: 320 }, { x: 344, y: 384 },
+    ],
+    drops: [{ x: 142, y: 372 }, { x: 194, y: 348 }, { x: 246, y: 372 }],
+    spinner: { x: 332, y: 192 },
+    lanes: [{ x: 34, y: 500 }, { x: 354, y: 500 }],
+  },
+  {
+    id: 'ouro', name: 'Ouro', tagline: 'Preto e dourado premium, banco em escada à esquerda',
+    letters: 'OURO',
+    bumpers: [{ x: 128, y: 206 }, { x: 260, y: 206 }, { x: 208, y: 318 }],
+    miniBumpers: [{ x: 84, y: 322 }, { x: 304, y: 340 }],
+    targets: [
+      { x: 48, y: 340 }, { x: 48, y: 402 }, { x: 340, y: 340 }, { x: 340, y: 402 },
+    ],
+    drops: [{ x: 118, y: 400 }, { x: 150, y: 376 }, { x: 182, y: 352 }],
+    spinner: { x: 332, y: 214 },
+    lanes: [{ x: 34, y: 524 }, { x: 354, y: 524 }],
+  },
 ];
-export const TARGET_DEFS = [
-  { x: 44, y: 332 }, { x: 44, y: 392 }, { x: 344, y: 332 }, { x: 344, y: 392 },
-];
-export const ROLLOVER_DEFS = [
-  { x: 84, letter: 'N' }, { x: 152, letter: 'E' },
-  { x: 220, letter: 'O' }, { x: 288, letter: 'N' },
-];
+export function pinballTable(id: string | null | undefined): PinballTableDef {
+  return PINBALL_TABLES.find(t => t.id === id) ?? PINBALL_TABLES[0];
+}
+export const ROLLOVER_XS = [84, 152, 220, 288];
 export const ROLLOVER_Y = 112;
 export const SLING_DEFS = [
   { ax: 52, ay: 478, bx: 52, by: 548, cx: 126, cy: 548 },
@@ -140,6 +204,7 @@ export type BallMode = 'lancador' | 'jogando' | 'rampa' | 'captura';
 
 export interface Ball {
   x: number; y: number; vx: number; vy: number;
+  prevX: number; prevY: number; // posição do subpasso anterior (sensor do spinner)
   spin: number; // -1..1, efeito lateral que curva a trajetória de leve
   angle: number; // rotação visual do cromado
   mode: BallMode;
@@ -152,7 +217,8 @@ export interface FloatText { x: number; y: number; text: string; t: number; kind
 // Eventos para som/partículas na camada visual. O componente drena a fila a
 // cada quadro; o motor só empilha (com teto, pra nunca crescer sem limite).
 export type PinballEventType =
-  | 'flipper' | 'bumper' | 'alvo' | 'alvos' | 'rollover' | 'neon' | 'sling'
+  | 'flipper' | 'bumper' | 'minibumper' | 'alvo' | 'alvos' | 'drop' | 'drops'
+  | 'spinner' | 'lane' | 'rollover' | 'neon' | 'sling'
   | 'rampa' | 'captura' | 'ejecao' | 'lancamento' | 'skillshot' | 'missao'
   | 'multiball' | 'jackpot' | 'extra' | 'ballsave' | 'dreno' | 'nudge'
   | 'aviso' | 'tilt' | 'parede' | 'fim';
@@ -161,24 +227,33 @@ export interface PinballEvent { type: PinballEventType; x: number; y: number; am
 // Missões em ciclo: completar paga recompensa (cresce a cada nível do ciclo)
 // e avança pra próxima. O progresso é lido dos contadores da partida.
 export interface MissionDef {
-  id: 'neon' | 'alvos' | 'rampa' | 'nucleo' | 'combo' | 'bumpers';
+  id: 'neon' | 'alvos' | 'rampa' | 'nucleo' | 'combo' | 'bumpers' | 'drops' | 'spinner';
   title: string;
   goal: number; // meta exibida (letras/alvos contam os acesos)
   reward: number;
 }
 export const MISSIONS: MissionDef[] = [
-  { id: 'neon', title: 'Acenda N·E·O·N', goal: 4, reward: 1000 },
+  // o título da missão das letras é montado com as letras da mesa atual
+  { id: 'neon', title: 'Acenda as letras', goal: 4, reward: 1000 },
   { id: 'alvos', title: 'Derrube os 4 alvos', goal: 4, reward: 1250 },
   { id: 'rampa', title: 'Suba a rampa 2 vezes', goal: 2, reward: 1500 },
   { id: 'nucleo', title: 'Capture o Núcleo', goal: 1, reward: 1500 },
   { id: 'combo', title: 'Chegue ao combo x8', goal: 8, reward: 2000 },
   { id: 'bumpers', title: 'Acerte 15 bumpers', goal: 15, reward: 2000 },
+  { id: 'drops', title: 'Derrube o banco de alvos', goal: 3, reward: 1750 },
+  { id: 'spinner', title: 'Gire o spinner 15 vezes', goal: 15, reward: 1750 },
 ];
 
 export interface PinballStats {
-  bumperHits: number;
+  bumperHits: number; // bumpers grandes + mini-bumpers (missão dos bumpers)
+  miniHits: number;
   targetHits: number;
   targetBanks: number;
+  dropHits: number;
+  dropBanks: number;
+  spinnerSpins: number;
+  laneHits: number;
+  laneBonuses: number;
   neonCycles: number;
   rampCount: number;
   captures: number;
@@ -193,11 +268,17 @@ export interface PinballStats {
 }
 
 export interface PinballState {
+  table: PinballTableDef; // mesa selecionada (layout dos itens)
   ball: Ball; // bola principal (sempre === balls[0])
   balls: Ball[];
   flippers: [Flipper, Flipper];
   bumpers: Bumper[];
+  miniBumpers: Bumper[];
   targets: Target[];
+  dropTargets: DropTarget[];
+  dropResetT: number; // >0 = banco no chão esperando levantar de novo
+  spinner: Spinner;
+  lanes: Lane[];
   rollovers: Rollover[];
   slings: Sling[];
   phase: PinballPhase;
@@ -220,7 +301,7 @@ export interface PinballState {
   // missão atual
   missionIndex: number;
   missionLevel: number;
-  missionBase: { ramp: number; captures: number; bumpers: number };
+  missionBase: { ramp: number; captures: number; bumpers: number; drops: number; spins: number };
   missionComboBest: number;
   stats: PinballStats;
   // núcleo / multiball
@@ -257,12 +338,14 @@ const FLIP_UP_SPEED = 25; // rad/s — sobe em ~45ms, resposta de fliperama
 const FLIP_DOWN_SPEED = 17;
 
 function makeBall(x: number, y: number, vx = 0, vy = 0, mode: BallMode = 'jogando'): Ball {
-  return { x, y, vx, vy, spin: 0, angle: 0, mode, rampT: 0, captureT: 0 };
+  return { x, y, vx, vy, prevX: x, prevY: y, spin: 0, angle: 0, mode, rampT: 0, captureT: 0 };
 }
 
-export function createPinball(): PinballState {
+export function createPinball(tableId?: string | null): PinballState {
+  const table = pinballTable(tableId);
   const ball = makeBall(SERVE.x, SERVE.y, 0, 0, 'lancador');
   return {
+    table,
     ball,
     balls: [ball],
     flippers: [
@@ -276,9 +359,16 @@ export function createPinball(): PinballState {
         angVel: 0, pressed: false,
       },
     ],
-    bumpers: BUMPER_DEFS.map(d => ({ ...d, r: 26, flash: 0, cooldown: 0 })),
-    targets: TARGET_DEFS.map(d => ({ ...d, r: 13, lit: false, flash: 0 })),
-    rollovers: ROLLOVER_DEFS.map(d => ({ x: d.x, y: ROLLOVER_Y, letter: d.letter, lit: false, cooldown: 0 })),
+    bumpers: table.bumpers.map(d => ({ ...d, r: 26, flash: 0, cooldown: 0 })),
+    miniBumpers: table.miniBumpers.map(d => ({ ...d, r: 15, flash: 0, cooldown: 0 })),
+    targets: table.targets.map(d => ({ ...d, r: 13, lit: false, flash: 0 })),
+    dropTargets: table.drops.map(d => ({ ...d, r: 11, down: false, flash: 0 })),
+    dropResetT: 0,
+    spinner: { ...table.spinner, angle: 0, angVel: 0, flash: 0, cooldown: 0 },
+    lanes: table.lanes.map(d => ({ ...d, lit: false, flash: 0, cooldown: 0 })),
+    rollovers: ROLLOVER_XS.map((x, i) => ({
+      x, y: ROLLOVER_Y, letter: table.letters[i] ?? '?', lit: false, cooldown: 0,
+    })),
     slings: SLING_DEFS.map(d => ({ ...d, flash: 0, cooldown: 0 })),
     phase: 'lancador',
     power: 0,
@@ -299,10 +389,12 @@ export function createPinball(): PinballState {
     stillTimer: 0,
     missionIndex: 0,
     missionLevel: 1,
-    missionBase: { ramp: 0, captures: 0, bumpers: 0 },
+    missionBase: { ramp: 0, captures: 0, bumpers: 0, drops: 0, spins: 0 },
     missionComboBest: 0,
     stats: {
-      bumperHits: 0, targetHits: 0, targetBanks: 0, neonCycles: 0, rampCount: 0,
+      bumperHits: 0, miniHits: 0, targetHits: 0, targetBanks: 0,
+      dropHits: 0, dropBanks: 0, spinnerSpins: 0, laneHits: 0, laneBonuses: 0,
+      neonCycles: 0, rampCount: 0,
       captures: 0, slingHits: 0, maxCombo: 0, missionsCompleted: 0, jackpots: 0,
       skillShots: 0, nudges: 0, tilts: 0, multiballs: 0,
     },
@@ -326,7 +418,10 @@ export function createPinball(): PinballState {
 }
 
 export function missionInfo(s: PinballState): { def: MissionDef; progress: number; goal: number; reward: number } {
-  const def = MISSIONS[s.missionIndex % MISSIONS.length];
+  const base = MISSIONS[s.missionIndex % MISSIONS.length];
+  const def = base.id === 'neon'
+    ? { ...base, title: `Acenda ${s.table.letters.split('').join('·')}` }
+    : base;
   let progress = 0;
   switch (def.id) {
     case 'neon': progress = s.rollovers.filter(r => r.lit).length; break;
@@ -335,6 +430,8 @@ export function missionInfo(s: PinballState): { def: MissionDef; progress: numbe
     case 'nucleo': progress = Math.min(def.goal, s.stats.captures - s.missionBase.captures); break;
     case 'combo': progress = Math.min(def.goal, s.missionComboBest); break;
     case 'bumpers': progress = Math.min(def.goal, s.stats.bumperHits - s.missionBase.bumpers); break;
+    case 'drops': progress = s.dropTargets.filter(d => d.down).length; break;
+    case 'spinner': progress = Math.min(def.goal, s.stats.spinnerSpins - (s.missionBase.spins ?? 0)); break;
   }
   return { def, progress, goal: def.goal, reward: def.reward + (s.missionLevel - 1) * 500 };
 }
@@ -408,7 +505,10 @@ function completeMission(s: PinballState, x: number, y: number) {
     s.missionIndex = 0;
     s.missionLevel += 1;
   }
-  s.missionBase = { ramp: s.stats.rampCount, captures: s.stats.captures, bumpers: s.stats.bumperHits };
+  s.missionBase = {
+    ramp: s.stats.rampCount, captures: s.stats.captures, bumpers: s.stats.bumperHits,
+    drops: s.stats.dropBanks, spins: s.stats.spinnerSpins,
+  };
   s.missionComboBest = 0;
 }
 
@@ -433,6 +533,8 @@ function serveBall(s: PinballState) {
   s.ball = ball;
   ball.x = SERVE.x;
   ball.y = SERVE.y;
+  ball.prevX = ball.x;
+  ball.prevY = ball.y;
   ball.vx = 0;
   ball.vy = 0;
   ball.spin = 0;
@@ -460,6 +562,10 @@ function loseBall(s: PinballState) {
   s.saveArmed = true;
   s.saucerCooldown = 0;
   for (const t of s.targets) t.lit = false;
+  for (const d of s.dropTargets) d.down = false;
+  s.dropResetT = 0;
+  for (const lane of s.lanes) lane.lit = false;
+  s.spinner.angVel = 0;
   if (s.ballsLeft <= 0) {
     s.ballsLeft = 0;
     s.over = true;
@@ -665,6 +771,8 @@ function ejectFromSaucer(s: PinballState, ball: Ball) {
   ball.captureT = 0;
   ball.x = SAUCER.x;
   ball.y = SAUCER.y;
+  ball.prevX = ball.x;
+  ball.prevY = ball.y;
   // ejeta pra cima alternando o lado, rumo aos bumpers/alvos
   const dir = s.stats.captures % 2 === 0 ? 1 : -1;
   ball.vx = dir * 250;
@@ -684,11 +792,13 @@ function physicsSubstep(s: PinballState, ball: Ball, h: number) {
     if (b.rampT >= 1) {
       const p = rampPoint(1);
       b.x = p.x; b.y = p.y;
+      b.prevX = b.x; b.prevY = b.y;
       b.vx = -30; b.vy = 60;
       b.mode = 'jogando';
     } else {
       const p = rampPoint(b.rampT);
       b.x = p.x; b.y = p.y;
+      b.prevX = b.x; b.prevY = b.y;
       b.vx = 0; b.vy = 0;
     }
     return;
@@ -699,12 +809,15 @@ function physicsSubstep(s: PinballState, ball: Ball, h: number) {
     // a bola afunda pro centro do Núcleo enquanto está segurada
     b.x += (SAUCER.x - b.x) * Math.min(1, h * 14);
     b.y += (SAUCER.y - b.y) * Math.min(1, h * 14);
+    b.prevX = b.x; b.prevY = b.y;
     b.vx = 0;
     b.vy = 0;
     if (b.captureT >= 1) ejectFromSaucer(s, b);
     return;
   }
 
+  b.prevX = b.x;
+  b.prevY = b.y;
   b.vy += GRAVITY * h;
   b.vx *= 1 - 0.015 * h; // arrasto mínimo
   // efeito (spin): curva lateral sutil, proporcional à velocidade vertical
@@ -741,6 +854,45 @@ function physicsSubstep(s: PinballState, ball: Ball, h: number) {
       addScore(s, 100, bumper.x, bumper.y - bumper.r);
       pushEvent(s, 'bumper', bumper.x, bumper.y, s.combo);
       checkMission(s, bumper.x, bumper.y - 44);
+    }
+  }
+
+  for (const mini of s.miniBumpers) {
+    if (collideCircle(b, mini.x, mini.y, mini.r, 0.6, 520) && mini.cooldown <= 0) {
+      mini.cooldown = 0.12;
+      mini.flash = 1;
+      s.stats.miniHits += 1;
+      s.stats.bumperHits += 1; // conta pra missão dos bumpers
+      addScore(s, 75, mini.x, mini.y - mini.r);
+      pushEvent(s, 'minibumper', mini.x, mini.y, s.combo);
+      checkMission(s, mini.x, mini.y - 36);
+    }
+  }
+
+  // banco de drop targets: de pé bloqueia e cai ao ser atingido; no chão
+  // a bola passa por cima. Banco inteiro = bônus (jackpot no multiball).
+  for (const drop of s.dropTargets) {
+    if (drop.down) continue;
+    if (collideCircle(b, drop.x, drop.y, drop.r, 0.3, 260)) {
+      drop.down = true;
+      drop.flash = 1;
+      s.stats.dropHits += 1;
+      addScore(s, 200, drop.x, drop.y);
+      pushEvent(s, 'drop', drop.x, drop.y, s.combo);
+      if (s.dropTargets.every(d => d.down)) {
+        s.stats.dropBanks += 1;
+        s.dropResetT = 1.4;
+        if (s.multiball) awardJackpot(s, 194, 330);
+        else {
+          addScore(s, 1000, 194, 330);
+          setMessage(s, 'Banco derrubado! +bônus');
+        }
+        pushEvent(s, 'drops', 194, 330, 1000);
+        s.flash = Math.max(s.flash, 0.5);
+        checkMission(s, 194, 300, 'drops');
+      } else {
+        checkMission(s, drop.x, drop.y - 30);
+      }
     }
   }
 
@@ -801,9 +953,9 @@ function physicsSubstep(s: PinballState, ball: Ball, h: number) {
             s.stats.neonCycles += 1;
             if (s.multiplier < MAX_MULTIPLIER) {
               s.multiplier += 1;
-              setMessage(s, `NEON! Multiplicador ${s.multiplier}x`);
+              setMessage(s, `${s.table.letters}! Multiplicador ${s.multiplier}x`);
             } else {
-              setMessage(s, 'NEON! Bônus máximo');
+              setMessage(s, `${s.table.letters}! Bônus máximo`);
             }
             addScore(s, 500, 194, 170);
             pushEvent(s, 'neon', 194, 150, s.multiplier);
@@ -814,6 +966,47 @@ function physicsSubstep(s: PinballState, ball: Ball, h: number) {
           }
         } else {
           addScore(s, 25, r.x, r.y);
+        }
+      }
+    }
+
+    // spinner da pista orbital: a bola atravessa a lâmina (sem colidir) e
+    // gira conforme a velocidade da passagem; arrasto leve, como o real.
+    const sp = s.spinner;
+    const crossedSpinner = (b.prevY < sp.y && b.y >= sp.y) || (b.prevY > sp.y && b.y <= sp.y);
+    if (crossedSpinner && Math.abs(b.x - sp.x) < 19 && Math.abs(b.vy) > 140 && sp.cooldown <= 0) {
+      sp.cooldown = 0.25;
+      sp.flash = 1;
+      const spins = Math.max(1, Math.min(8, Math.round(Math.hypot(b.vx, b.vy) / 180)));
+      sp.angVel = Math.min(46, sp.angVel + spins * 6.5) * (b.vy > 0 ? 1 : -1);
+      s.stats.spinnerSpins += spins;
+      b.vx *= 0.94;
+      b.vy *= 0.97;
+      addScore(s, 25 * spins, sp.x, sp.y - 16);
+      if (spins >= 6) setMessage(s, `Spinner x${spins}!`, 1.1);
+      pushEvent(s, 'spinner', sp.x, sp.y, spins);
+      checkMission(s, sp.x - 24, sp.y - 44);
+    }
+
+    // pistas laterais: passar acende; as duas acesas pagam bônus e apagam
+    for (const lane of s.lanes) {
+      if (lane.cooldown <= 0 && Math.hypot(b.x - lane.x, b.y - lane.y) < 19) {
+        lane.cooldown = 0.8;
+        lane.flash = 1;
+        s.stats.laneHits += 1;
+        pushEvent(s, 'lane', lane.x, lane.y, lane.lit ? 0 : 1);
+        if (!lane.lit) {
+          lane.lit = true;
+          addScore(s, 100, lane.x, lane.y);
+          if (s.lanes.every(l => l.lit)) {
+            for (const l of s.lanes) l.lit = false;
+            s.stats.laneBonuses += 1;
+            addScore(s, 500, 194, 470);
+            setMessage(s, 'Pistas acesas! +bônus', 1.3);
+            pushEvent(s, 'lane', 194, 470, 2);
+          }
+        } else {
+          addScore(s, 25, lane.x, lane.y);
         }
       }
     }
@@ -915,7 +1108,21 @@ export function stepPinball(s: PinballState, input: PinballInput, dt: number) {
   for (const f of s.floats) { f.t += step; f.y -= 36 * step; }
   s.floats = s.floats.filter(f => f.t < 0.95);
   for (const b of s.bumpers) { b.flash = Math.max(0, b.flash - step * 5); b.cooldown -= step; }
+  for (const b of s.miniBumpers) { b.flash = Math.max(0, b.flash - step * 5); b.cooldown -= step; }
   for (const t of s.targets) t.flash = Math.max(0, t.flash - step * 5);
+  for (const d of s.dropTargets) d.flash = Math.max(0, d.flash - step * 5);
+  for (const lane of s.lanes) { lane.flash = Math.max(0, lane.flash - step * 5); lane.cooldown -= step; }
+  s.spinner.flash = Math.max(0, s.spinner.flash - step * 5);
+  s.spinner.cooldown -= step;
+  s.spinner.angle += s.spinner.angVel * step;
+  s.spinner.angVel *= Math.exp(-1.8 * step);
+  if (s.dropResetT > 0) {
+    s.dropResetT -= step;
+    if (s.dropResetT <= 0) {
+      for (const d of s.dropTargets) { d.down = false; d.flash = Math.max(d.flash, 0.6); }
+      addFloat(s, 194, 334, 'BANCO DE VOLTA');
+    }
+  }
   for (const sl of s.slings) { sl.flash = Math.max(0, sl.flash - step * 5); sl.cooldown -= step; }
   for (const r of s.rollovers) r.cooldown -= step;
   if (s.comboTimer > 0) {
@@ -1026,7 +1233,7 @@ export function stepPinball(s: PinballState, input: PinballInput, dt: number) {
       }
       // rede de segurança: bola fora da mesa por algum caminho estranho
       if (ball.mode === 'jogando' && (ball.x < -30 || ball.x > PIN_W + 30 || ball.y < -60)) {
-        ball.x = 194; ball.y = 200; ball.vx = 0; ball.vy = 120;
+        ball.x = 194; ball.y = 200; ball.prevX = 194; ball.prevY = 200; ball.vx = 0; ball.vy = 120;
       }
     }
   }
