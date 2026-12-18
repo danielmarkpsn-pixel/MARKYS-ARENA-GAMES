@@ -139,39 +139,44 @@ peso/performance, aparelho recomendado e controles — fonte única em
 ### Pasta exclusiva pessoal por sistema (estrutura exata)
 
 Bucket privado `markys-arena-roms`, **sem limitador de arquivos** — dan sobe
-as pastas inteiras pelo painel da Cloudflare. Estrutura:
+as pastas inteiras pelo painel da Cloudflare. Nomes **exatos** das pastas
+criadas por dan em 2026-12-17 (Arcade ele ainda não criou; o nome esperado
+é `ARCADE`, mesmo padrão). Estrutura:
 
 ```
-arcade/ROMS/        arcade/BIOS/        arcade/SAVES/        arcade/COVERS/
-psx/ROMS/           psx/BIOS/           psx/SAVES/           psx/COVERS/
-snes/ROMS/          snes/BIOS/          snes/SAVES/          snes/COVERS/
-megadrive/ROMS/     megadrive/BIOS/     megadrive/SAVES/     megadrive/COVERS/
-n64/ROMS/           n64/BIOS/           n64/SAVES/           n64/COVERS/
-mastersystem/ROMS/  mastersystem/BIOS/  mastersystem/SAVES/  mastersystem/COVERS/
-gameboy/ROMS/       gameboy/BIOS/       gameboy/SAVES/       gameboy/COVERS/
-nes/ROMS/           nes/BIOS/           nes/SAVES/           nes/COVERS/
-dreamcast/ROMS/     dreamcast/BIOS/     dreamcast/SAVES/     dreamcast/COVERS/
+ARCADE/ROMS/          ARCADE/BIOS/          ARCADE/SAVES/          ARCADE/COVERS/   (ainda não criada por dan)
+PS1/ROMS/             PS1/BIOS/             PS1/SAVES/             PS1/COVERS/
+SUPER NINTENDO/ROMS/  SUPER NINTENDO/BIOS/  SUPER NINTENDO/SAVES/  SUPER NINTENDO/COVERS/
+MEGA DRIVE/ROMS/      MEGA DRIVE/BIOS/      MEGA DRIVE/SAVES/      MEGA DRIVE/COVERS/
+NINTENDO 64/ROMS/     NINTENDO 64/BIOS/     NINTENDO 64/SAVES/     NINTENDO 64/COVERS/
+MASTER SYSTEM/ROMS/  MASTER SYSTEM/BIOS/   MASTER SYSTEM/SAVES/   MASTER SYSTEM/COVERS/
+GAMEBOY/ROMS/         GAMEBOY/BIOS/         GAMEBOY/SAVES/         GAMEBOY/COVERS/
+NINTENDO/ROMS/        NINTENDO/BIOS/        NINTENDO/SAVES/        NINTENDO/COVERS/
+DREAMCAST/ROMS/       DREAMCAST/BIOS/       DREAMCAST/SAVES/       DREAMCAST/COVERS/
 ```
 
 - **ROMS**: qualquer arquivo, qualquer tamanho. Nome do set importa no
   Arcade (`mslug.zip`); nos retrô, o nome que quiser.
-- **BIOS**: `neogeo.zip` (Arcade/Neo Geo), `scph5501.bin` etc. (PS1),
+- **BIOS**: `neogeo.zip` (Arcade/Neo Geo), `scph1001-us.bin`/`scph5501.bin` etc. (PS1),
   `dc_boot.bin` + `dc_flash.bin` (Dreamcast, quando houver core). Na tela,
   botão "Usar BIOS" aplica como BIOS do emulador.
 - **SAVES**: listados na tela do admin, com botão Baixar.
 - **COVERS**: imagem (`.png .jpg .jpeg .webp .gif .avif`) com o **mesmo nome
   base da ROM** — ex.: `ROMS/mslug.zip` + `COVERS/mslug.png` — aparece no
   card da ROM automaticamente.
-- **Compatibilidade**: arquivo antigo na raiz (Arcade) ou direto em
-  `<sistema>/` (retrô) continua listado; se o mesmo nome já estiver na pasta
-  nova, a nova vence e não duplica. BIOS conhecida no legado cai na seção
-  BIOS sozinha.
+- **Compatibilidade**: nomes antigos de pasta (`psx`, `snes`, `megadrive`,
+  `n64`, `mastersystem`, `gameboy`, `nes`, `dreamcast`, `arcade`), arquivo
+  na raiz (Arcade) ou solto direto em `<pasta>/` continuam listados; se o
+  mesmo nome estiver na pasta de dan, ela vence e não duplica. BIOS
+  conhecida no legado cai na seção BIOS sozinha.
+- **Placeholder/vazio**: `DAN.txt` (arquivo pra manter pasta vazia) e
+  objetos-pasta vazios são ignorados na listagem e não baixam.
 - **Como subir**: painel Cloudflare → R2 → `markys-arena-roms` → criar as
-  pastas (`arcade/ROMS` etc.) → Upload dos arquivos/pastas. Não ligar
+  pastas (`PS1/ROMS` etc.) → Upload dos arquivos/pastas. Não ligar
   acesso público nem domínio público no bucket.
 - API só-admin: `GET /api/emulador/roms?system=<id>` lista
   `{roms (com cover casada), bios, saves, covers}`;
-  `GET /api/emulador/arquivo?system=<id>&path=<sistema>/ROMS/<nome>` entrega
+  `GET /api/emulador/arquivo?system=<id>&path=<PASTA>/ROMS/<nome>` entrega
   em stream privado. Rotas legadas `/roms/<nome>` e `/roms/<sistema>/<nome>`
   seguem valendo. Jogador comum = 403, deslogado = 401, traversal/fora da
   estrutura = 404. Validação só de segurança, sem limitador.
