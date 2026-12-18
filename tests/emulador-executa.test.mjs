@@ -205,6 +205,23 @@ test('nomes especiais ponta a ponta: listagem, capa, download, favorito, player'
   assert.ok(!html.includes('blob:'), 'sem blob URL sem nome');
 });
 
+test('MAME pula tela de configurações/disclaimer e vai direto ao jogo', () => {
+  const html = buildEmulatorHtml({
+    gameFileName: 'mslug.zip', gameName: 'mslug', gameId: 7,
+    core: 'mame2003_plus', systemId: 'arcade', biosFileName: 'neogeo.zip',
+  });
+  assert.ok(html.includes('mame2003-plus_skip_disclaimer'));
+  assert.ok(html.includes('mame2003-plus_skip_warnings'));
+  assert.ok(html.includes('mame2003-plus_display_mame_menu'));
+  assert.ok(html.includes('EJS_defaultOptions'));
+  assert.ok(html.includes('-mame-'), 'seed na chave genérica mame do EmulatorJS');
+  const fbneo = buildEmulatorHtml({
+    gameFileName: 'mslug.zip', gameName: 'mslug', gameId: 7,
+    core: 'arcade', systemId: 'arcade',
+  });
+  assert.ok(!fbneo.includes('skip_disclaimer'));
+});
+
 test('paginação R2: ~300 ROMs não truncam (cursor loop)', async () => {
   const enc = new TextEncoder();
   const extra = Array.from({ length: 300 }, (_, i) => [
