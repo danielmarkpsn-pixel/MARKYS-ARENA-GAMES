@@ -9,6 +9,9 @@ import Snake from './games/Snake';
 import Tetris from './games/Tetris';
 import BatalhaNaval from './games/BatalhaNaval';
 import Galaga from './games/Galaga';
+import Pinball from './games/Pinball';
+import TurboRun from './games/TurboRun';
+import StreetBasket from './games/StreetBasket';
 import Emulador from './games/Emulador';
 import { EMULATOR_SYSTEMS, extensionsLabel, type EmulatorSystemId } from './games/emuladorConfig';
 import { GameCover } from './games/covers';
@@ -20,7 +23,7 @@ import OnlineRoom from './OnlineRoom';
 import { ONLINE_GAME_NAMES, matchStatusLabel, onlineApi, type MatchSummary } from './online';
 import { LayoutGrid, Swords, Trophy, Users, Backpack, CircleUserRound, Search, Coins, Bell, Menu, X, Crown, Sparkles, Play, Heart, ArrowRight, LockKeyhole, LogOut, LayoutDashboard } from 'lucide-react';
 
-type Section = 'inicio' | 'sala-online' | 'damas' | 'domino' | 'xadrez' | 'velha' | 'vinteum' | 'sinuca' | 'snake' | 'tetris' | 'naval' | 'galaga' | 'emulador' | 'emu-psx' | 'emu-snes' | 'emu-megadrive' | 'emu-n64' | 'emu-mastersystem' | 'emu-gameboy' | 'emu-nes' | 'emu-dreamcast' | 'jogos' | 'classicos' | 'fliperama' | 'retro' | 'online' | 'ranking' | 'amigos' | 'loja' | 'inventario' | 'perfil' | 'painel';
+type Section = 'inicio' | 'sala-online' | 'damas' | 'domino' | 'xadrez' | 'velha' | 'vinteum' | 'sinuca' | 'snake' | 'tetris' | 'naval' | 'galaga' | 'pinball' | 'turborun' | 'basket' | 'emulador' | 'emu-psx' | 'emu-snes' | 'emu-megadrive' | 'emu-n64' | 'emu-mastersystem' | 'emu-gameboy' | 'emu-nes' | 'emu-dreamcast' | 'jogos' | 'classicos' | 'fliperama' | 'retro' | 'online' | 'ranking' | 'amigos' | 'loja' | 'inventario' | 'perfil' | 'painel';
 type Category = 'Jogos Clássicos' | 'Fliperama' | 'Retrô';
 type Game = { id: string; name: string; category: Category; subtitle: string; players: string; color: string };
 const games: Game[] = [
@@ -32,9 +35,9 @@ const games: Game[] = [
   {id:'galaga',name:'Galaga',category:'Jogos Clássicos',subtitle:'Enxames mergulhando do espaço',players:'1–2 jogadores · duelo online',color:'#8a6d2f'},
   {id:'sinuca',name:'Sinuca',category:'Jogos Clássicos',subtitle:'Bola 8 na mesa verde clássica',players:'1–2 jogadores · CPU + online',color:'#0e5c3c'},
   {id:'emulador',name:'Emulador Arcade',category:'Fliperama',subtitle:'MAME/FBNeo: traga sua ROM e jogue no navegador',players:'1 jogador · sua ROM',color:'#8a6d2f'},
-  {id:'pinball',name:'Neon Pinball',category:'Fliperama',subtitle:'Luzes, reflexos e pontos',players:'1 jogador',color:'#a34fa8'},
-  {id:'racing',name:'Turbo Run',category:'Fliperama',subtitle:'Velocidade sem limites',players:'1 jogador',color:'#b05d40'},
-  {id:'basket',name:'Street Basket',category:'Fliperama',subtitle:'Acerte a cesta',players:'1 jogador',color:'#ac7036'},
+  {id:'pinball',name:'Neon Pinball',category:'Fliperama',subtitle:'Bumpers, rampa e letras NEON',players:'1 jogador · recorde local',color:'#a34fa8'},
+  {id:'racing',name:'Turbo Run',category:'Fliperama',subtitle:'Corrida contra o relógio com nitro',players:'1 jogador · recorde local',color:'#b05d40'},
+  {id:'basket',name:'Street Basket',category:'Fliperama',subtitle:'Duelo de arremessos contra a CPU',players:'1 jogador · CPU',color:'#ac7036'},
   {id:'snake',name:'Snake',category:'Jogos Clássicos',subtitle:'Serpente, maçãs e recorde',players:'1–2 jogadores · duelo online',color:'#308a72'},
   {id:'naval',name:'Batalha Naval',category:'Jogos Clássicos',subtitle:'Afunde a frota inimiga',players:'1–2 jogadores · CPU + online',color:'#0e4d64'},
   {id:'tetris',name:'Tetris',category:'Jogos Clássicos',subtitle:'Encaixe e complete linhas',players:'1–2 jogadores · duelo online',color:'#5688b5'},
@@ -114,6 +117,19 @@ const gameDetails: Record<string, GameDetails> = {
     objective:'Afunde os cinco navios da CPU antes que ela afunde a sua frota.',
     how:['Posicione a frota: arraste o navio até o tabuleiro ou selecione e toque na casa. O botão Girar (ou a tecla R) alterna horizontal/vertical; verde cabe, vermelho não. Toque num navio já posicionado para reposicionar, ou use Aleatório.','Na batalha, toque numa casa do tabuleiro inimigo para atirar. Água passa a vez; acerto joga de novo.'],
     rules:['Frota clássica em tabuleiro 10×10: Porta-aviões (5), Encouraçado (4), Cruzador (3), Submarino (3) e Destruidor (2).','Navios podem encostar um no outro, mas nunca se sobrepor.','Contra a CPU em 3 níveis: no Fácil ela atira mais ao acaso; no Médio persegue os acertos; no Difícil caça em padrão eficiente e segue a linha até afundar — sem enxergar sua frota.'] },
+
+  pinball: { section:'pinball',
+    objective:'Manter a bola viva com as palhetas e somar o máximo: bumpers, alvos, rampa e as letras N·E·O·N.',
+    how:['Palhetas: setas, Z e / ou A/D; no celular, toque nos lados da mesa ou nos botões.','Lançador: segure espaço (ou o botão) pra carregar a força e solte pra disparar.','P pausa.'],
+    rules:['3 bolas, com bola extra aos 25.000 pontos. Dreno só pelo vão central.','Bumper 100, alvo aceso 250, rollover 150, rampa 750. Acender N·E·O·N sobe o multiplicador até 5x.','Recorde salvo neste aparelho.'] },
+  racing: { section:'turborun',
+    objective:'Completar os 3.000 m antes do tempo acabar, ultrapassando o tráfego e usando o nitro na hora certa.',
+    how:['Setas ou WASD aceleram, freiam e viram; espaço é o nitro; P pausa.','No celular, botões na tela ou arraste pra mirar a lateral acelerando junto.','Checkpoint a cada 750 m devolve tempo.'],
+    rules:['Ultrapassagem vale pontos; raspão sem bater vale bônus; batida derruba a velocidade e custa nitro.','Nitro recarrega ultrapassando, no vácuo atrás de outro carro e pilotando limpo em alta.','Recorde salvo neste aparelho.'] },
+  basket: { section:'basket',
+    objective:'Vencer a CPU no duelo de arremessos: 10 pra cada um, da mesma posição em cada rodada.',
+    how:['Arraste na quadra pra mirar (direção é o ângulo, comprimento é a força) e solte pra arremessar.','Teclado: setas ajustam ângulo e força, espaço arremessa, P pausa, R nova partida.','Nível da CPU no topo: Fácil, Médio ou Difícil.'],
+    rules:['Posições perto valem 2 pontos; do arco pra trás valem 3.','Empate vai pra morte súbita. Recorde salvo neste aparelho.'] },
   emulador: { section:'emulador',
     objective:'Jogar seus clássicos de arcade (MAME/FBNeo) direto no navegador, com a ROM que você já tem no seu aparelho.',
     how:['Toque em Jogar, escolha o core (FBNeo é o padrão; MAME 2003 é a alternativa) e coloque o jogo do seu aparelho em ROMS (recomendado .zip, sem limitador).','Controles: teclado (setas + teclas de ação, remapeável no botão CONTROLES), controle USB/Bluetooth e botões de toque na tela no celular. Tela cheia no botão do topo.','Estado salvo e save do jogo ficam neste aparelho, separados por ROM.'],
@@ -140,9 +156,9 @@ const gameDetails: Record<string, GameDetails> = {
     ],
   } as GameDetails])),
 };
-const gameSections: Section[] = ['damas','domino','xadrez','velha','vinteum','sinuca','snake','tetris','naval','galaga','emulador','emu-psx','emu-snes','emu-megadrive','emu-n64','emu-mastersystem','emu-gameboy','emu-nes','emu-dreamcast'];
+const gameSections: Section[] = ['damas','domino','xadrez','velha','vinteum','sinuca','snake','tetris','naval','galaga','pinball','turborun','basket','emulador','emu-psx','emu-snes','emu-megadrive','emu-n64','emu-mastersystem','emu-gameboy','emu-nes','emu-dreamcast'];
 const categorySections: Record<string, Category> = {classicos:'Jogos Clássicos',fliperama:'Fliperama',retro:'Retrô'};
-const sectionTitle: Record<Section,string> = {'sala-online':'Sala online',damas:'Damas Arena',domino:'Dominó',xadrez:'Xadrez Real',velha:'Jogo da Velha',vinteum:'21',sinuca:'Sinuca',snake:'Snake',tetris:'Tetris',naval:'Batalha Naval',galaga:'Galaga',emulador:'Emulador Arcade','emu-psx':'PlayStation','emu-snes':'Super Nintendo','emu-megadrive':'Mega Drive','emu-n64':'Nintendo 64','emu-mastersystem':'Master System','emu-gameboy':'Game Boy Advance / Color','emu-nes':'Nintendo (NES)','emu-dreamcast':'Dreamcast',inicio:'Sua arena começa aqui',jogos:'Todos os jogos',classicos:'Jogos Clássicos',fliperama:'Fliperama',retro:'Jogos retrô',online:'Arena Online',ranking:'Ranking',amigos:'Amigos',loja:'MARKYS STORE',inventario:'Meu inventário',perfil:'Meu perfil',painel:'Painel'};
+const sectionTitle: Record<Section,string> = {'sala-online':'Sala online',damas:'Damas Arena',domino:'Dominó',xadrez:'Xadrez Real',velha:'Jogo da Velha',vinteum:'21',sinuca:'Sinuca',snake:'Snake',tetris:'Tetris',naval:'Batalha Naval',galaga:'Galaga',pinball:'Neon Pinball',turborun:'Turbo Run',basket:'Street Basket',emulador:'Emulador Arcade','emu-psx':'PlayStation','emu-snes':'Super Nintendo','emu-megadrive':'Mega Drive','emu-n64':'Nintendo 64','emu-mastersystem':'Master System','emu-gameboy':'Game Boy Advance / Color','emu-nes':'Nintendo (NES)','emu-dreamcast':'Dreamcast',inicio:'Sua arena começa aqui',jogos:'Todos os jogos',classicos:'Jogos Clássicos',fliperama:'Fliperama',retro:'Jogos retrô',online:'Arena Online',ranking:'Ranking',amigos:'Amigos',loja:'MARKYS STORE',inventario:'Meu inventário',perfil:'Meu perfil',painel:'Painel'};
 const FAVORITES_KEY='markys-arena-favoritos';
 function loadFavorites():string[]{ try{ const raw=window.localStorage.getItem(FAVORITES_KEY); const parsed:unknown=raw?JSON.parse(raw):[]; return Array.isArray(parsed)?parsed.filter((id):id is string=>typeof id==='string'&&games.some(g=>g.id===id)):[]; }catch{ return []; } }
 export default function App(){
@@ -229,10 +245,13 @@ export default function App(){
     {section==='tetris'&&<Tetris onBack={()=>change('classicos')}/>}
     {section==='naval'&&<BatalhaNaval onBack={()=>change('classicos')}/>}
     {section==='galaga'&&<Galaga onBack={()=>change('classicos')}/>}
+    {section==='pinball'&&<Pinball onBack={()=>change('fliperama')}/>}
+    {section==='turborun'&&<TurboRun onBack={()=>change('fliperama')}/>}
+    {section==='basket'&&<StreetBasket onBack={()=>change('fliperama')}/>}
     {section==='emulador'&&<Emulador onBack={()=>change('fliperama')} isAdmin={!!user?.isAdmin}/>}
     {section.startsWith('emu-')&&<Emulador systemId={section.slice(4) as EmulatorSystemId} onBack={()=>change('retro')} isAdmin={!!user?.isAdmin}/>}
     {section==='sala-online'&&(user&&onlineMatchId?<OnlineRoom matchId={onlineMatchId} onBack={()=>change('amigos')} notify={showToast}/>:<div className="state-card"><Swords size={55}/><h3>Sala online</h3><p>Entre na sua conta e abra a partida por Amigos, em partidas ativas.</p><button className="primary" onClick={()=>change('amigos')}>Ir pra Amigos</button></div>)}
-    {section!=='inicio'&&section!=='sala-online'&&section!=='damas'&&section!=='domino'&&section!=='xadrez'&&section!=='velha'&&section!=='vinteum'&&section!=='sinuca'&&section!=='snake'&&section!=='tetris'&&section!=='naval'&&section!=='galaga'&&section!=='emulador'&&!section.startsWith('emu-')&&<div className="heading-row"><div><span className="eyebrow subdued">{'MARKYS ARENA GAMES'}</span><h2>{sectionTitle[section]}</h2></div>{inCatalog&&<button className={onlyFavorites?'fav-filter active':'fav-filter'} aria-pressed={onlyFavorites} onClick={()=>setOnlyFavorites(v=>!v)}><Heart size={16} fill={onlyFavorites?'#d9b66d':'none'}/> Só favoritos{favorites.length>0?' ('+favorites.length+')':''}</button>}</div>}
+    {section!=='inicio'&&section!=='sala-online'&&section!=='damas'&&section!=='domino'&&section!=='xadrez'&&section!=='velha'&&section!=='vinteum'&&section!=='sinuca'&&section!=='snake'&&section!=='tetris'&&section!=='naval'&&section!=='galaga'&&section!=='pinball'&&section!=='turborun'&&section!=='basket'&&section!=='emulador'&&!section.startsWith('emu-')&&<div className="heading-row"><div><span className="eyebrow subdued">{'MARKYS ARENA GAMES'}</span><h2>{sectionTitle[section]}</h2></div>{inCatalog&&<button className={onlyFavorites?'fav-filter active':'fav-filter'} aria-pressed={onlyFavorites} onClick={()=>setOnlyFavorites(v=>!v)}><Heart size={16} fill={onlyFavorites?'#d9b66d':'none'}/> Só favoritos{favorites.length>0?' ('+favorites.length+')':''}</button>}</div>}
     {(section==='jogos'||section in categorySections)&&<div className="games-grid">{filtered.map(renderGame)}{filtered.length===0&&<p className="empty">{onlyFavorites&&favorites.length===0?'Você ainda não tem favoritos. Toque no coração de um jogo para ele aparecer aqui.':onlyFavorites?'Nenhum favorito encontrado nesta lista.':'Nenhum jogo encontrado para a busca.'}</p>}</div>}
             {section==='loja'&&<><div className="callout"><Coins size={24}/><div><b>A loja ainda está em construção.</b><p>Nenhum item está à venda por enquanto. Quando abrir, terá áreas dos Jogos Clássicos e área geral, com temas só visuais — sem vantagem para quem compra — e o clássico de cada jogo sempre grátis.</p></div></div><div className="products">{storeAreas.map(a=><article className="product store-area" key={a.id}><div className="product-icon">{a.id==='geral'?<Crown size={72}/>:<GameCover id={a.id} name={a.name}/>}</div><small>Área em construção</small><h3>{a.name}</h3><p className="store-area-slots">{a.slots}</p><span className="store-area-tag"><LockKeyhole size={14}/> Em construção</span></article>)}</div></>}
     {section==='online'&&<div className="perfil amigos">
