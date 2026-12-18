@@ -48,6 +48,22 @@ function makeEnv() {
     ['psx/BIOS/scph5501.bin', new TextEncoder().encode('bios-psx-nova')],
     ['psx/SAVES/jogo-psx.mcr', new TextEncoder().encode('save-psx')],
     ['psx/ROMS/qualquer.coisa', new TextEncoder().encode('sem-limitador')],
+    // Pastas reais criadas por dan (nomes exatos) + placeholders/vazios.
+    ['PS1/ROMS/jogo-dan.iso', new TextEncoder().encode('rom-ps1-dan')],
+    ['PS1/BIOS/scph1001-us.bin', new TextEncoder().encode('bios-ps1-dan')],
+    ['PS1/ROMS/DAN.txt', new TextEncoder().encode('placeholder')],
+    ['PS1/BIOS/DAN.txt', new TextEncoder().encode('placeholder')],
+    ['PS1/ROMS/', new Uint8Array()],
+    ['PS1/', new Uint8Array()],
+    ['SUPER NINTENDO/ROMS/jogo-snes.sfc', new TextEncoder().encode('rom-snes-dan')],
+    ['SUPER NINTENDO/COVERS/jogo-snes.png', new TextEncoder().encode('capa-snes-dan')],
+    ['DREAMCAST/BIOS/dc_boot.bin', new TextEncoder().encode('bios-dc-boot')],
+    ['DREAMCAST/BIOS/dc_flash.bin', new TextEncoder().encode('bios-dc-flash')],
+    ['DREAMCAST/ROMS/DAN.txt', new TextEncoder().encode('placeholder')],
+    ['DREAMCAST/SAVES/', new Uint8Array()],
+    ['NINTENDO/ROMS/jogo-nes.nes', new TextEncoder().encode('rom-nes-dan')],
+    ['NINTENDO 64/ROMS/jogo-n64.z64', new TextEncoder().encode('rom-n64-dan')],
+    ['DAN.txt', new TextEncoder().encode('placeholder-raiz')],
   ]);
   const ROMS = {
     async list({ prefix } = {}) {
@@ -101,13 +117,30 @@ test('validRomName: basename seguro, qualquer formato (sem limitador)', () => {
 });
 
 test('parseLibraryPath: estrutura nova, legado e traversal', () => {
-  assert.deepEqual(parseLibraryPath('arcade/ROMS/mslug.zip', 'arcade'),
-    { kind: 'ROMS', name: 'mslug.zip', path: 'arcade/ROMS/mslug.zip', legacy: false });
+  assert.deepEqual(parseLibraryPath('ARCADE/ROMS/mslug.zip', 'arcade'),
+    { kind: 'ROMS', name: 'mslug.zip', path: 'ARCADE/ROMS/mslug.zip', legacy: false });
+  assert.equal(parseLibraryPath('arcade/ROMS/mslug.zip', 'arcade').legacy, true);
   assert.equal(parseLibraryPath('psx/COVERS/jogo.png', 'psx').kind, 'COVERS');
   assert.equal(parseLibraryPath('mslug.zip', 'arcade').legacy, true);
   assert.equal(parseLibraryPath('neogeo.zip', 'arcade').kind, 'BIOS');
   assert.equal(parseLibraryPath('psx/scph5501.bin', 'psx').kind, 'BIOS');
   assert.equal(parseLibraryPath('psx/jogo.iso', 'psx').kind, 'ROMS');
+  // Nomes exatos das pastas de dan.
+  assert.deepEqual(parseLibraryPath('PS1/BIOS/scph1001-us.bin', 'psx'),
+    { kind: 'BIOS', name: 'scph1001-us.bin', path: 'PS1/BIOS/scph1001-us.bin', legacy: false });
+  assert.equal(parseLibraryPath('SUPER NINTENDO/ROMS/jogo.sfc', 'snes').legacy, false);
+  assert.equal(parseLibraryPath('MEGA DRIVE/ROMS/jogo.md', 'megadrive').kind, 'ROMS');
+  assert.equal(parseLibraryPath('NINTENDO 64/ROMS/jogo.z64', 'n64').kind, 'ROMS');
+  assert.equal(parseLibraryPath('MASTER SYSTEM/ROMS/jogo.sms', 'mastersystem').kind, 'ROMS');
+  assert.equal(parseLibraryPath('GAMEBOY/ROMS/jogo.gba', 'gameboy').kind, 'ROMS');
+  assert.equal(parseLibraryPath('NINTENDO/ROMS/jogo.nes', 'nes').kind, 'ROMS');
+  assert.equal(parseLibraryPath('DREAMCAST/BIOS/dc_boot.bin', 'dreamcast').kind, 'BIOS');
+  // Placeholder e objeto-pasta vazio nunca viram arquivo.
+  for (const [bad, sys] of [['PS1/ROMS/DAN.txt', 'psx'], ['PS1/ROMS/dan.txt', 'psx'],
+    ['DAN.txt', 'arcade'], ['PS1/', 'psx'], ['PS1/ROMS/', 'psx'], ['PS1/ROMS', 'psx'],
+    ['NINTENDO/ROMS/jogo.z64', 'n64'], ['NINTENDO 64/ROMS/jogo.nes', 'nes']]) {
+    assert.equal(parseLibraryPath(bad, sys), null, bad);
+  }
   for (const bad of ['arcade/ROMS/../mslug.zip', 'arcade/OUTRA/mslug.zip', 'snes/ROMS/jogo.sfc',
     'psx/ROMS/sub/jogo.iso', '/psx/ROMS/jogo.iso', 'psx//jogo.iso', 'psx/ROMS/%2e%2e.zip']) {
     assert.equal(parseLibraryPath(bad, 'psx'), null, bad);
@@ -190,13 +223,28 @@ test('retrô: admin lista estrutura do sistema sem limitador', async () => {
   const env = makeEnv();
   const dan = await register(env, 'DanMarkys', 'dan@exemplo.com', true);
   const psx = await (await handleEmulador(req('/api/emulador/roms?system=psx', dan.cookie), env)).json();
-  assert.deepEqual(psx.roms.map(r => r.name), ['jogo-psx.iso', 'leiame.txt', 'qualquer.coisa']);
-  assert.deepEqual(psx.bios.map(r => r.name), ['scph5501.bin']);
-  assert.equal(psx.bios[0].path, 'psx/BIOS/scph5501.bin');
+  assert.deepEqual(psx.roms.map(r => r.name), ['jogo-dan.iso', 'jogo-psx.iso', 'leiame.txt', 'qualquer.coisa']);
+  assert.deepEqual(psx.bios.map(r => r.name), ['scph1001-us.bin', 'scph5501.bin']);
+  assert.equal(psx.bios[0].path, 'PS1/BIOS/scph1001-us.bin');
+  assert.equal(psx.folder, 'PS1');
+  assert.ok(!JSON.stringify(psx).includes('DAN.txt'));
   assert.deepEqual(psx.saves.map(r => r.name), ['jogo-psx.mcr']);
   const snes = await (await handleEmulador(req('/api/emulador/roms?system=snes', dan.cookie), env)).json();
   assert.deepEqual(snes.roms.map(r => r.name), ['Jogo Acentuado (BR).sfc', 'jogo-snes.sfc']);
   assert.equal(snes.roms[0].cover.name, 'Jogo Acentuado (BR).jpg');
+  // Mesmo nome: pasta do dan vence a antiga, sem duplicar.
+  const jogoSnes = snes.roms.filter(r => r.name === 'jogo-snes.sfc');
+  assert.equal(jogoSnes.length, 1);
+  assert.equal(jogoSnes[0].path, 'SUPER NINTENDO/ROMS/jogo-snes.sfc');
+  assert.equal(jogoSnes[0].cover.name, 'jogo-snes.png');
+  const dc = await (await handleEmulador(req('/api/emulador/roms?system=dreamcast', dan.cookie), env)).json();
+  assert.deepEqual(dc.bios.map(r => r.name), ['dc_boot.bin', 'dc_flash.bin']);
+  assert.deepEqual(dc.roms.map(r => r.name), ['jogo.cdi']);
+  assert.deepEqual(dc.saves, []);
+  const nes = await (await handleEmulador(req('/api/emulador/roms?system=nes', dan.cookie), env)).json();
+  assert.deepEqual(nes.roms.map(r => r.name), ['jogo-nes.nes']);
+  const n64 = await (await handleEmulador(req('/api/emulador/roms?system=n64', dan.cookie), env)).json();
+  assert.deepEqual(n64.roms.map(r => r.name), ['jogo-n64.z64']);
   const arcade = await (await handleEmulador(req('/api/emulador/roms', dan.cookie), env)).json();
   assert.ok(arcade.roms.some(r => r.name === 'sf2.zip'));
   const bad = await handleEmulador(req('/api/emulador/roms?system=ps2', dan.cookie), env);
@@ -233,6 +281,10 @@ test('arquivo novo: admin baixa ROMS/BIOS/SAVES/COVERS; comum 403; traversal 404
   const dl = path => handleEmulador(req('/api/emulador/arquivo?system=arcade&path=' + encodeURIComponent(path), dan.cookie), env);
   assert.equal(await (await dl('arcade/ROMS/mslug.zip')).text(), 'rom-mslug-nova');
   assert.equal(await (await dl('arcade/SAVES/mslug.srm')).text(), 'save-mslug');
+  const dlPsx = path => handleEmulador(req('/api/emulador/arquivo?system=psx&path=' + encodeURIComponent(path), dan.cookie), env);
+  assert.equal(await (await dlPsx('PS1/ROMS/jogo-dan.iso')).text(), 'rom-ps1-dan');
+  assert.equal(await (await dlPsx('PS1/BIOS/scph1001-us.bin')).text(), 'bios-ps1-dan');
+  assert.equal((await dlPsx('PS1/ROMS/DAN.txt')).status, 404);
   const cover = await dl('arcade/COVERS/mslug.png');
   assert.equal(cover.headers.get('content-type'), 'image/png');
   assert.equal(cover.headers.get('cache-control'), 'private, no-store');
