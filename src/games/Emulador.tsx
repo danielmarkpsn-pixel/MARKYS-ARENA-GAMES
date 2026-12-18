@@ -1,38 +1,49 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Download, FolderOpen, Gamepad2, Library, LoaderCircle, Maximize, Menu,
-  Play, RotateCcw, Save, ShieldCheck, TriangleAlert, Upload, X,
+  ChevronLeft, ChevronRight, Cpu, Download, FolderOpen, Gamepad2, Heart,
+  LayoutGrid, Library, List, LoaderCircle, Maximize, Play, RotateCcw,
+  Save, Search, TriangleAlert, X,
 } from 'lucide-react';
 import GameHud from './GameHud';
 import {
   CONTROL_ACTIONS, buildEmulatorHtml, checkBiosFile, checkRomFile, coreForFile,
-  defaultControlMapping, emulatorKeyName, extensionsLabel, formatBytes, gameIdFor,
-  libraryFolder, sanitizeControlMapping, systemById,
-  type ControlMapping, type EmulatorSystemId, type LibraryKind,
+  defaultControlMapping, defaultGamepadMapping, displayNameOf, emulatorKeyName,
+  extensionsLabel, favoriteKeyForLibrary, favoriteKeyForLocal, formatBytes,
+  gameIdFor, gamepadButtonName, libraryFolder, matchesSearch, pickAutoBios,
+  sanitizeControlMapping, sanitizeFavorites, sanitizeGamepadMapping, systemById,
+  toggleFavorite,
+  type ControlMapping, type EmulatorSystemId, type GamepadMapping, type LibraryKind,
 } from './emuladorConfig';
 
-// Emulador (Arcade MAME/FBNeo + Retrô): ROM local do jogador, blob no
-// aparelho, EmulatorJS via CDN oficial em iframe. Sem limitador de
-// formato/tamanho (aviso honesto de memória/formato recomendado).
-// Admin (dan) vê a pasta exclusiva pessoal dele no R2 privado:
-// <sistema>/ROMS|BIOS|SAVES|COVERS (+ legado raiz/<sistema>/), com capa da
-// pasta COVERS no card da ROM. Jogador comum não vê biblioteca nenhuma.
-// Tela estilo 16:9 com menu lateral de opções do emulador (core, BIOS,
-// controles remapeáveis salvos no aparelho, tela cheia, salvar/carregar
-// estado, exigências, trocar ROM, fechar). Jogo 4:3 não distorce: o
-// EmulatorJS mantém a proporção e as laterais ficam na moldura da casa.
+// Emulador (Arcade MAME/FBNeo + Retrô) — tela de biblioteca limpa, na
+// estrutura da referência de dan (DuckStation Library): cabeçalho com
+// busca e visões (carrossel/grade/lista), jogo selecionado em destaque,
+// botões laterais em menu selecionável (ROMS, BIOS, CONTROLES, FAVORITOS)
+// abrindo painel à direita. Os requisitos do sistema moram só nos
+// Detalhes do catálogo — nada de painel disso aqui.
+// ROM sempre blob local no aparelho (EmulatorJS via CDN oficial em iframe).
+// Admin (dan): biblioteca é a pasta exclusiva dele no R2 privado
+// (<pasta>/ROMS|BIOS|SAVES|COVERS), capa de COVERS no card, BIOS da pasta
+// carrega AUTOMÁTICA ao abrir o jogo. Jogador comum não vê biblioteca:
+// coloca a ROM do aparelho e, se quiser, a BIOS local opcional no menu.
+// Favoritos e controles (teclado + USB/Bluetooth) salvos neste aparelho.
 type LibraryEntry = {
   name: string; size: number; kind: LibraryKind; path: string; legacy?: boolean;
   cover?: LibraryEntry | null;
 };
 type Library = { roms: LibraryEntry[]; bios: LibraryEntry[]; saves: LibraryEntry[]; covers: LibraryEntry[] };
+type Panel = 'roms' | 'bios' | 'controles' | 'favoritos' | null;
+type View = 'carrossel' | 'grade' | 'lista';
 
 const controlsKey = (systemId: string) => 'arena-emulador-controles-' + systemId;
-function loadControls(systemId: string): ControlMapping {
-  try {
-    const raw = window.localStorage.getItem(controlsKey(systemId));
-    return sanitizeControlMapping(raw ? JSON.parse(raw) : null);
-  } catch { return defaultControlMapping(); }
+const gamepadKey = (systemId: string) => 'arena-emulador-gamepad-' + systemId;
+const favoritesKey = (systemId: string) => 'arena-emulador-favoritos-' + systemId;
+function loadJson(key: string): unknown {
+  try { const raw = window.localStorage.getItem(key); return raw ? JSON.parse(raw) : null; }
+  catch { return null; }
+}
+function saveJson(key: string, value: unknown) {
+  try { window.localStorage.setItem(key, JSON.stringify(value)); } catch { /* sessão */ }
 }
 
 export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' }: {
@@ -40,8 +51,8 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
 }) {
   const system = systemById(systemId);
   const [core, setCore] = useState(system.cores[0].id);
-  const [rom, setRom] = useState<{ name: string; fileName: string; size: number; url: string } | null>(null);
-  const [bios, setBios] = useState<{ name: string; url: string } | null>(null);
+  const [rom, setRom] = useState<{ name: string; fileName: string; size: number; url: string; favKey: string } | null>(null);
+  const [bios, setBios] = useState<{ name: string; url: string; auto: boolean } | null>(null);
   const [error, setError] = useState('');
   const [warning, setWarning] = useState('');
   const [notice, setNotice] = useState('');
@@ -51,9 +62,17 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
   const [libraryError, setLibraryError] = useState('');
   const [loadingFile, setLoadingFile] = useState('');
   const [coverUrls, setCoverUrls] = useState<Record<string, string>>({});
-  const [menuOpen, setMenuOpen] = useState(true);
-  const [controls, setControls] = useState<ControlMapping>(() => loadControls(system.id));
+  const [panel, setPanel] = useState<Panel>(null);
+  const [view, setView] = useState<View>('carrossel');
+  const [query, setQuery] = useState('');
+  const [onlyFavorites, setOnlyFavorites] = useState(false);
+  const [selected, setSelected] = useState(0);
+  const [favorites, setFavorites] = useState<string[]>(() => sanitizeFavorites(loadJson(favoritesKey(system.id))));
+  const [controls, setControls] = useState<ControlMapping>(() => sanitizeControlMapping(loadJson(controlsKey(system.id))));
+  const [gamepadControls, setGamepadControls] = useState<GamepadMapping>(() => sanitizeGamepadMapping(loadJson(gamepadKey(system.id))));
   const [remapping, setRemapping] = useState<number | null>(null);
+  const [remappingPad, setRemappingPad] = useState<number | null>(null);
+  const [padInfo, setPadInfo] = useState<{ id: string; mapping: string; pressed: number[]; axes: number[] } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const biosRef = useRef<HTMLInputElement>(null);
   const frameRef = useRef<HTMLIFrameElement>(null);
@@ -61,6 +80,8 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
   const romUrlRef = useRef<string | null>(null);
   const biosUrlRef = useRef<string | null>(null);
   const coverUrlsRef = useRef<string[]>([]);
+  const libraryRef = useRef<Library | null>(null);
+  libraryRef.current = library;
 
   const revokeRom = useCallback(() => {
     if (romUrlRef.current) URL.revokeObjectURL(romUrlRef.current);
@@ -91,7 +112,7 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
     return () => window.removeEventListener('message', onMessage);
   }, []);
 
-  // Remapeamento: próxima tecla vira a tecla da ação, salva no aparelho.
+  // Remapeamento de teclado: próxima tecla vira a tecla da ação.
   useEffect(() => {
     if (remapping === null) return;
     const onKey = (event: KeyboardEvent) => {
@@ -99,8 +120,8 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
       if (event.key !== 'Escape') {
         const next = { ...controls, [remapping]: emulatorKeyName(event.key) };
         setControls(next);
-        try { window.localStorage.setItem(controlsKey(system.id), JSON.stringify(next)); } catch { /* sessão */ }
-        setNotice('Controle salvo neste aparelho. Vale ao (re)abrir a ROM.');
+        saveJson(controlsKey(system.id), next);
+        setNotice('Tecla salva neste aparelho. Vale ao (re)abrir o jogo.');
       }
       setRemapping(null);
     };
@@ -108,33 +129,45 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
     return () => window.removeEventListener('keydown', onKey, true);
   }, [remapping, controls, system.id]);
 
-  const startRom = (fileName: string, size: number, blob: Blob) => {
-    const check = checkRomFile(fileName, size, system.id);
-    if (!check.ok) { setError(check.error); return false; }
-    revokeRom();
-    const url = URL.createObjectURL(blob);
-    romUrlRef.current = url;
-    setError('');
-    setWarning(check.warning ?? '');
-    setLoadError(false);
-    setCore(coreForFile(system, fileName));
-    setRom({ name: check.gameName, fileName, size, url });
-    setSession(s => s + 1);
-    return true;
-  };
-  const pickFile = (file: File | undefined) => { if (file) startRom(file.name, file.size, file); };
+  // Controle USB/Bluetooth: enquanto o painel CONTROLES está aberto, lê o
+  // Gamepad API (teste ao vivo) e captura o botão apertado pro remapeamento.
+  useEffect(() => {
+    if (panel !== 'controles') return;
+    let raf = 0;
+    let lastPressed: number[] = [];
+    const tick = () => {
+      const pads = navigator.getGamepads ? Array.from(navigator.getGamepads()) : [];
+      const pad = pads.find(p => p && p.connected) ?? null;
+      if (pad) {
+        const pressed = pad.buttons.map((b, i) => (b.pressed ? i : -1)).filter(i => i >= 0);
+        setPadInfo({ id: pad.id, mapping: pad.mapping || 'sem padrão', pressed, axes: Array.from(pad.axes) });
+        if (remappingPad !== null) {
+          const fresh = pressed.find(i => !lastPressed.includes(i));
+          if (fresh !== undefined) {
+            const next = { ...gamepadControls, [remappingPad]: gamepadButtonName(fresh) };
+            setGamepadControls(next);
+            saveJson(gamepadKey(system.id), next);
+            setNotice('Botão do controle salvo neste aparelho. Vale ao (re)abrir o jogo.');
+            setRemappingPad(null);
+          }
+        }
+        lastPressed = pressed;
+      } else {
+        setPadInfo(null);
+        lastPressed = [];
+      }
+      raf = window.requestAnimationFrame(tick);
+    };
+    raf = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(raf);
+  }, [panel, remappingPad, gamepadControls, system.id]);
 
-  const applyBios = (name: string, blob: Blob) => {
-    const check = checkBiosFile(name, blob.size);
-    if (!check.ok) { setError(check.error); return; }
-    revokeBios();
-    const url = URL.createObjectURL(blob);
-    biosUrlRef.current = url;
-    setError('');
-    setBios({ name, url });
-    setSession(s => s + 1);
-  };
-  const pickBios = (file: File | undefined) => { if (file) applyBios(file.name, file); };
+  const fetchLibraryFile = useCallback(async (entry: LibraryEntry): Promise<Blob> => {
+    const res = await fetch('/api/emulador/arquivo?system=' + encodeURIComponent(system.id)
+      + '&path=' + encodeURIComponent(entry.path));
+    if (!res.ok) throw new Error('Não foi possível baixar da sua pasta privada.');
+    return res.blob();
+  }, [system.id]);
 
   // Biblioteca privada: só admin busca; jogador comum nem sabe dela.
   useEffect(() => {
@@ -151,14 +184,7 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
     return () => { alive = false; };
   }, [isAdmin, system.id]);
 
-  const fetchLibraryFile = async (entry: LibraryEntry): Promise<Blob> => {
-    const res = await fetch('/api/emulador/arquivo?system=' + encodeURIComponent(system.id)
-      + '&path=' + encodeURIComponent(entry.path));
-    if (!res.ok) throw new Error('Não foi possível baixar da sua pasta privada.');
-    return res.blob();
-  };
-
-  // Capas da pasta COVERS viram blob local pro card da ROM.
+  // Capas da pasta COVERS viram blob local pro card do jogo.
   useEffect(() => {
     if (!library) return;
     let alive = true;
@@ -172,27 +198,72 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
       } catch { /* capa é enfeite: sem ela o card segue sem imagem */ }
     }));
     return () => { alive = false; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [library]);
+  }, [library, fetchLibraryFile]);
 
-  const withLoading = async (entry: LibraryEntry, fn: (blob: Blob) => void) => {
+  const setBiosBlob = (name: string, blob: Blob, auto: boolean) => {
+    revokeBios();
+    const url = URL.createObjectURL(blob);
+    biosUrlRef.current = url;
+    setBios({ name, url, auto });
+  };
+
+  // Abre o jogo. BIOS: a já escolhida (local) fica; sem ela, admin pega a
+  // BIOS automática da pasta BIOS do sistema, sem pedir nada.
+  const startRom = async (fileName: string, size: number, blob: Blob, favKey: string) => {
+    const check = checkRomFile(fileName, size, system.id);
+    if (!check.ok) { setError(check.error); return; }
+    if (isAdmin && !bios) {
+      const auto = libraryRef.current ? pickAutoBios(system, libraryRef.current.bios) : null;
+      if (auto) {
+        try { setBiosBlob(auto.name, await fetchLibraryFile(auto), true); }
+        catch { setNotice('Não consegui carregar a BIOS automática da pasta — o jogo abre sem ela.'); }
+      }
+    }
+    revokeRom();
+    const url = URL.createObjectURL(blob);
+    romUrlRef.current = url;
+    setError('');
+    setWarning(check.warning ?? '');
+    setLoadError(false);
+    setCore(coreForFile(system, fileName));
+    setRom({ name: check.gameName, fileName, size, url, favKey });
+    setPanel(null);
+    setSession(s => s + 1);
+  };
+  const pickFile = (file: File | undefined) => {
+    if (file) void startRom(file.name, file.size, file, favoriteKeyForLocal(displayNameOf(file.name)));
+  };
+  const pickBios = (file: File | undefined) => {
+    if (!file) return;
+    const check = checkBiosFile(file.name, file.size);
+    if (!check.ok) { setError(check.error); return; }
+    setError('');
+    setBiosBlob(file.name, file, false);
+    if (rom) setSession(s => s + 1);
+  };
+
+  const playFromLibrary = async (entry: LibraryEntry) => {
     setLoadingFile(entry.path);
     setError('');
-    try { fn(await fetchLibraryFile(entry)); }
-    catch (err) { setError(err instanceof Error ? err.message : 'Não foi possível baixar da sua pasta privada.'); }
-    finally { setLoadingFile(''); }
+    try {
+      const blob = await fetchLibraryFile(entry);
+      await startRom(entry.name, blob.size, blob, favoriteKeyForLibrary(entry.path));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Não foi possível baixar da sua pasta privada.');
+    } finally { setLoadingFile(''); }
   };
-  const playFromLibrary = (entry: LibraryEntry) =>
-    void withLoading(entry, blob => { startRom(entry.name, blob.size, blob); });
-  const biosFromLibrary = (entry: LibraryEntry) =>
-    void withLoading(entry, blob => applyBios(entry.name, blob));
-  const downloadSave = (entry: LibraryEntry) =>
-    void withLoading(entry, blob => {
+  const downloadSave = async (entry: LibraryEntry) => {
+    setLoadingFile(entry.path);
+    try {
+      const blob = await fetchLibraryFile(entry);
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url; a.download = entry.name; a.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 4000);
-    });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Não foi possível baixar da sua pasta privada.');
+    } finally { setLoadingFile(''); }
+  };
 
   const closeRom = () => {
     revokeRom();
@@ -207,113 +278,384 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
   const stateAction = (type: 'arena-emulador-save' | 'arena-emulador-load') => {
     frameRef.current?.contentWindow?.postMessage({ type }, '*');
   };
+  const toggleFav = (key: string) => {
+    const next = toggleFavorite(favorites, key);
+    setFavorites(next);
+    saveJson(favoritesKey(system.id), next);
+  };
   const resetControls = () => {
-    const next = defaultControlMapping();
-    setControls(next);
-    try { window.localStorage.removeItem(controlsKey(system.id)); } catch { /* sessão */ }
-    setNotice('Controles restaurados pro padrão. Vale ao (re)abrir a ROM.');
+    setControls(defaultControlMapping());
+    setGamepadControls(defaultGamepadMapping());
+    try {
+      window.localStorage.removeItem(controlsKey(system.id));
+      window.localStorage.removeItem(gamepadKey(system.id));
+    } catch { /* sessão */ }
+    setNotice('Controles restaurados pro padrão. Vale ao (re)abrir o jogo.');
   };
 
+  const games = useMemo(() => (library?.roms ?? []).filter(entry =>
+    matchesSearch(displayNameOf(entry.name) + ' ' + entry.name, query)
+    && (!onlyFavorites || favorites.includes(favoriteKeyForLibrary(entry.path)))),
+  [library, query, onlyFavorites, favorites]);
+  useEffect(() => { setSelected(0); }, [query, onlyFavorites, view]);
+  const selectedGame = games[Math.min(selected, Math.max(games.length - 1, 0))] ?? null;
+  const autoBios = library ? pickAutoBios(system, library.bios) : null;
   const coreLabel = system.cores.find(c => c.id === core)?.label ?? core;
-  const libraryEmpty = library && library.roms.length + library.bios.length + library.saves.length + library.covers.length === 0;
 
-  const requirements = (
-    <section className="emulador-requirements" aria-label={`Exigências do ${system.shortName}`}>
-      <h4>Exigências do {system.shortName}</h4>
-      <dl>
-        <div><dt>BIOS</dt><dd><b>{system.bios.label}.</b> {system.bios.note}</dd></div>
-        <div><dt>Formatos recomendados</dt><dd>{extensionsLabel(system)} — sem limitador de formato/tamanho; fora do recomendado pode não abrir, e arquivo gigante ocupa memória e pode travar o aparelho.</dd></div>
-        <div><dt>Peso / performance</dt><dd>{system.performance}</dd></div>
-        <div><dt>Aparelho recomendado</dt><dd>{system.device}</dd></div>
-        <div><dt>Controles</dt><dd>{system.controls}</dd></div>
-      </dl>
-    </section>
+  const coverOf = (entry: LibraryEntry, big = false) => coverUrls[entry.path]
+    ? <img src={coverUrls[entry.path]} alt={`Capa de ${displayNameOf(entry.name)}`} draggable={false} />
+    : (
+      <span className={big ? 'emu-cover-fallback big' : 'emu-cover-fallback'} aria-hidden="true">
+        <b>{displayNameOf(entry.name).split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase()}</b>
+        <small>{displayNameOf(entry.name)}</small>
+      </span>
+    );
+
+  const favButton = (key: string, label: string) => (
+    <button type="button" className={favorites.includes(key) ? 'emu-fav active' : 'emu-fav'}
+      aria-pressed={favorites.includes(key)}
+      aria-label={(favorites.includes(key) ? 'Remover dos favoritos: ' : 'Favoritar: ') + label}
+      title={favorites.includes(key) ? 'Remover dos favoritos' : 'Favoritar'}
+      onClick={e => { e.stopPropagation(); toggleFav(key); }}>
+      <Heart size={17} fill={favorites.includes(key) ? '#d9b66d' : 'none'} />
+    </button>
   );
 
-  const sideMenu = (
-    <aside className={menuOpen ? 'emulador-menu open' : 'emulador-menu'} aria-label={`Opções do emulador ${system.shortName}`}>
-      <div className="emulador-menu-head">
-        <b>{system.shortName}</b>
-        <button type="button" className="hud-btn" aria-label={menuOpen ? 'Fechar menu' : 'Abrir menu'}
-          aria-expanded={menuOpen} onClick={() => setMenuOpen(o => !o)}>
-          {menuOpen ? <X size={16} /> : <Menu size={16} />}
+  const railButton = (id: Exclude<Panel, null>, icon: React.ReactNode, label: string) => (
+    <button type="button" className={panel === id ? 'emu-rail-btn active' : 'emu-rail-btn'}
+      aria-pressed={panel === id} aria-expanded={panel === id}
+      onClick={() => setPanel(p => (p === id ? null : id))}>
+      {icon}<span>{label}</span>
+    </button>
+  );
+
+  const panelBody = () => {
+    if (panel === 'roms') return (
+      <>
+        <button type="button" className="primary emu-panel-main" disabled={!system.playable}
+          onClick={() => fileRef.current?.click()}>
+          <FolderOpen size={17} /> Colocar jogo do aparelho
         </button>
-      </div>
-      {menuOpen && (
-        <div className="emulador-menu-body">
-          {system.cores.length > 1 && (
-            <section>
-              <h5>Core</h5>
+        <p className="emu-panel-note">Recomendado: {extensionsLabel(system)} — sem limitador. Roda no seu navegador, sem upload.</p>
+        {system.cores.length > 1 && (
+          <>
+            <h5>Core</h5>
+            <div className="emu-core-row">
               {system.cores.map(c => (
                 <button key={c.id} type="button" title={c.hint}
-                  className={core === c.id ? 'emulador-menu-btn active' : 'emulador-menu-btn'}
-                  aria-pressed={core === c.id}
-                  onClick={() => { setCore(c.id); setLoadError(false); setSession(s => s + 1); }}>
+                  className={core === c.id ? 'emu-chip active' : 'emu-chip'} aria-pressed={core === c.id}
+                  onClick={() => { setCore(c.id); setLoadError(false); if (rom) setSession(s => s + 1); }}>
                   {c.label}
                 </button>
               ))}
-            </section>
-          )}
-          <section>
-            <h5>ROM e BIOS</h5>
-            <button type="button" className="emulador-menu-btn" disabled={!system.playable}
-              onClick={() => fileRef.current?.click()}>
-              <FolderOpen size={15} /> {rom ? 'Trocar ROM' : 'Escolher ROM'}
-            </button>
-            <button type="button" className="emulador-menu-btn" onClick={() => biosRef.current?.click()}>
-              <Upload size={15} /> {bios ? `BIOS: ${bios.name}` : 'Selecionar BIOS'}
-            </button>
-            {bios && (
-              <button type="button" className="emulador-menu-btn"
-                onClick={() => { revokeBios(); setBios(null); setSession(s => s + 1); }}>
-                <X size={15} /> Remover BIOS
-              </button>
+            </div>
+          </>
+        )}
+        {isAdmin && (
+          <>
+            <h5>Minha pasta — {system.folder}/ROMS</h5>
+            {!library && !libraryError && <p className="emu-panel-note">Carregando…</p>}
+            {library && library.roms.length === 0 && (
+              <p className="emu-panel-note">Pasta vazia. Suba os jogos em <code>{libraryFolder(system, 'ROMS')}</code> no bucket <code>markys-arena-roms</code>.</p>
             )}
-          </section>
-          {rom && (
-            <section>
-              <h5>Partida</h5>
-              <button type="button" className="emulador-menu-btn" onClick={fullscreen}>
-                <Maximize size={15} /> Tela cheia
-              </button>
-              <button type="button" className="emulador-menu-btn" onClick={() => stateAction('arena-emulador-save')}>
-                <Save size={15} /> Salvar estado
-              </button>
-              <button type="button" className="emulador-menu-btn" onClick={() => stateAction('arena-emulador-load')}>
-                <RotateCcw size={15} /> Carregar estado
-              </button>
-              <button type="button" className="emulador-menu-btn" onClick={closeRom}>
-                <X size={15} /> Fechar ROM
-              </button>
-            </section>
-          )}
-          <section>
-            <h5><Gamepad2 size={14} /> Controles (teclado)</h5>
-            <p className="emulador-menu-note">Toque numa ação e aperte a tecla nova. Salvo neste aparelho, por sistema; vale ao (re)abrir a ROM. Controle USB/Bluetooth e toque na tela são do próprio emulador (botão de controle na barra dele).</p>
-            <ul className="emulador-controls-list">
-              {CONTROL_ACTIONS.map(action => (
-                <li key={action.slot}>
-                  <span>{action.label}</span>
-                  <button type="button" className={remapping === action.slot ? 'emulador-key listening' : 'emulador-key'}
-                    aria-label={`Remapear ${action.label}, tecla atual ${controls[action.slot]}`}
-                    onClick={() => setRemapping(action.slot)}>
-                    {remapping === action.slot ? 'aperte uma tecla…' : controls[action.slot]}
+            <ul className="emu-panel-list">
+              {(library?.roms ?? []).map(entry => (
+                <li key={entry.path}>
+                  <button type="button" className="emu-panel-game" disabled={loadingFile !== '' || !system.playable}
+                    onClick={() => void playFromLibrary(entry)}>
+                    {loadingFile === entry.path
+                      ? <LoaderCircle size={15} className="emulador-spin" /> : <Play size={15} />}
+                    <span>{displayNameOf(entry.name)}</span>
+                    <small>{formatBytes(entry.size)}</small>
                   </button>
+                  {favButton(favoriteKeyForLibrary(entry.path), displayNameOf(entry.name))}
                 </li>
               ))}
             </ul>
-            <button type="button" className="emulador-menu-btn" onClick={resetControls}>
-              <RotateCcw size={15} /> Restaurar padrão
+            {library && library.saves.length > 0 && (
+              <>
+                <h5>SAVES da pasta</h5>
+                <ul className="emu-panel-list">
+                  {library.saves.map(entry => (
+                    <li key={entry.path}>
+                      <button type="button" className="emu-panel-game" disabled={loadingFile !== ''}
+                        onClick={() => void downloadSave(entry)}>
+                        {loadingFile === entry.path
+                          ? <LoaderCircle size={15} className="emulador-spin" /> : <Download size={15} />}
+                        <span>{entry.name}</span>
+                        <small>{formatBytes(entry.size)}</small>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </>
+        )}
+      </>
+    );
+    if (panel === 'bios') return (
+      <>
+        {isAdmin ? (
+          <>
+            <p className="emu-panel-note">
+              <Cpu size={15} /> Automática da pasta <code>{libraryFolder(system, 'BIOS')}</code>:
+              ao abrir um jogo, a BIOS entra junto, sem você escolher nada.
+            </p>
+            {autoBios
+              ? <p className="emu-bios-status">Na pasta: <b>{autoBios.name}</b> ({formatBytes(autoBios.size)}){bios?.auto ? ' · em uso agora' : ''}</p>
+              : <p className="emu-bios-status">Nenhuma BIOS na pasta ainda{system.bios.level === 'nenhuma' ? ' — este sistema nem pede' : ''}.</p>}
+            {library && library.bios.length > 1 && (
+              <p className="emu-panel-note">Também na pasta: {library.bios.filter(b => b !== autoBios).map(b => b.name).join(', ')}.</p>
+            )}
+          </>
+        ) : (
+          <>
+            <p className="emu-panel-note">
+              <Cpu size={15} /> {system.bios.level === 'nenhuma'
+                ? 'Este sistema não pede BIOS.'
+                : 'Se o jogo pedir BIOS, escolha a sua do aparelho — fica só nele, sem upload.'}
+            </p>
+            {bios && <p className="emu-bios-status">Em uso: <b>{bios.name}</b></p>}
+            <button type="button" className="primary emu-panel-main" onClick={() => biosRef.current?.click()}>
+              <FolderOpen size={17} /> {bios ? 'Trocar BIOS do aparelho' : 'Escolher BIOS do aparelho'}
             </button>
-          </section>
-          <section>
-            <h5>Exigências</h5>
-            <p className="emulador-menu-note"><b>{system.bios.label}.</b> {system.performance} {system.device}</p>
-          </section>
+          </>
+        )}
+      </>
+    );
+    if (panel === 'favoritos') {
+      const favGames = (library?.roms ?? []).filter(e => favorites.includes(favoriteKeyForLibrary(e.path)));
+      const favLocal = favorites.filter(k => k.startsWith('local:'));
+      return (
+        <>
+          <p className="emu-panel-note">Favoritos salvos neste aparelho, por sistema.</p>
+          <button type="button" className={onlyFavorites ? 'emu-chip active' : 'emu-chip'}
+            aria-pressed={onlyFavorites} onClick={() => setOnlyFavorites(v => !v)}>
+            <Heart size={14} /> {onlyFavorites ? 'Mostrando só favoritos' : 'Filtrar só favoritos'}
+          </button>
+          {favGames.length === 0 && favLocal.length === 0 && (
+            <p className="emu-panel-note">Nenhum favorito ainda — toque no coração de um jogo.</p>
+          )}
+          <ul className="emu-panel-list">
+            {favGames.map(entry => (
+              <li key={entry.path}>
+                <button type="button" className="emu-panel-game" disabled={loadingFile !== '' || !system.playable}
+                  onClick={() => void playFromLibrary(entry)}>
+                  {loadingFile === entry.path
+                    ? <LoaderCircle size={15} className="emulador-spin" /> : <Play size={15} />}
+                  <span>{displayNameOf(entry.name)}</span>
+                </button>
+                {favButton(favoriteKeyForLibrary(entry.path), displayNameOf(entry.name))}
+              </li>
+            ))}
+            {favLocal.map(key => (
+              <li key={key}>
+                <span className="emu-panel-game static"><span>{key.slice(6)}</span><small>do aparelho</small></span>
+                {favButton(key, key.slice(6))}
+              </li>
+            ))}
+          </ul>
+          {favLocal.length > 0 && (
+            <p className="emu-panel-note">Favorito do aparelho guarda só o nome: pra jogar, coloque o arquivo de novo em ROMS.</p>
+          )}
+        </>
+      );
+    }
+    if (panel === 'controles') return (
+      <>
+        <h5>Teclado</h5>
+        <p className="emu-panel-note">Toque numa ação e aperte a tecla nova. Salvo neste aparelho; vale ao (re)abrir o jogo.</p>
+        <ul className="emulador-controls-list">
+          {CONTROL_ACTIONS.map(action => (
+            <li key={action.slot}>
+              <span>{action.label}</span>
+              <button type="button" className={remapping === action.slot ? 'emulador-key listening' : 'emulador-key'}
+                aria-label={`Remapear tecla de ${action.label}, atual ${controls[action.slot]}`}
+                onClick={() => { setRemappingPad(null); setRemapping(action.slot); }}>
+                {remapping === action.slot ? 'aperte uma tecla…' : controls[action.slot]}
+              </button>
+            </li>
+          ))}
+        </ul>
+        <h5>Controle USB / Bluetooth</h5>
+        {padInfo ? (
+          <>
+            <p className="emu-bios-status">Conectado: <b>{padInfo.id.slice(0, 48)}</b></p>
+            <p className="emu-panel-note">
+              Teste ao vivo — apertados agora:{' '}
+              {padInfo.pressed.length ? padInfo.pressed.map(i => gamepadButtonName(i)).join(', ') : 'nenhum'}
+              {padInfo.axes.some(a => Math.abs(a) > 0.35)
+                ? ' · analógico: ' + padInfo.axes.map(a => a.toFixed(1)).join(' / ') : ''}
+            </p>
+            {padInfo.mapping !== 'standard' && (
+              <p className="emu-panel-note">Este controle não usa o mapeamento padrão do navegador ({padInfo.mapping}): os botões podem não bater no core.</p>
+            )}
+          </>
+        ) : (
+          <p className="emu-panel-note">Nenhum controle detectado. Conecte por USB ou Bluetooth e aperte qualquer botão dele.</p>
+        )}
+        <p className="emu-panel-note">Toque numa ação e aperte o botão do controle. Salvo neste aparelho; vale ao (re)abrir o jogo.</p>
+        <ul className="emulador-controls-list">
+          {CONTROL_ACTIONS.map(action => (
+            <li key={action.slot}>
+              <span>{action.label}</span>
+              <button type="button" className={remappingPad === action.slot ? 'emulador-key listening' : 'emulador-key'}
+                aria-label={`Remapear botão do controle de ${action.label}, atual ${gamepadControls[action.slot]}`}
+                onClick={() => { setRemapping(null); setRemappingPad(remappingPad === action.slot ? null : action.slot); }}>
+                {remappingPad === action.slot ? 'aperte um botão…' : gamepadControls[action.slot]}
+              </button>
+            </li>
+          ))}
+        </ul>
+        <button type="button" className="emu-chip" onClick={resetControls}>
+          <RotateCcw size={14} /> Restaurar padrão
+        </button>
+      </>
+    );
+    return null;
+  };
+
+  const libraryView = () => {
+    if (!system.playable) {
+      return (
+        <div className="emu-clean-empty">
+          <TriangleAlert size={36} />
+          <h3>{system.name}</h3>
+          <p>{system.unavailableNote}</p>
         </div>
-      )}
-    </aside>
-  );
+      );
+    }
+    if (!isAdmin) {
+      return (
+        <div className="emu-clean-empty">
+          <Library size={40} />
+          <h3>{system.name}</h3>
+          <p>Traga seu jogo: coloque a ROM do seu aparelho e jogue aqui mesmo.</p>
+          <button type="button" className="primary emulador-pick" onClick={() => fileRef.current?.click()}>
+            <FolderOpen size={18} /> Colocar jogo ({extensionsLabel(system)})
+          </button>
+          {favorites.length > 0 && (
+            <p className="emu-panel-note">{favorites.length} favorito(s) neste aparelho — veja no botão FAVORITOS.</p>
+          )}
+        </div>
+      );
+    }
+    if (libraryError) return <div className="emu-clean-empty"><p className="emulador-error" role="alert">{libraryError}</p></div>;
+    if (!library) return <div className="emu-clean-empty"><LoaderCircle size={32} className="emulador-spin" /><p>Carregando sua biblioteca…</p></div>;
+    if (library.roms.length === 0) {
+      return (
+        <div className="emu-clean-empty">
+          <Library size={40} />
+          <h3>Sua biblioteca está vazia</h3>
+          <p>Suba os jogos em <code>{libraryFolder(system, 'ROMS')}</code> no bucket <code>markys-arena-roms</code> — ou coloque um do aparelho em ROMS.</p>
+        </div>
+      );
+    }
+    if (games.length === 0) {
+      return (
+        <div className="emu-clean-empty">
+          <Search size={36} />
+          <h3>Nenhum jogo encontrado</h3>
+          <p>{onlyFavorites ? 'Nenhum favorito bate com a busca.' : 'Tente outro nome na pesquisa.'}</p>
+        </div>
+      );
+    }
+    if (view === 'grade') {
+      return (
+        <ul className="emu-grid">
+          {games.map((entry, i) => (
+            <li key={entry.path} className={i === selected ? 'emu-grid-card selected' : 'emu-grid-card'}>
+              <button type="button" className="emu-grid-cover" aria-label={'Selecionar ' + displayNameOf(entry.name)}
+                onClick={() => setSelected(i)} onDoubleClick={() => void playFromLibrary(entry)}>
+                {coverOf(entry)}
+              </button>
+              {favButton(favoriteKeyForLibrary(entry.path), displayNameOf(entry.name))}
+              <span className="emu-grid-name">{displayNameOf(entry.name)}</span>
+              <button type="button" className="emu-play-btn" disabled={loadingFile !== ''}
+                onClick={() => void playFromLibrary(entry)}>
+                {loadingFile === entry.path ? <LoaderCircle size={15} className="emulador-spin" /> : <Play size={15} />} Jogar
+              </button>
+            </li>
+          ))}
+        </ul>
+      );
+    }
+    if (view === 'lista') {
+      return (
+        <ul className="emu-list">
+          {games.map((entry, i) => (
+            <li key={entry.path} className={i === selected ? 'selected' : ''}>
+              <button type="button" className="emu-list-main" onClick={() => setSelected(i)}
+                onDoubleClick={() => void playFromLibrary(entry)}>
+                <span className="emu-list-cover">{coverOf(entry)}</span>
+                <span className="emu-list-name">{displayNameOf(entry.name)}</span>
+                <small>{formatBytes(entry.size)}{entry.legacy ? ' · legado' : ''}</small>
+              </button>
+              {favButton(favoriteKeyForLibrary(entry.path), displayNameOf(entry.name))}
+              <button type="button" className="emu-play-btn" disabled={loadingFile !== ''}
+                onClick={() => void playFromLibrary(entry)}>
+                {loadingFile === entry.path ? <LoaderCircle size={15} className="emulador-spin" /> : <Play size={15} />} Jogar
+              </button>
+            </li>
+          ))}
+        </ul>
+      );
+    }
+    // Carrossel: selecionado grande no centro, vizinhos inclinados dos lados.
+    const sel = Math.min(selected, games.length - 1);
+    return (
+      <div className="emu-carousel-wrap">
+        <div className="emu-carousel" role="listbox" aria-label={`Jogos de ${system.shortName}`}
+          tabIndex={0}
+          onKeyDown={e => {
+            if (e.key === 'ArrowLeft') setSelected(s => Math.max(0, s - 1));
+            if (e.key === 'ArrowRight') setSelected(s => Math.min(games.length - 1, s + 1));
+            if (e.key === 'Enter' && selectedGame) void playFromLibrary(selectedGame);
+          }}>
+          {games.map((entry, i) => {
+            const offset = i - sel;
+            if (Math.abs(offset) > 4) return null;
+            return (
+              <button key={entry.path} type="button" role="option" aria-selected={offset === 0}
+                aria-label={displayNameOf(entry.name)}
+                className={offset === 0 ? 'emu-carousel-card selected' : 'emu-carousel-card'}
+                style={{
+                  transform: `translateX(${offset * 62}%) translateZ(${-Math.abs(offset) * 130}px) rotateY(${-offset * 34}deg)`,
+                  zIndex: 10 - Math.abs(offset),
+                  opacity: 1 - Math.abs(offset) * 0.22,
+                }}
+                onClick={() => (offset === 0 ? void playFromLibrary(entry) : setSelected(i))}>
+                {coverOf(entry, offset === 0)}
+              </button>
+            );
+          })}
+        </div>
+        <div className="emu-carousel-nav">
+          <button type="button" className="hud-btn" aria-label="Jogo anterior" disabled={sel === 0}
+            onClick={() => setSelected(s => Math.max(0, s - 1))}><ChevronLeft size={18} /></button>
+          <span>{sel + 1} / {games.length}</span>
+          <button type="button" className="hud-btn" aria-label="Próximo jogo" disabled={sel >= games.length - 1}
+            onClick={() => setSelected(s => Math.min(games.length - 1, s + 1))}><ChevronRight size={18} /></button>
+        </div>
+        {selectedGame && (
+          <div className="emu-selected-info">
+            <h3>{displayNameOf(selectedGame.name)}</h3>
+            <p>{system.shortName} · {formatBytes(selectedGame.size)}{selectedGame.legacy ? ' · legado' : ''}</p>
+            <div className="emu-selected-actions">
+              <button type="button" className="primary emulador-pick" disabled={loadingFile !== ''}
+                onClick={() => void playFromLibrary(selectedGame)}>
+                {loadingFile === selectedGame.path
+                  ? <LoaderCircle size={17} className="emulador-spin" /> : <Play size={17} />}
+                Jogar
+              </button>
+              {favButton(favoriteKeyForLibrary(selectedGame.path), displayNameOf(selectedGame.name))}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  };
 
   return (
     <div className="game-screen emulador-screen">
@@ -323,7 +665,8 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
             <button type="button" className="hud-btn" onClick={fullscreen} aria-label="Tela cheia" title="Tela cheia">
               <Maximize size={17} />
             </button>
-            <button type="button" className="hud-btn" onClick={closeRom} aria-label="Fechar ROM" title="Fechar ROM">
+            {favButton(rom.favKey, displayNameOf(rom.fileName))}
+            <button type="button" className="hud-btn" onClick={closeRom} aria-label="Fechar jogo" title="Fechar jogo">
               <X size={17} />
             </button>
           </>
@@ -331,150 +674,86 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
       </GameHud>
 
       <input ref={fileRef} type="file" hidden
-        aria-label={`Escolher ROM de ${system.shortName} do seu aparelho`}
-        onChange={e => pickFile(e.target.files?.[0])} />
+        aria-label={`Colocar jogo de ${system.shortName} do seu aparelho`}
+        onChange={e => { pickFile(e.target.files?.[0]); e.target.value = ''; }} />
       <input ref={biosRef} type="file" hidden
         aria-label="Escolher BIOS do seu aparelho"
-        onChange={e => pickBios(e.target.files?.[0])} />
+        onChange={e => { pickBios(e.target.files?.[0]); e.target.value = ''; }} />
 
-      <div className="emulador-layout">
-        {sideMenu}
-        <div className="emulador-main">
+      {!rom && (
+        <header className="emu-toolbar">
+          <b className="emu-toolbar-title"><Library size={17} /> {system.name}</b>
+          <div className="emu-view-switch" role="group" aria-label="Visão da biblioteca">
+            <button type="button" className={view === 'grade' ? 'active' : ''} aria-pressed={view === 'grade'}
+              onClick={() => setView('grade')}><LayoutGrid size={15} /> Grade</button>
+            <button type="button" className={view === 'carrossel' ? 'active' : ''} aria-pressed={view === 'carrossel'}
+              onClick={() => setView('carrossel')}><Library size={15} /> Carrossel</button>
+            <button type="button" className={view === 'lista' ? 'active' : ''} aria-pressed={view === 'lista'}
+              onClick={() => setView('lista')}><List size={15} /> Lista</button>
+          </div>
+          <label className="emu-search">
+            <Search size={16} />
+            <input type="search" value={query} placeholder="Pesquisar jogo pelo nome"
+              aria-label="Pesquisar jogo pelo nome"
+              onChange={e => setQuery(e.target.value)} />
+          </label>
+          <button type="button" className={onlyFavorites ? 'emu-chip active' : 'emu-chip'}
+            aria-pressed={onlyFavorites} onClick={() => setOnlyFavorites(v => !v)}>
+            <Heart size={14} fill={onlyFavorites ? '#1a1405' : 'none'} /> Favoritos
+          </button>
+        </header>
+      )}
+
+      <div className="emu-layout">
+        <nav className="emu-rail" aria-label={`Menu do emulador ${system.shortName}`}>
+          {railButton('roms', <FolderOpen size={19} />, 'ROMS')}
+          {railButton('bios', <Cpu size={19} />, 'BIOS')}
+          {railButton('controles', <Gamepad2 size={19} />, 'CONTROLES')}
+          {railButton('favoritos', <Heart size={19} />, 'FAVORITOS')}
+          {rom && (
+            <>
+              <span className="emu-rail-sep" aria-hidden="true" />
+              <button type="button" className="emu-rail-btn" onClick={fullscreen}>
+                <Maximize size={19} /><span>TELA CHEIA</span>
+              </button>
+              <button type="button" className="emu-rail-btn" onClick={() => stateAction('arena-emulador-save')}>
+                <Save size={19} /><span>SALVAR</span>
+              </button>
+              <button type="button" className="emu-rail-btn" onClick={() => stateAction('arena-emulador-load')}>
+                <RotateCcw size={19} /><span>CARREGAR</span>
+              </button>
+              <button type="button" className="emu-rail-btn" onClick={closeRom}>
+                <X size={19} /><span>FECHAR</span>
+              </button>
+            </>
+          )}
+        </nav>
+
+        {panel && (
+          <aside className="emu-panel" aria-label={'Painel ' + panel}>
+            <div className="emu-panel-head">
+              <b>{panel === 'roms' ? 'ROMS' : panel === 'bios' ? 'BIOS' : panel === 'controles' ? 'CONTROLES' : 'FAVORITOS'}</b>
+              <button type="button" className="hud-btn" aria-label="Fechar painel" onClick={() => setPanel(null)}>
+                <X size={16} />
+              </button>
+            </div>
+            <div className="emu-panel-body">{panelBody()}</div>
+          </aside>
+        )}
+
+        <main className="emu-main">
           {notice && <p className="emulador-notice" role="status">{notice}</p>}
           {warning && <p className="emulador-notice" role="status">{warning}</p>}
-          {!rom && (
-            <div className="emulador-empty">
-              <h3>{system.name}</h3>
-              <p>{system.subtitle}. Traga sua ROM: escolha o arquivo do seu aparelho e jogue aqui mesmo, sem limitador de formato/tamanho.</p>
-              <p className="emulador-privacy">
-                <ShieldCheck size={16} /> A ROM roda 100% no seu navegador.
-                {isAdmin
-                  ? ' A pasta abaixo é exclusiva sua — jogador nenhum vê ou baixa dela.'
-                  : ' Nada é enviado nem hospedado pela Arena pra você — traga a sua ROM.'}
-              </p>
-              {requirements}
-              {!system.playable && (
-                <p className="emulador-error" role="alert">
-                  <TriangleAlert size={16} /> {system.unavailableNote}
-                </p>
-              )}
-              {system.playable && (
-                <div className="emulador-actions">
-                  <button type="button" className="primary emulador-pick" onClick={() => fileRef.current?.click()}>
-                    <FolderOpen size={18} /> Escolher ROM (recomendado: {extensionsLabel(system)})
-                  </button>
-                  <button type="button" className="secondary emulador-pick" onClick={() => biosRef.current?.click()}>
-                    <FolderOpen size={18} /> {bios ? `BIOS: ${bios.name}` : 'BIOS (opcional)'}
-                  </button>
-                </div>
-              )}
-              {error && <p className="emulador-error" role="alert">{error}</p>}
-
-              {isAdmin && (
-                <section className="emulador-library" aria-label="Minha pasta exclusiva pessoal">
-                  <h4><Library size={17} /> Minha pasta exclusiva — {system.shortName}</h4>
-                  <p>Só você vê: <code>{libraryFolder(system, 'ROMS')}</code> <code>{libraryFolder(system, 'BIOS')}</code>{' '}
-                    <code>{libraryFolder(system, 'SAVES')}</code> <code>{libraryFolder(system, 'COVERS')}</code> no bucket{' '}
-                    <code>markys-arena-roms</code>, sem limitador — suba as pastas inteiras pelo Cloudflare.
-                    Arquivo antigo {system.id === 'arcade' ? 'na raiz ou em arcade/' : 'nos nomes antigos de pasta'} continua aparecendo.
-                    Capa em COVERS com o mesmo nome da ROM aparece no card dela.</p>
-                  {libraryError && <p className="emulador-error" role="alert">{libraryError}</p>}
-                  {!library && !libraryError && <p>Carregando sua pasta…</p>}
-                  {libraryEmpty && (
-                    <p>Pasta vazia ainda. Suba pelo painel da Cloudflare → R2 → <code>markys-arena-roms</code> →{' '}
-                      <code>{system.folder}/ROMS</code> (e BIOS/SAVES/COVERS) — passo a passo em <code>docs/emulador.md</code>.</p>
-                  )}
-                  {library && library.roms.length > 0 && (
-                    <>
-                      <h5>ROMS ({library.roms.length})</h5>
-                      <ul className="emulador-rom-grid">
-                        {library.roms.map(entry => (
-                          <li key={entry.path} className="emulador-rom-card">
-                            {coverUrls[entry.path]
-                              ? <img src={coverUrls[entry.path]} alt={`Capa de ${entry.name}`} />
-                              : <span className="emulador-rom-nocover" aria-hidden="true">{system.shortName}</span>}
-                            <span className="emulador-library-name" title={entry.name}>{entry.name}</span>
-                            <span className="emulador-library-size">{formatBytes(entry.size)}{entry.legacy ? ' · legado' : ''}</span>
-                            <button type="button" className="hud-btn"
-                              disabled={loadingFile !== '' || !system.playable}
-                              title={system.playable ? 'Jogar ' + entry.name : 'Sem core disponível ainda'}
-                              onClick={() => playFromLibrary(entry)}>
-                              {loadingFile === entry.path
-                                ? <LoaderCircle size={16} className="emulador-spin" />
-                                : <Play size={16} />}
-                              Jogar
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    </>
-                  )}
-                  {library && library.bios.length > 0 && (
-                    <>
-                      <h5>BIOS ({library.bios.length})</h5>
-                      <ul className="emulador-library-list">
-                        {library.bios.map(entry => (
-                          <li key={entry.path}>
-                            <span className="emulador-library-name">{entry.name}<small>BIOS</small></span>
-                            <span className="emulador-library-size">{formatBytes(entry.size)}</span>
-                            <button type="button" className="hud-btn" disabled={loadingFile !== ''}
-                              title={'Usar ' + entry.name + ' como BIOS'}
-                              onClick={() => biosFromLibrary(entry)}>
-                              {loadingFile === entry.path
-                                ? <LoaderCircle size={16} className="emulador-spin" />
-                                : <Play size={16} />}
-                              Usar BIOS
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    </>
-                  )}
-                  {library && library.saves.length > 0 && (
-                    <>
-                      <h5>SAVES ({library.saves.length})</h5>
-                      <ul className="emulador-library-list">
-                        {library.saves.map(entry => (
-                          <li key={entry.path}>
-                            <span className="emulador-library-name">{entry.name}<small>SAVE</small></span>
-                            <span className="emulador-library-size">{formatBytes(entry.size)}</span>
-                            <button type="button" className="hud-btn" disabled={loadingFile !== ''}
-                              title={'Baixar ' + entry.name}
-                              onClick={() => downloadSave(entry)}>
-                              {loadingFile === entry.path
-                                ? <LoaderCircle size={16} className="emulador-spin" />
-                                : <Download size={16} />}
-                              Baixar
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    </>
-                  )}
-                  {library && library.covers.length > 0 && (
-                    <p>COVERS: {library.covers.length} capa(s) — mesmo nome base da ROM entra no card dela automaticamente.</p>
-                  )}
-                </section>
-              )}
-
-              <ul className="emulador-tips">
-                {system.cores.length > 1 && (
-                  <li><b>Cores:</b> {system.cores.map(c => `${c.label} — ${c.hint}`).join('; ')}. Troque no menu lateral.</li>
-                )}
-                {system.tips.map(tip => <li key={tip}>{tip}</li>)}
-                <li><b>Salvar:</b> estado salvo e save do jogo ficam neste aparelho, separados por ROM.</li>
-              </ul>
-            </div>
-          )}
-
+          {error && <p className="emulador-error emu-main-error" role="alert">{error}</p>}
+          {!rom && libraryView()}
           {rom && (
             <div className="emulador-stage">
               <div className="emulador-169" ref={stageRef}>
                 {loadError ? (
-                  <div className="emulador-empty">
+                  <div className="emu-clean-empty">
                     <TriangleAlert size={40} />
                     <h3>Não foi possível carregar o emulador</h3>
-                    <p>O carregador do EmulatorJS (CDN oficial) não respondeu, ou o core não abriu esta ROM. Confira conexão, formato e exigências do {system.shortName} e tente de novo — sua ROM continua só no seu aparelho.</p>
+                    <p>O carregador do EmulatorJS (CDN oficial) não respondeu, ou o core não abriu este jogo. Confira conexão e formato e tente de novo.</p>
                     <button type="button" className="primary emulador-pick"
                       onClick={() => { setLoadError(false); setSession(s => s + 1); }}>
                       <RotateCcw size={17} /> Tentar de novo
@@ -494,6 +773,7 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
                       systemId: system.id,
                       biosUrl: bios?.url,
                       controls,
+                      gamepadControls,
                     })}
                     allow="autoplay; fullscreen; gamepad"
                     allowFullScreen
@@ -501,13 +781,11 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
                 )}
               </div>
               <p className="emulador-note">
-                {rom.fileName} · {formatBytes(rom.size)} · {coreLabel}{bios ? ` · BIOS ${bios.name}` : ''} ·
-                rodando no seu aparelho, sem upload. Tela 16:9 sem distorcer o jogo.
+                {displayNameOf(rom.fileName)} · {coreLabel}{bios ? ` · BIOS ${bios.name}${bios.auto ? ' (automática)' : ''}` : ''}
               </p>
-              {error && <p className="emulador-error" role="alert">{error}</p>}
             </div>
           )}
-        </div>
+        </main>
       </div>
     </div>
   );
