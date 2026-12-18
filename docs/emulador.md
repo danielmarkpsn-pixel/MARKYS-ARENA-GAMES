@@ -104,13 +104,13 @@ painel. Jogadores comuns nunca enxergam essa lista.
 
 Um card por sistema definido por dan, mesmo desenho do Arcade: ROM local do
 jogador (blob, sem upload), pasta exclusiva pessoal só-admin por sistema
-e **exigências visíveis na tela e nos Detalhes** (BIOS, formatos, tamanho,
+e **exigências só nos Detalhes do catálogo** (BIOS, formatos, tamanho,
 peso/performance, aparelho recomendado e controles — fonte única em
 `src/games/emuladorConfig.ts`, `EMULATOR_SYSTEMS`).
 
 | Sistema | Core EmulatorJS | Formatos recomendados | BIOS | Peso |
 |---|---|---|---|---|---|
-| PlayStation (PS1) | `psx` | .zip .iso .bin .cue .chd .pbp | Recomendada (ex.: `scph5501.bin`); core tem BIOS interna, alguns jogos só abrem/rodam bem com a real. Botão "BIOS (opcional)" local, sem upload | Pesado; PC/celular forte |
+| PlayStation (PS1) | `psx` | .zip .iso .bin .cue .chd .pbp | Recomendada (ex.: `scph5501.bin`); core tem BIOS interna, alguns jogos só abrem/rodam bem com a real. BIOS da pasta carrega automática; ROM local pode escolher BIOS local, sem upload | Pesado; PC/celular forte |
 | Super Nintendo | `snes` | .zip .smc .sfc | Nenhuma | Leve |
 | Mega Drive | `segaMD` | .zip .md .gen .smd .bin | Nenhuma | Leve |
 | Nintendo 64 | `n64` | .zip .n64 .z64 .v64 | Nenhuma | Pesado; PC recomendado |
@@ -121,8 +121,7 @@ peso/performance, aparelho recomendado e controles — fonte única em
 
 - **Dreamcast ainda não joga**: conferido em 2026-12-17, o CDN oficial do
   EmulatorJS (stable, `data/cores/`) não tem core de Dreamcast/Flycast.
-  O card/tela existem com as exigências e o motivo declarados, sem fingir
-  que joga; quando o EmulatorJS publicar o core, basta marcar
+  O card existe e a tela declara o motivo, sem fingir que joga; quando o EmulatorJS publicar o core, basta marcar
   `playable: true` no sistema.
 - **PS1 .bin + .cue** são um par: sozinho o `.cue` não tem o jogo e o `.bin`
   pode abrir sem áudio. Preferir arquivo único (.iso/.chd/.pbp) ou .zip com
@@ -158,8 +157,10 @@ DREAMCAST/ROMS/       DREAMCAST/BIOS/       DREAMCAST/SAVES/       DREAMCAST/COV
 - **ROMS**: qualquer arquivo, qualquer tamanho. Nome do set importa no
   Arcade (`mslug.zip`); nos retrô, o nome que quiser.
 - **BIOS**: `neogeo.zip` (Arcade/Neo Geo), `scph1001-us.bin`/`scph5501.bin` etc. (PS1),
-  `dc_boot.bin` + `dc_flash.bin` (Dreamcast, quando houver core). Na tela,
-  botão "Usar BIOS" aplica como BIOS do emulador.
+  `dc_boot.bin` + `dc_flash.bin` (Dreamcast, quando houver core). Carrega
+  **automática** ao abrir um jogo (prefere nome reconhecido do sistema);
+  sem botão manual e sem botão de remover. Jogador comum com ROM local
+  pode escolher a BIOS do aparelho no botão BIOS.
 - **SAVES**: listados na tela do admin, com botão Baixar.
 - **COVERS**: imagem (`.png .jpg .jpeg .webp .gif .avif`) com o **mesmo nome
   base da ROM** — ex.: `ROMS/mslug.zip` + `COVERS/mslug.png` — aparece no
@@ -181,20 +182,46 @@ DREAMCAST/ROMS/       DREAMCAST/BIOS/       DREAMCAST/SAVES/       DREAMCAST/COV
   seguem valendo. Jogador comum = 403, deslogado = 401, traversal/fora da
   estrutura = 404. Validação só de segurança, sem limitador.
 
-## Tela 16:9, menu lateral e controles
+## Tela de biblioteca limpa (referência DuckStation Library)
 
-- Player em palco **16:9 responsivo** com moldura preto/dourado da casa;
-  jogo 4:3 **não distorce** (o EmulatorJS mantém a proporção, laterais na
-  moldura). Tela cheia pelo menu lateral ou topo.
-- **Menu lateral** em cada emulador: core (quando há mais de um), escolher/
-  trocar ROM, selecionar/remover BIOS, tela cheia, salvar/carregar estado,
-  fechar ROM, exigências do sistema.
-- **Controles remapeáveis**: teclado por ação (direções, A/B/X/Y, L/R/L2/R2,
-  Select, Start), salvo no aparelho por sistema
-  (`localStorage arena-emulador-controles-<sistema>`) e aplicado via
-  `EJS_defaultControls` ao (re)abrir a ROM. Gamepad USB/Bluetooth e botões
-  de toque são do próprio EmulatorJS (botão de controle na barra dele).
-- Salvar/carregar estado do menu lateral aciona o botão correspondente da
-  barra do EmulatorJS; se não encontrar, a tela avisa pra usar a barra dele.
+Ordem de dan em 2026-12-17, com foto de referência
+(`LAYOUT_DOS_JOGOS.png`, DuckStation Library em carrossel): tela principal
+limpa, sem poluição — exigências fora da tela e do menu, só nos Detalhes
+do catálogo.
+
+- **Cabeçalho**: nome do sistema, visões **Grade / Carrossel / Lista**,
+  **pesquisa por nome do jogo** (ignora acento/caixa) e filtro Favoritos.
+- **Carrossel** (padrão): jogo selecionado grande no centro com capa de
+  COVERS (sem capa, iniciais douradas), vizinhos inclinados dos lados,
+  nome/tamanho embaixo, Jogar + coração. Setas do teclado e Enter também
+  navegam/abrem. Grade e Lista mostram os mesmos jogos com capa, coração
+  e Jogar.
+- **Botões laterais** (trilho esquerdo) em menu selecionável, painel
+  abrindo à direita do trilho:
+  - **ROMS**: colocar jogo do aparelho (sem limitador), core quando há
+    mais de um, lista da pasta privada (admin) e SAVES pra baixar.
+  - **BIOS**: admin vê a BIOS da pasta, que carrega **automática** ao
+    abrir o jogo; jogador comum escolhe a BIOS local opcional. Sem botão
+    de remover BIOS.
+  - **CONTROLES**: configuração à direita — teclado remapeável e controle
+    **USB/Bluetooth** via Gamepad API, com teste ao vivo (botões
+    apertados/analógico) e remapeamento apertando o botão físico.
+  - **FAVORITOS**: favoritar jogos do emulador (coração no card/carrossel/
+    lista e no jogo aberto), filtro de favoritos e lista. Salvos **neste
+    aparelho** (`localStorage arena-emulador-favoritos-<sistema>`), por
+    sistema; favorito de ROM local guarda só o nome.
+  - Com jogo aberto, o trilho ganha tela cheia, salvar/carregar estado e
+    fechar.
+- **Player 16:9** com moldura preto/dourado; jogo 4:3 não distorce.
+- **Controles salvos no aparelho**, por sistema
+  (`arena-emulador-controles-<sistema>` teclado,
+  `arena-emulador-gamepad-<sistema>` controle), aplicados via
+  `EJS_defaultControls` ao (re)abrir o jogo — remapear não muda a partida
+  em andamento. Limite: o EmulatorJS entende nomes padrão de botão
+  (BUTTON_1, DPAD_UP...); controle fora do mapeamento "standard" do
+  navegador pode não bater no core, e a tela avisa. Analógico segue o
+  padrão do core (sem remapeamento de eixo nesta versão).
+- Salvar/carregar estado aciona o botão correspondente da barra do
+  EmulatorJS; se não encontrar, a tela avisa pra usar a barra dele.
   Estados/saves ficam no aparelho (IndexedDB), separados por ROM — a pasta
   SAVES do bucket é arquivo guardado/baixável, não sincroniza sozinha.
