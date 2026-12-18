@@ -119,7 +119,7 @@ test('HTML retrô: core do sistema, BIOS só File local, caminho recusado', () =
   });
   assert.ok(html.includes('EJS_core = "psx"'));
   assert.ok(html.includes('EJS_gameUrl = URL.createObjectURL(new Blob([e.data.gameData]))'));
-  assert.ok(html.includes('EJS_externalFiles = arenaBios'), 'BIOS via externalFiles com nome exato (File/blob em biosUrl quebra)');
+  assert.ok(html.includes('EJS_externalFiles = arenaExternal'), 'BIOS via externalFiles com nome exato (File/blob em biosUrl quebra)');
   assert.ok(html.includes('"/scph5501.bin"'));
   assert.throws(() => buildEmulatorHtml({
     gameFileName: 'jogo.iso', gameName: 'jogo', gameId: 1, core: 'psx', systemId: 'psx',

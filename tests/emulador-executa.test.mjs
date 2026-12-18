@@ -10,7 +10,7 @@ import { handleAuth } from '../worker/auth.js';
 import { handleEmulador, parseLibraryPath } from '../worker/emulador.js';
 import {
   EMULATOR_FILE_MESSAGE, EMULATOR_READY_MESSAGE, buildEmulatorHtml,
-  checkRomFile, coreForFile, displayNameOf, favoriteKeyForLibrary,
+  checkRomFile, coreForFile, displayNameOf, favoriteKeyForLibrary, parentSetFor,
   isSaveFileName, pickAutoBios, sanitizeFavorites, systemById,
 } from '../src/games/emuladorConfig.ts';
 
@@ -309,9 +309,31 @@ test('causa raiz: File quebra o EmulatorJS; blob+gameName com extensão e BIOS e
     core: 'arcade', systemId: 'arcade', biosFileName: 'neogeo.zip',
   });
   assert.ok(html.includes('EJS_gameName = "mslug.zip"'));
-  assert.ok(html.includes('EJS_externalFiles = arenaBios'));
+  assert.ok(html.includes('EJS_externalFiles = arenaExternal'));
   assert.ok(html.includes('"/neogeo.zip"'), 'BIOS escrita no caminho exato do FS');
   assert.ok(!html.includes('EJS_biosUrl'), 'biosUrl com File/blob nunca mais');
   assert.ok(html.includes('arena-emulador-etapa'), 'diagnóstico por etapa');
   assert.ok(html.includes('nao-iniciou'), 'timeout vira erro visível, não tela preta');
+});
+
+test('clone split kf2k2mp2: pai kof2002.zip ao lado da ROM e da BIOS no FS', () => {
+  // Vídeo de dan: kf2k2mp2 (2,3 MB, clone split de kof2002) caía no
+  // Main Menu do RetroArch — conteúdo entregue, core recusava sem pai.
+  assert.equal(parentSetFor('kf2k2mp2.zip'), 'kof2002');
+  assert.equal(parentSetFor('KF2K2MP2.ZIP'), 'kof2002');
+  assert.equal(parentSetFor('kof2002.zip'), null);
+  assert.equal(parentSetFor('mslug.zip'), null);
+  const html = buildEmulatorHtml({
+    gameFileName: 'kf2k2mp2.zip', gameName: 'kf2k2mp2', gameId: 2,
+    core: 'mame2003_plus', systemId: 'arcade',
+    biosFileName: 'neogeo.zip', parentFileName: 'kof2002.zip',
+  });
+  assert.ok(html.includes('EJS_gameName = "kf2k2mp2.zip"'), 'ROM com nome do set');
+  assert.ok(html.includes('"/neogeo.zip"'), 'BIOS na raiz do FS');
+  assert.ok(html.includes('"/kof2002.zip"'), 'pai zip inteiro na raiz, ao lado da ROM');
+  assert.ok(html.includes('e.data.parentData'), 'pai vem da biblioteca via postMessage');
+  assert.ok(!html.includes('EJS_gameParentUrl'), 'gameParentUrl descompacta e espalha o pai');
+  const tela = readFileSync(new URL('../src/games/Emulador.tsx', import.meta.url), 'utf8');
+  assert.ok(tela.includes('parentSetFor(fileName)'), 'tela busca o pai automático');
+  assert.ok(tela.includes('precisa da ROM pai'), 'sem pai na pasta, aviso honesto');
 });
