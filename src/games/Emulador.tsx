@@ -688,7 +688,7 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
   };
 
   return (
-    <div className="game-screen emulador-screen">
+    <div className={'game-screen emulador-screen' + (rom ? ' playing' : '')}>
       <GameHud title={system.name} onBack={onBack}>
         {rom && (
           <>

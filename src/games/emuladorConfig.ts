@@ -634,7 +634,9 @@ export function coreDefaultOptions(core: string): Record<string, string> {
   if (core === 'mame2003_plus') return {
     'mame2003-plus_skip_disclaimer': 'enabled',
     'mame2003-plus_skip_warnings': 'enabled',
-    'mame2003-plus_display_mame_menu': 'disabled',
+    // Nome real da opção no core (core_options.c): display_setup, não
+    // display_mame_menu — com o nome errado o menu do MAME abria direto.
+    'mame2003-plus_display_setup': 'disabled',
   };
   return {};
 }
@@ -664,8 +666,13 @@ export function buildEmulatorHtml(opts: {
   return [
     '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
-    '<style>html,body{margin:0;padding:0;background:#000;height:100%;overflow:hidden}',
-    '#game{width:100%;height:100%}</style></head><body>',
+    '<style>html,body{margin:0;padding:0;background:#000;height:100%;overflow:hidden;touch-action:none}',
+    '#game{width:100%;height:100%}',
+    // Nenhum painel de configuração aberto/clicável ao iniciar (celular):
+    // settings e menu de contexto do EmulatorJS ficam fora; configurações
+    // são pelo menu lateral da Arena. Controles de toque continuam.
+    '.ejs_settings_parent,.ejs_context_menu,.ejs_cheat_parent{display:none!important}',
+    '.ejs_start_button{width:96px!important;height:96px!important}</style></head><body>',
     '<div id="game"></div>',
     '<script>',
     'var arenaDiag = ' + diag + ';',
@@ -694,7 +701,7 @@ export function buildEmulatorHtml(opts: {
     'EJS_onGameStart = function () { arenaSetStage("jogando"); };',
     'EJS_ready = function () { arenaSetStage("emulador pronto"); };',
     ...((opts.controls || opts.gamepadControls) ? ['EJS_defaultControls = ' + JSON.stringify(buildDefaultControls(sanitizeControlMapping(opts.controls), sanitizeGamepadMapping(opts.gamepadControls))).replace(/</g, '\\u003c') + ';'] : []),
-    'EJS_Buttons = { playPause:true, restart:true, mute:true, settings:true, fullscreen:true, saveState:true, loadState:true, screenRecord:false, gamepad:true, cheat:false, volume:true, saveSavFiles:true, loadSavFiles:true, quickSave:true, quickLoad:true, screenshot:false, cacheManager:true, exitEmulation:false };',
+    'EJS_Buttons = { playPause:true, restart:true, mute:true, settings:false, fullscreen:true, saveState:true, loadState:true, screenRecord:false, gamepad:false, cheat:false, volume:false, saveSavFiles:false, loadSavFiles:false, quickSave:true, quickLoad:true, screenshot:false, cacheManager:false, exitEmulation:false };',
     'var arenaStarted = false;',
     'var arenaFileTimer = setTimeout(function () { if (!arenaStarted) arenaPost(' + jsString(EMULATOR_ERROR_MESSAGE) + ', "arquivo-nao-chegou"); }, 20000);',
     // Se o jogo não começar em 90s, avisa com a etapa onde parou (core
