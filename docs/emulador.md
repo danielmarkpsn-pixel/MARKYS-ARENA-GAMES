@@ -117,18 +117,19 @@ peso/performance, aparelho recomendado e controles — fonte única em
 | Master System | `segaMS` | .zip .sms | Nenhuma | Muito leve |
 | Game Boy Advance / Color | `gba` / `gb` | .zip .gba .gb .gbc | Nenhuma | Leve |
 | Nintendo (NES) | `nes` | .zip .nes | Nenhuma | Muito leve |
-| Dreamcast | `dreamcast` (flycast) | .zip .cdi .gdi .chd .cue | **Obrigatória** (`dc_boot.bin` + `dc_flash.bin`), quando houver core | Muito pesado — **sem core hoje** |
 
-- **Dreamcast ainda não joga**: conferido em 2026-12-17, o CDN oficial do
-  EmulatorJS (stable, `data/cores/`) não tem core de Dreamcast/Flycast.
-  O card existe e a tela declara o motivo, sem fingir que joga; quando o EmulatorJS publicar o core, basta marcar
-  `playable: true` no sistema.
+- **Dreamcast fora da grade**: dan mandou retirar em 2026-12-18 — sem card,
+  contagem nem letras no catálogo (`inCatalog: false` em
+  `emuladorConfig.ts`; grade = `RETRO_CATALOG_SYSTEMS`, 7 sistemas).
+  Definição, capa e pasta `DREAMCAST` no R2 ficam intactas pra reativar.
+  Motivo de fundo: conferido em 2026-12-17, o CDN oficial do EmulatorJS
+  (stable, `data/cores/`) não tem core de Dreamcast/Flycast.
 - **PS1 .bin + .cue** são um par: sozinho o `.cue` não tem o jogo e o `.bin`
   pode abrir sem áudio. Preferir arquivo único (.iso/.chd/.pbp) ou .zip com
-  o par dentro. Dreamcast `.gdi` idem (aponta pras trilhas).
+  o par dentro.
 - **Game Boy**: `.gba` abre no core GBA e `.gb/.gbc` no GB/Color
   automaticamente; seletor no topo pra trocar.
-- Capas dos 8 sistemas retrô são imagens geradas aprovadas por dan
+- Capas dos 7 sistemas retrô da grade são imagens geradas aprovadas por dan
   (preto/dourado/branco, sem coroa), em `public/capas/emu-<sistema>.webp`
   640×640, servidas por `src/games/covers.tsx` como as demais capas.
 - O Space Attack saiu do Retrô por decisão de dan: card, textos e capa
@@ -156,9 +157,8 @@ DREAMCAST/ROMS/       DREAMCAST/BIOS/       DREAMCAST/SAVES/       DREAMCAST/COV
 
 - **ROMS**: qualquer arquivo, qualquer tamanho. Nome do set importa no
   Arcade (`mslug.zip`); nos retrô, o nome que quiser.
-- **BIOS**: `neogeo.zip` (Arcade/Neo Geo), `scph1001-us.bin`/`scph5501.bin` etc. (PS1),
-  `dc_boot.bin` + `dc_flash.bin` (Dreamcast, quando houver core). Carrega
-  **automática** ao abrir um jogo (prefere nome reconhecido do sistema);
+- **BIOS**: `neogeo.zip` (Arcade/Neo Geo), `scph1001-us.bin`/`scph5501.bin` etc. (PS1).
+  Carrega **automática** ao abrir um jogo (prefere nome reconhecido do sistema);
   sem botão manual e sem botão de remover. Jogador comum com ROM local
   pode escolher a BIOS do aparelho no botão BIOS.
 - **SAVES**: listados na tela do admin, com botão Baixar.

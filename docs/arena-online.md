@@ -88,3 +88,19 @@ Nenhuma migration nova: a tabela `matches` da `0005_online.sql` serve os
 10 jogos (estado JSON por jogo). Revanche reusa a mesma linha — quando
 entrar ranking/pontos, gravar cada rodada numa tabela de resultados
 antes do reset.
+
+## Salas públicas e ranking (2026-12-18)
+
+- Arena Online: criar sala escolhendo o jogo, lista de salas abertas,
+  qualquer jogador logado entra (amigo ou não; bloqueio continua valendo).
+  Sala aberta expira em 30 min; uma sala aberta por dono.
+- Resultado de cada rodada encerrada vai pra `match_results` (revanche não
+  apaga). Pontos provisórios: vitória 100, empate 40, derrota 10.
+  Ranking geral e por jogo, top 50 + posição do jogador. Começa do zero.
+- MARKYS STORE: grade com filtro por tipo/valor/raridade, item com
+  descrição, visualização e comprar. Compra com MARKYS COINS (débito
+  condicional ao saldo, sem duplicar), item pra sempre no inventário
+  (avatar/moldura/tema, equipar). Pacote de coins em R$ ainda sem
+  Asaas: botão honesto, sem fingir compra. Preços provisórios.
+- Migração `0006_salas_ranking_loja.sql` precisa ser aplicada no D1
+  remoto antes do deploy deste passo.
