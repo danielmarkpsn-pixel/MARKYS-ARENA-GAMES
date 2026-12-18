@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Ban, Check, Gamepad2, Search, Share2, Swords, Trophy, UserPlus, Users, X } from 'lucide-react';
+import { Ban, Check, Gamepad2, Search, Swords, UserPlus, Users, X } from 'lucide-react';
 import type { ArenaUser } from './AuthModal';
 import { Avatar } from './Perfil';
-import { isOnlineGame, matchStatusLabel, type MatchSummary } from './online';
+import { matchStatusLabel, type MatchSummary } from './online';
 
 // Amigos e convites. Convite aceito de qualquer clássico cria a sala
 // online entre os dois — os 10 Jogos Clássicos são online.
@@ -64,7 +64,7 @@ type Props = {
   onCounts: (total: number) => void;
 };
 
-export default function Amigos({ user, notify, onPlay, onOpenMatch, onCounts }: Props) {
+export default function Amigos({ notify, onPlay, onOpenMatch, onCounts }: Props) {
   const [data, setData] = useState<AmigosData | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -158,7 +158,6 @@ export default function Amigos({ user, notify, onPlay, onOpenMatch, onCounts }: 
       {data.activeMatches.length > 0 && (
         <section className="perfil-block">
           <h3><Swords size={20} /> Partidas ativas</h3>
-          <p>Partida online entre amigos: volte pra sala quando quiser, ela fica salva aqui.</p>
           {data.activeMatches.map((match) => (
             <div className="amigo-row" key={match.id}>
               <span className="amigo-avatar">
@@ -193,13 +192,10 @@ export default function Amigos({ user, notify, onPlay, onOpenMatch, onCounts }: 
               <div className="amigo-id">
                 <b>{invite.from.nickname}</b>
                 <small>chamou você pra <b>{gameName(invite.gameId)}</b></small>
-                <small className="presence">
-                  Aceitar cria a sala online entre vocês: quem convidou abre a partida.
-                </small>
               </div>
               <div className="amigo-actions">
                 <button className="primary" disabled={busy} onClick={() => void acceptInvite(invite)}>
-                  <Check size={16} /> 'Aceitar e entrar na sala'
+                  <Check size={16} /> Aceitar
                 </button>
                 <button className="secondary" disabled={busy} onClick={() => void act(
                   () => api('/api/amigos/convite/responder', { inviteId: invite.id, accept: false }),
@@ -232,10 +228,8 @@ export default function Amigos({ user, notify, onPlay, onOpenMatch, onCounts }: 
 
       <section className="perfil-block">
         <h3><Users size={20} /> Meus amigos ({data.friends.length})</h3>
-        <p>Online = entrou nos últimos 3 minutos. A lista atualiza sozinha a cada minuto.</p>
-        <p>Os <b>10 Jogos Clássicos</b> são online entre amigos: convide, e se ele aceitar a sala abre entre vocês.</p>
         {data.friends.length === 0 && (
-          <p>Nenhum amigo ainda, {user.nickname}. Busque um jogador pelo apelido aqui embaixo e envie o pedido.</p>
+          <p>Nenhum amigo ainda.</p>
         )}
         {data.friends.map((player) => playerRow(player, <>
           <select
@@ -243,12 +237,12 @@ export default function Amigos({ user, notify, onPlay, onOpenMatch, onCounts }: 
             value={gameByFriend[player.id] ?? 'galaga'}
             onChange={(e) => setGameByFriend({ ...gameByFriend, [player.id]: e.target.value })}>
             {INVITE_GAMES.map((g) => (
-              <option key={g.id} value={g.id}>{g.name}{isOnlineGame(g.id) ? ' (online)' : ''}</option>
+              <option key={g.id} value={g.id}>{g.name}</option>
             ))}
           </select>
           <button className="primary" disabled={busy} onClick={() => void act(
             () => api('/api/amigos/convite', { userId: player.id, gameId: gameByFriend[player.id] ?? 'galaga' }),
-            `Convite enviado pra ${player.nickname}! Se ele aceitar, a sala online abre. Vale por 10 minutos.`)}>
+            `Convite enviado pra ${player.nickname}!`)}>
             <Gamepad2 size={16} /> Convidar
           </button>
           <button className="secondary" disabled={busy} title="Desfazer amizade" onClick={() => void act(
@@ -263,9 +257,8 @@ export default function Amigos({ user, notify, onPlay, onOpenMatch, onCounts }: 
           </button>
         </>))}
         {data.sentInvites.length > 0 && (
-          <p>Convites aguardando resposta: {data.sentInvites.map((i) =>
-            `${i.to?.nickname} (${gameName(i.gameId)}${isOnlineGame(i.gameId) ? ' online' : ''})`).join(', ')}.
-            {' '}Quando for aceito, a sala aparece em partidas ativas e o badge te chama.</p>
+          <p>Convites aguardando: {data.sentInvites.map((i) =>
+            `${i.to?.nickname} (${gameName(i.gameId)})`).join(', ')}</p>
         )}
       </section>
 
@@ -285,15 +278,6 @@ export default function Amigos({ user, notify, onPlay, onOpenMatch, onCounts }: 
           </button>
         </div>
         {results !== null && results.length === 0 && <p>Nenhum jogador com esse apelido.</p>}
-        <p>
-          <button className="secondary" onClick={() => {
-            const url = window.location.href;
-            if (navigator.share) void navigator.share({ title: 'MARKYS ARENA GAMES', text: 'Jogue grátis na MARKYS ARENA GAMES!', url }).catch(() => {});
-            else void navigator.clipboard?.writeText(url).then(() => notify('Link da Arena copiado!'));
-          }}>
-            <Share2 size={16} /> Compartilhar a Arena
-          </button>
-        </p>
         {results?.map((player) => playerRow(player, <>
           {player.relation === 'none' && (
             <button className="primary" disabled={busy} onClick={() => void act(
@@ -354,10 +338,6 @@ export default function Amigos({ user, notify, onPlay, onOpenMatch, onCounts }: 
         </section>
       )}
 
-      <section className="perfil-block">
-        <h3><Trophy size={20} /> Compartilhar vitórias</h3>
-        <p>Em construção: chega com o passo de ranking e pontos, quando suas vitórias passarem a valer pontos na Arena.</p>
-      </section>
     </div>
   );
 }

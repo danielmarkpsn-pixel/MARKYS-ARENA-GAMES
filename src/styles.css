@@ -2255,3 +2255,36 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
   .home-top{grid-template-columns:1fr}
   .home-content .platform-card img{aspect-ratio:3/4;height:auto}
 }
+
+/* Salas/ranking/loja/inventário + temas e molduras premium */
+.frame-ouro { border: 3px solid #d9b66d; box-shadow: 0 0 0 2px #0d0d0f, 0 0 14px #d9b66d88; }
+.frame-neon { border: 3px solid #22d3ee; box-shadow: 0 0 0 2px #0d0d0f, 0 0 14px #a855f7aa, inset 0 0 8px #22d3ee66; }
+.frame-diamante { border: 3px solid #e0f2fe; box-shadow: 0 0 0 2px #0d0d0f, 0 0 18px #bae6fdcc; }
+.ranking-pos { font-family: Oxanium, sans-serif; font-size: 20px; color: var(--gold); min-width: 44px; }
+.ranking-points { color: var(--gold); margin-left: auto; }
+.ranking-me { background: #d9b66d14; border-radius: 12px; padding-left: 10px; padding-right: 10px; }
+.loja-filtros { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 16px; }
+.loja-filtros select, .amigo-search select { min-height: 44px; }
+.loja-saldo { color: var(--gold); display: inline-flex; gap: 6px; align-items: center; margin-left: auto; }
+.loja-item { text-align: left; cursor: pointer; color: inherit; font: inherit; display: grid; gap: 6px; justify-items: start; }
+.loja-item-visual { display: grid; place-items: center; min-height: 76px; width: 100%; }
+.loja-preco { color: var(--gold); font-weight: 700; }
+.loja-preco.grande { font-size: 22px; }
+.loja-modal { text-align: center; display: grid; justify-items: center; gap: 8px; }
+.loja-preview { display: grid; place-items: center; gap: 8px; width: 100%; min-height: 150px; border-radius: 16px; padding: 18px; background: #0d0d0f; }
+.loja-preview-note { color: var(--text-soft); font-size: 12px; }
+.loja-acoes { justify-content: center; }
+.tema-swatch { width: 64px; height: 64px; border-radius: 50%; border: 2px solid var(--gold-border); background: radial-gradient(circle at 35% 30%, #2a2113, #0d0d0f 70%); display: inline-block; }
+.tema-swatch.large { width: 110px; height: 110px; }
+.tema-swatch.tema-ouro, .loja-preview.tema-ouro { background: radial-gradient(circle at 35% 30%, #f3d98b, #8a6d2f 55%, #171106); }
+.tema-swatch.tema-neon, .loja-preview.tema-neon { background: radial-gradient(circle at 35% 30%, #22d3ee, #7c3aed 60%, #0b0620); }
+.tema-swatch.tema-galaxia, .loja-preview.tema-galaxia { background: radial-gradient(circle at 30% 25%, #fff8 0 2px, transparent 3px), radial-gradient(circle at 70% 60%, #fff6 0 2px, transparent 3px), radial-gradient(circle at 50% 40%, #312e81, #050510 75%); }
+.coins-visual { color: var(--gold); display: grid; place-items: center; }
+/* Temas equipados: só na conta de quem comprou */
+.shell.tema-ouro { --gold: #f0cd72; background: radial-gradient(1200px 600px at 50% -10%, #3a2a12, transparent), #0a0805; }
+.shell.tema-neon { --gold: #22d3ee; background: radial-gradient(1200px 600px at 50% -10%, #2e1065, transparent), #070312; }
+.shell.tema-galaxia { --gold: #c4b5fd; background: radial-gradient(2px 2px at 20% 30%, #fff9, transparent), radial-gradient(2px 2px at 80% 20%, #fff7, transparent), radial-gradient(1200px 700px at 50% -10%, #1e1b4b, transparent), #04040d; }
+@media (max-width: 720px) {
+  .loja-filtros select { flex: 1; }
+  .ranking-pos { min-width: 36px; font-size: 17px; }
+}
