@@ -78,13 +78,13 @@ export const EMULATOR_SYSTEMS: readonly EmulatorSystem[] = [
     id: 'arcade',
     name: 'Emulador Arcade',
     shortName: 'Arcade',
-    subtitle: 'MAME/FBNeo: traga sua ROM e jogue no navegador',
+    subtitle: 'MAME: traga sua ROM e jogue no navegador',
     color: '#8a6d2f',
     folder: 'MAME',
     folderNote: 'Sua pasta do arcade é a MAME: ROMs em MAME/ROMS e a BIOS neogeo.zip em MAME/BIOS entram automática nos jogos Neo Geo.',
     cores: [
-      { id: 'arcade', label: 'FBNeo', hint: 'Padrão do arcade: CPS, Neo Geo, Sega, Konami e mais' },
-      { id: 'mame2003_plus', label: 'MAME 2003', hint: 'Alternativa pros clássicos antigos do MAME' },
+      { id: 'mame2003_plus', label: 'MAME 2003 Plus', hint: 'Padrão do Fliperama: Neo Geo e clássicos do MAME' },
+      { id: 'arcade', label: 'FBNeo', hint: 'Alternativa: CPS, Neo Geo, Sega, Konami e mais' },
     ],
     extensions: ['zip'],
     bios: {
@@ -99,7 +99,7 @@ export const EMULATOR_SYSTEMS: readonly EmulatorSystem[] = [
     controls: CONTROLS_PAD,
     tips: [
       'Nome do arquivo importa: em arcade a ROM precisa manter o nome do set, ex.: mslug.zip, kof98.zip, sf2.zip.',
-      'Se um core não abrir sua ROM, troque FBNeo ⇄ MAME 2003 no topo e escolha o arquivo de novo.',
+      'Se um core não abrir sua ROM, troque MAME ⇄ FBNeo no menu e escolha o arquivo de novo.',
       'ROMs com CHD não rodam nesta versão.',
     ],
     playable: true,
