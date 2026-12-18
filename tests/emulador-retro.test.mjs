@@ -118,8 +118,9 @@ test('HTML retrô: core do sistema, BIOS só File local, caminho recusado', () =
     core: 'psx', systemId: 'psx', biosFileName: 'scph5501.bin',
   });
   assert.ok(html.includes('EJS_core = "psx"'));
-  assert.ok(html.includes('EJS_gameUrl = e.data.gameFile'));
-  assert.ok(html.includes('EJS_biosUrl = e.data.biosFile'));
+  assert.ok(html.includes('EJS_gameUrl = URL.createObjectURL(new Blob([e.data.gameData]))'));
+  assert.ok(html.includes('EJS_externalFiles = arenaBios'), 'BIOS via externalFiles com nome exato (File/blob em biosUrl quebra)');
+  assert.ok(html.includes('"/scph5501.bin"'));
   assert.throws(() => buildEmulatorHtml({
     gameFileName: 'jogo.iso', gameName: 'jogo', gameId: 1, core: 'psx', systemId: 'psx',
     biosFileName: 'https://exemplo.com/scph5501.bin',
@@ -136,7 +137,7 @@ test('HTML retrô: core do sistema, BIOS só File local, caminho recusado', () =
     gameFileName: 'jogo.sfc', gameName: 'jogo', gameId: 1, core: 'snes', systemId: 'snes',
   });
   assert.ok(snes.includes('EJS_core = "snes"'));
-  assert.ok(!snes.includes('EJS_biosUrl'));
+  assert.ok(!snes.includes('EJS_externalFiles'));
 });
 
 test('gameId separa saves por sistema; arcade mantém o ID antigo', () => {

@@ -201,7 +201,7 @@ test('nomes especiais ponta a ponta: listagem, capa, download, favorito, player'
   });
   assert.ok(html.includes(EMULATOR_READY_MESSAGE));
   assert.ok(html.includes(EMULATOR_FILE_MESSAGE));
-  assert.ok(html.includes('EJS_gameUrl = e.data.gameFile'));
+  assert.ok(html.includes('EJS_gameUrl = URL.createObjectURL(new Blob([e.data.gameData]))'));
   assert.ok(!html.includes('blob:'), 'sem blob URL sem nome');
 });
 
@@ -261,9 +261,37 @@ test('.srm é save: aviso claro e nunca ROM recomendada', () => {
 test('tela entrega File com nome ao iframe e preserva o core escolhido', () => {
   const tela = readFileSync(new URL('../src/games/Emulador.tsx', import.meta.url), 'utf8');
   assert.ok(tela.includes('EMULATOR_READY_MESSAGE'), 'handshake com o iframe');
-  assert.ok(tela.includes('gameFile: romFileRef.current'), 'File da ROM pro player');
+  assert.ok(tela.includes('gameData'), 'ArrayBuffer da ROM pro player (File quebra o EmulatorJS)');
   assert.ok(tela.includes('new File([blob], name'), 'blob da pasta vira File com nome exato');
   assert.ok(tela.includes('coreForFile(system, fileName, coreRef.current)'), 'core escolhido preservado');
   assert.ok(tela.includes("encodeURIComponent(entry.path)"), 'path especial encoded na rota arquivo');
   assert.ok(!tela.includes('gameUrl:'), 'sem blob URL como ROM');
+});
+
+test('causa raiz: File quebra o EmulatorJS; blob+gameName com extensão e BIOS externalFiles executam', () => {
+  // Réplica fiel dos trechos do emulator.js 4.2.3 (CDN estável) que
+  // decidem o nome do arquivo no FS do core.
+  const getBaseFileName = (gameUrl, gameName) => {
+    if (gameUrl !== 'game' && !gameUrl.startsWith('blob:')) {
+      return gameUrl.split('/').pop().split('#')[0].split('?')[0];
+    }
+    const invalid = /[#<$+%>!`&*'|{}/\\?"=@:^\r\n]/ig;
+    const name = gameName.replace(invalid, '').trim();
+    return name || 'game';
+  };
+  // File como biosUrl: downloadGameFile faz assetUrl.split -> TypeError.
+  assert.throws(() => new File([new Uint8Array(4)], 'neogeo.zip').split('/'), TypeError);
+  // Desenho novo: blob URL + gameName exato com extensão.
+  assert.equal(getBaseFileName('blob:https://arena/uuid', 'mslug.zip'), 'mslug.zip');
+  assert.equal(getBaseFileName('blob:https://arena/uuid', SPECIAL), 'Alex Kidd in Miracle World (USA, Europe) [].sms');
+  const html = buildEmulatorHtml({
+    gameFileName: 'mslug.zip', gameName: 'mslug', gameId: 1,
+    core: 'arcade', systemId: 'arcade', biosFileName: 'neogeo.zip',
+  });
+  assert.ok(html.includes('EJS_gameName = "mslug.zip"'));
+  assert.ok(html.includes('EJS_externalFiles = arenaBios'));
+  assert.ok(html.includes('"/neogeo.zip"'), 'BIOS escrita no caminho exato do FS');
+  assert.ok(!html.includes('EJS_biosUrl'), 'biosUrl com File/blob nunca mais');
+  assert.ok(html.includes('arena-emulador-etapa'), 'diagnóstico por etapa');
+  assert.ok(html.includes('nao-iniciou'), 'timeout vira erro visível, não tela preta');
 });
