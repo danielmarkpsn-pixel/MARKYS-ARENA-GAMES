@@ -472,7 +472,32 @@ export function buildDefaultControls(
       value2: gamepadMapping?.[action.slot] ?? action.gamepad,
     };
   }
-  return { '0': player };
+  // Slots fora do remapeamento (analógicos e funções rápidas) mantêm o
+  // padrão do EmulatorJS — sem eles, substituir o defaultControllers
+  // apagava analógico/quick save do jogador 1.
+  const upstreamExtras: Record<string, { value: string; value2: string }> = {
+    '14': { value: '', value2: 'LEFT_STICK' },
+    '15': { value: '', value2: 'RIGHT_STICK' },
+    '16': { value: 'h', value2: 'LEFT_STICK_X:+1' },
+    '17': { value: 'f', value2: 'LEFT_STICK_X:-1' },
+    '18': { value: 'g', value2: 'LEFT_STICK_Y:+1' },
+    '19': { value: 't', value2: 'LEFT_STICK_Y:-1' },
+    '20': { value: 'l', value2: 'RIGHT_STICK_X:+1' },
+    '21': { value: 'j', value2: 'RIGHT_STICK_X:-1' },
+    '22': { value: 'k', value2: 'RIGHT_STICK_Y:+1' },
+    '23': { value: 'i', value2: 'RIGHT_STICK_Y:-1' },
+  };
+  for (const [slot, def] of Object.entries(upstreamExtras)) player[slot] = def;
+  // CAUSA DO "Script error" (provada reproduzindo o loader/core em jsdom):
+  // o EmulatorJS SUBSTITUI defaultControllers inteiro pelo
+  // EJS_defaultControls e depois acessa os 4 jogadores sem checar
+  // (setupKeys: this.controls[i][j] pra i=0..3; createControlSettingMenu:
+  // delete this.defaultControllers[1..3][i]). Só com o jogador 0, o
+  // construtor lança "Cannot read properties of undefined (reading '0')"
+  // dentro do script cross-origin — o navegador mascara como
+  // "Script error." e nenhum jogo executa, em sistema nenhum.
+  // Jogadores 1-3 vão vazios ({}), como no "Clear" do próprio EmulatorJS.
+  return { '0': player, '1': {}, '2': {}, '3': {} };
 }
 
 // --- Controle USB/Bluetooth (Gamepad API) ---
@@ -636,8 +661,9 @@ export function buildEmulatorHtml(opts: {
     'var arenaStage = "aguardando arquivo";',
     'function arenaPost(type, message) { parent.postMessage({ type: type, message: message || "", stage: arenaStage, diag: arenaDiag }, "*"); }',
     'function arenaSetStage(stage) { arenaStage = stage; arenaPost(' + jsString(EMULATOR_STAGE_MESSAGE) + ', stage); }',
-    'window.addEventListener("error", function (e) { arenaPost(' + jsString(EMULATOR_ERROR_MESSAGE) + ', String(e.message || "erro")); });',
-    'window.addEventListener("unhandledrejection", function (e) { arenaPost(' + jsString(EMULATOR_ERROR_MESSAGE) + ', String((e.reason && e.reason.message) || e.reason || "erro")); });',
+    'function arenaErrText(e) { var parts = []; if (e && e.message) parts.push(String(e.message)); if (e && e.filename) parts.push(e.filename.split("/").pop() + ":" + (e.lineno || 0)); if (e && e.error && e.error.stack) parts.push(String(e.error.stack).split("\\n").slice(0, 3).join(" | ")); return parts.join(" · ") || "erro"; }',
+    'window.addEventListener("error", function (e) { arenaPost(' + jsString(EMULATOR_ERROR_MESSAGE) + ', arenaErrText(e)); });',
+    'window.addEventListener("unhandledrejection", function (e) { var r = e.reason; arenaPost(' + jsString(EMULATOR_ERROR_MESSAGE) + ', String((r && r.stack) || (r && r.message) || r || "erro")); });',
     'EJS_player = "#game";',
     'EJS_core = ' + jsString(opts.core) + ';',
     // gameName COM extensão e nome exato: é dele que o EmulatorJS deriva o
@@ -671,6 +697,9 @@ export function buildEmulatorHtml(opts: {
       '  }',
     ] : []),
     '  var s = document.createElement("script");',
+    // CDN manda Access-Control-Allow-Origin: * — com crossorigin o
+    // navegador entrega mensagem/stack reais em vez de "Script error."
+    '  s.crossOrigin = "anonymous";',
     '  s.src = ' + jsString(EMULATOR_LOADER_URL) + ';',
     '  s.onerror = function () { arenaPost(' + jsString(EMULATOR_ERROR_MESSAGE) + ', "cdn"); };',
     '  document.body.appendChild(s);',
