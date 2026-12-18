@@ -26,6 +26,16 @@ test('sistemas retrô definidos por dan, com core EmulatorJS de cada um', () => 
   assert.deepEqual(cores.dreamcast, ['dreamcast']);
 });
 
+test('pastas são os nomes exatos criados por dan no Cloudflare', () => {
+  const folders = Object.fromEntries(EMULATOR_SYSTEMS.map(s => [s.id, s.folder]));
+  assert.deepEqual(folders, {
+    arcade: 'ARCADE', psx: 'PS1', snes: 'SUPER NINTENDO',
+    megadrive: 'MEGA DRIVE', n64: 'NINTENDO 64',
+    mastersystem: 'MASTER SYSTEM', gameboy: 'GAMEBOY',
+    nes: 'NINTENDO', dreamcast: 'DREAMCAST',
+  });
+});
+
 test('todo sistema declara exigências completas', () => {
   for (const system of EMULATOR_SYSTEMS) {
     assert.ok(system.bios.label.length > 3, system.id + ' bios label');
@@ -35,7 +45,7 @@ test('todo sistema declara exigências completas', () => {
     assert.ok(system.performance.length > 20, system.id + ' performance');
     assert.ok(system.device.length > 10, system.id + ' aparelho');
     assert.ok(system.controls.length > 20, system.id + ' controles');
-    assert.ok(system.folder === system.id, system.id + ' pasta');
+    assert.ok(system.folder.length > 0, system.id + ' pasta');
   }
   // BIOS: PS1 recomendada com upload local, Dreamcast obrigatória, resto sem.
   assert.equal(systemById('psx').bios.level, 'recomendada');
@@ -96,6 +106,7 @@ test('BIOS local sem limitador, reconhecida na biblioteca', () => {
   assert.equal(checkBiosFile('bios.iso', 1000).ok, true);
   assert.equal(checkBiosFile('scph5501.bin', 100 * 1024 * 1024).ok, true);
   assert.equal(isBiosFileName(systemById('psx'), 'scph5501.bin'), true);
+  assert.equal(isBiosFileName(systemById('psx'), 'scph1001-us.bin'), true);
   assert.equal(isBiosFileName(systemById('psx'), 'jogo.iso'), false);
   assert.equal(isBiosFileName(systemById('dreamcast'), 'dc_boot.bin'), true);
   assert.equal(isBiosFileName(systemById('arcade'), 'neogeo.zip'), true);

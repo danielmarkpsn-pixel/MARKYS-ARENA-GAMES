@@ -7,11 +7,11 @@ import {
   sanitizeControlMapping, systemById, EMULATOR_SYSTEMS,
 } from '../src/games/emuladorConfig.ts';
 
-test('estrutura <sistema>/ROMS|BIOS|SAVES|COVERS pra todos', () => {
+test('estrutura <PASTA DO DAN>/ROMS|BIOS|SAVES|COVERS pra todos', () => {
   assert.deepEqual([...LIBRARY_KINDS], ['ROMS', 'BIOS', 'SAVES', 'COVERS']);
   for (const system of EMULATOR_SYSTEMS) {
     for (const kind of LIBRARY_KINDS) {
-      assert.equal(libraryFolder(system, kind), system.id + '/' + kind + '/');
+      assert.equal(libraryFolder(system, kind), system.folder + '/' + kind + '/');
     }
   }
   assert.equal(isCoverFileName('jogo.PNG'), true);

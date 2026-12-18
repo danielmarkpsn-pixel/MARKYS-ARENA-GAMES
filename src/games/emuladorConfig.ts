@@ -5,8 +5,9 @@
 // Exceção só do dono: a biblioteca privada dele (R2, API só-admin).
 //
 // Cada sistema declara suas EXIGÊNCIAS de forma explícita (BIOS, formatos,
-// tamanho, peso/performance, aparelho recomendado e controles) — a tela e
-// os Detalhes mostram isso antes de qualquer ROM ser escolhida.
+// tamanho, peso/performance, aparelho recomendado e controles) — elas moram
+// nos Detalhes do catálogo; a tela do emulador é biblioteca limpa, sem
+// painel de exigências (ordem de dan, referência DuckStation Library).
 
 export const EMULATOR_CDN_DATA = 'https://cdn.emulatorjs.org/stable/data/';
 export const EMULATOR_LOADER_URL = EMULATOR_CDN_DATA + 'loader.js';
@@ -46,7 +47,9 @@ export type EmulatorSystem = {
   shortName: string;
   subtitle: string;
   color: string;
-  // Pasta do sistema no bucket privado do dono: <folder>/ROMS|BIOS|SAVES|COVERS.
+  // Pasta do sistema no bucket privado do dono, nome EXATO criado por dan
+  // no Cloudflare: <folder>/ROMS|BIOS|SAVES|COVERS (nomes antigos seguem
+  // lidos pela API como legado). Arcade ainda não criado: esperado ARCADE.
   folder: string;
   cores: readonly EmulatorCore[];
   extensions: readonly string[];
@@ -61,8 +64,8 @@ export type EmulatorSystem = {
   unavailableNote?: string;
 };
 
-const CONTROLS_PAD = 'Teclado (setas + teclas de ação, remapeável no menu lateral), controle USB/Bluetooth e botões de toque na tela no celular. Tela cheia no menu lateral.';
-const CONTROLS_ANALOG = 'Controle USB/Bluetooth é o recomendado (analógico); teclado funciona e dá pra remapear no menu lateral, e no celular há botões de toque na tela. Tela cheia no menu lateral.';
+const CONTROLS_PAD = 'Teclado (setas + teclas de ação, remapeável no botão CONTROLES), controle USB/Bluetooth configurável no mesmo botão e botões de toque na tela no celular.';
+const CONTROLS_ANALOG = 'Controle USB/Bluetooth é o recomendado (analógico) e dá pra configurar no botão CONTROLES; teclado funciona e é remapeável, e no celular há botões de toque na tela.';
 
 export const EMULATOR_SYSTEMS: readonly EmulatorSystem[] = [
   {
@@ -71,7 +74,7 @@ export const EMULATOR_SYSTEMS: readonly EmulatorSystem[] = [
     shortName: 'Arcade',
     subtitle: 'MAME/FBNeo: traga sua ROM e jogue no navegador',
     color: '#8a6d2f',
-    folder: 'arcade',
+    folder: 'ARCADE',
     cores: [
       { id: 'arcade', label: 'FBNeo', hint: 'Padrão do arcade: CPS, Neo Geo, Sega, Konami e mais' },
       { id: 'mame2003_plus', label: 'MAME 2003', hint: 'Alternativa pros clássicos antigos do MAME' },
@@ -99,14 +102,14 @@ export const EMULATOR_SYSTEMS: readonly EmulatorSystem[] = [
     shortName: 'PS1',
     subtitle: 'PS1 no navegador: traga seu jogo e jogue',
     color: '#5b6ab8',
-    folder: 'psx',
+    folder: 'PS1',
     cores: [{ id: 'psx', label: 'PlayStation', hint: 'Core pcsx_rearmed do EmulatorJS' }],
     extensions: ['zip', 'iso', 'bin', 'cue', 'chd', 'pbp'],
     bios: {
       level: 'recomendada',
       label: 'BIOS do PS1 recomendada (ex.: scph5501.bin)',
-      note: 'O core tem BIOS interna e muitos jogos abrem sem nada; alguns títulos só abrem ou só rodam bem com a BIOS real. Se tiver a sua, selecione em "BIOS (opcional)" antes do jogo — ela fica só no seu aparelho, sem upload. A Arena não fornece BIOS.',
-      fileNames: ['scph1001.bin', 'scph5500.bin', 'scph5501.bin', 'scph5502.bin', 'scph7001.bin', 'scph7502.bin', 'scph1000.bin'],
+      note: 'O core tem BIOS interna e muitos jogos abrem sem nada; alguns títulos só abrem ou só rodam bem com a BIOS real. Na pasta privada ela carrega automática; com ROM local, escolha a sua no botão BIOS — fica só no seu aparelho, sem upload. A Arena não fornece BIOS.',
+      fileNames: ['scph1001.bin', 'scph1001-us.bin', 'scph1001_us.bin', 'scph5500.bin', 'scph5501.bin', 'scph5502.bin', 'scph7001.bin', 'scph7502.bin', 'scph1000.bin'],
       localUpload: true,
     },
     performance: 'Pesado: é o retrô que mais exige do navegador. Pode travar ou engasgar em aparelho fraco, principalmente em 3D.',
@@ -125,7 +128,7 @@ export const EMULATOR_SYSTEMS: readonly EmulatorSystem[] = [
     shortName: 'SNES',
     subtitle: 'SNES no navegador: traga sua ROM e jogue',
     color: '#7a5fb0',
-    folder: 'snes',
+    folder: 'SUPER NINTENDO',
     cores: [{ id: 'snes', label: 'Super Nintendo', hint: 'Core snes9x do EmulatorJS' }],
     extensions: ['zip', 'smc', 'sfc'],
     bios: {
@@ -145,7 +148,7 @@ export const EMULATOR_SYSTEMS: readonly EmulatorSystem[] = [
     shortName: 'Mega Drive',
     subtitle: 'Mega Drive no navegador: traga sua ROM e jogue',
     color: '#3f6fb5',
-    folder: 'megadrive',
+    folder: 'MEGA DRIVE',
     cores: [{ id: 'segaMD', label: 'Mega Drive', hint: 'Core genesis_plus_gx do EmulatorJS' }],
     extensions: ['zip', 'md', 'gen', 'smd', 'bin'],
     bios: {
@@ -165,7 +168,7 @@ export const EMULATOR_SYSTEMS: readonly EmulatorSystem[] = [
     shortName: 'N64',
     subtitle: 'N64 no navegador: traga sua ROM e jogue',
     color: '#b05d40',
-    folder: 'n64',
+    folder: 'NINTENDO 64',
     cores: [{ id: 'n64', label: 'Nintendo 64', hint: 'Core mupen64plus_next do EmulatorJS' }],
     extensions: ['zip', 'n64', 'z64', 'v64'],
     bios: {
@@ -188,7 +191,7 @@ export const EMULATOR_SYSTEMS: readonly EmulatorSystem[] = [
     shortName: 'Master System',
     subtitle: 'Master System no navegador: traga sua ROM e jogue',
     color: '#a34f4f',
-    folder: 'mastersystem',
+    folder: 'MASTER SYSTEM',
     cores: [{ id: 'segaMS', label: 'Master System', hint: 'Core smsplus do EmulatorJS' }],
     extensions: ['zip', 'sms'],
     bios: {
@@ -208,7 +211,7 @@ export const EMULATOR_SYSTEMS: readonly EmulatorSystem[] = [
     shortName: 'Game Boy',
     subtitle: 'GBA e Game Boy Color no navegador: traga sua ROM',
     color: '#4f8a5b',
-    folder: 'gameboy',
+    folder: 'GAMEBOY',
     cores: [
       { id: 'gba', label: 'GBA', hint: 'Game Boy Advance (core mgba)' },
       { id: 'gb', label: 'GB / Color', hint: 'Game Boy e Game Boy Color (core gambatte)' },
@@ -234,7 +237,7 @@ export const EMULATOR_SYSTEMS: readonly EmulatorSystem[] = [
     shortName: 'NES',
     subtitle: 'NES no navegador: traga sua ROM e jogue',
     color: '#8a8f98',
-    folder: 'nes',
+    folder: 'NINTENDO',
     cores: [{ id: 'nes', label: 'Nintendo (NES)', hint: 'Core fceumm do EmulatorJS' }],
     extensions: ['zip', 'nes'],
     bios: {
@@ -254,7 +257,7 @@ export const EMULATOR_SYSTEMS: readonly EmulatorSystem[] = [
     shortName: 'Dreamcast',
     subtitle: 'Dreamcast: exigências e estado do core no navegador',
     color: '#d97b2f',
-    folder: 'dreamcast',
+    folder: 'DREAMCAST',
     cores: [{ id: 'dreamcast', label: 'Dreamcast (Flycast)', hint: 'Core flycast — ainda não existe no EmulatorJS estável' }],
     extensions: ['zip', 'cdi', 'gdi', 'chd', 'cue'],
     bios: {
@@ -271,7 +274,7 @@ export const EMULATOR_SYSTEMS: readonly EmulatorSystem[] = [
       '.gdi sozinho não basta: ele aponta pras trilhas .bin/.raw do mesmo jogo — compacte tudo num .zip ou use .chd/.cdi de arquivo único.',
     ],
     playable: false,
-    unavailableNote: 'Ainda não dá pra jogar Dreamcast aqui: conferimos o CDN oficial do EmulatorJS (stable) e ele não tem core de Dreamcast/Flycast — sem core, não há emulador pra carregar, em nenhum aparelho. O card fica com as exigências prontas; quando o EmulatorJS publicar o core, esta tela passa a jogar igual às outras, sem mudar o desenho.',
+    unavailableNote: 'Ainda não dá pra jogar Dreamcast aqui: conferimos o CDN oficial do EmulatorJS (stable) e ele não tem core de Dreamcast/Flycast — sem core, não há emulador pra carregar, em nenhum aparelho. Quando o EmulatorJS publicar o core, esta tela passa a jogar igual às outras, sem mudar o desenho.',
   },
 ];
 
@@ -433,12 +436,103 @@ export function emulatorKeyName(key: string): string {
   };
   return map[key] ?? key.toLowerCase();
 }
-export function buildDefaultControls(mapping: ControlMapping): Record<string, Record<string, { value: string; value2: string }>> {
+export function buildDefaultControls(
+  mapping: ControlMapping,
+  gamepadMapping?: GamepadMapping,
+): Record<string, Record<string, { value: string; value2: string }>> {
   const player: Record<string, { value: string; value2: string }> = {};
   for (const action of CONTROL_ACTIONS) {
-    player[String(action.slot)] = { value: mapping[action.slot] ?? action.defaultKey, value2: action.gamepad };
+    player[String(action.slot)] = {
+      value: mapping[action.slot] ?? action.defaultKey,
+      value2: gamepadMapping?.[action.slot] ?? action.gamepad,
+    };
   }
   return { '0': player };
+}
+
+// --- Controle USB/Bluetooth (Gamepad API) ---
+// O EmulatorJS espera nomes padrão no value2 (BUTTON_1, DPAD_UP,
+// LEFT_TOP_SHOULDER...). O navegador entrega botões por índice no mapeamento
+// "standard"; esta tabela traduz índice físico -> nome que o core entende.
+// Controle fora do padrão (sem mapping "standard") pode não responder igual
+// no core — declarado na tela de controles.
+export const GAMEPAD_BUTTON_NAMES: readonly string[] = [
+  'BUTTON_1', 'BUTTON_2', 'BUTTON_3', 'BUTTON_4',
+  'LEFT_TOP_SHOULDER', 'RIGHT_TOP_SHOULDER',
+  'LEFT_BOTTOM_SHOULDER', 'RIGHT_BOTTOM_SHOULDER',
+  'SELECT', 'START', 'LEFT_STICK', 'RIGHT_STICK',
+  'DPAD_UP', 'DPAD_DOWN', 'DPAD_LEFT', 'DPAD_RIGHT',
+];
+export function gamepadButtonName(index: number): string {
+  if (!Number.isInteger(index) || index < 0) return '';
+  return GAMEPAD_BUTTON_NAMES[index] ?? 'BUTTON_' + (index + 1);
+}
+export type GamepadMapping = Record<number, string>;
+export function defaultGamepadMapping(): GamepadMapping {
+  return Object.fromEntries(CONTROL_ACTIONS.map(a => [a.slot, a.gamepad]));
+}
+const GAMEPAD_NAME_RE = /^[A-Z][A-Z0-9_]{0,31}$/;
+export function sanitizeGamepadMapping(raw: unknown): GamepadMapping {
+  const out = defaultGamepadMapping();
+  if (raw && typeof raw === 'object') {
+    for (const action of CONTROL_ACTIONS) {
+      const value = (raw as Record<string, unknown>)[String(action.slot)];
+      if (typeof value === 'string' && GAMEPAD_NAME_RE.test(value)) out[action.slot] = value;
+    }
+  }
+  return out;
+}
+
+// --- Biblioteca limpa: busca, nome de exibição, favoritos, BIOS automática ---
+export function normalizeSearch(text: string): string {
+  return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+}
+export function matchesSearch(name: string, query: string): boolean {
+  const q = normalizeSearch(query);
+  return !q || normalizeSearch(name).includes(q);
+}
+// Nome bonito do jogo a partir do arquivo: sem extensão, separadores viram
+// espaço. O nome do set continua valendo pro core; isto é só exibição.
+export function displayNameOf(fileName: string): string {
+  const base = fileName.split(/[\\/]/).pop() ?? '';
+  const ext = extensionOf(base);
+  const stem = ext ? base.slice(0, base.length - ext.length - 1) : base;
+  return stem.replace(/[._]+/g, ' ').replace(/\s+/g, ' ').trim() || base;
+}
+// Favoritos do emulador: salvos NESTE aparelho (localStorage), por sistema.
+// Chave = caminho na pasta privada (admin) ou "local:<nome>" pra ROM do
+// aparelho — favorito local guarda só o nome; pra jogar, escolhe o arquivo
+// de novo (o navegador não guarda o arquivo).
+export function favoriteKeyForLibrary(path: string): string { return 'lib:' + path; }
+export function favoriteKeyForLocal(gameName: string): string {
+  return 'local:' + normalizeSearch(gameName);
+}
+export function sanitizeFavorites(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of raw) {
+    if (typeof item === 'string' && item.length > 0 && item.length <= 512 && !seen.has(item)) {
+      seen.add(item); out.push(item);
+    }
+  }
+  return out;
+}
+export function toggleFavorite(favorites: readonly string[], key: string): string[] {
+  return favorites.includes(key) ? favorites.filter(k => k !== key) : [...favorites, key];
+}
+// BIOS automática da pasta do sistema: prefere nome reconhecido do sistema
+// (na ordem declarada), senão o primeiro arquivo da pasta BIOS. Sem botão
+// manual pra admin — abriu o jogo, a BIOS da pasta entra junto.
+export function pickAutoBios<T extends { name: string }>(
+  system: EmulatorSystem, biosEntries: readonly T[],
+): T | null {
+  if (biosEntries.length === 0) return null;
+  for (const wanted of system.bios.fileNames ?? []) {
+    const found = biosEntries.find(e => e.name.toLowerCase() === wanted);
+    if (found) return found;
+  }
+  return biosEntries[0];
 }
 
 function jsString(value: string): string {
@@ -457,6 +551,7 @@ export function buildEmulatorHtml(opts: {
   systemId?: EmulatorSystemId;
   biosUrl?: string;
   controls?: ControlMapping;
+  gamepadControls?: GamepadMapping;
 }): string {
   const system = systemById(opts.systemId ?? 'arcade');
   if (!opts.gameUrl.startsWith('blob:')) {
@@ -486,7 +581,7 @@ export function buildEmulatorHtml(opts: {
     'EJS_language = "pt-BR";',
     'EJS_color = "#d9b66d";',
     'EJS_startOnLoaded = true;',
-    ...(opts.controls ? ['EJS_defaultControls = ' + JSON.stringify(buildDefaultControls(sanitizeControlMapping(opts.controls))).replace(/</g, '\\u003c') + ';'] : []),
+    ...((opts.controls || opts.gamepadControls) ? ['EJS_defaultControls = ' + JSON.stringify(buildDefaultControls(sanitizeControlMapping(opts.controls), sanitizeGamepadMapping(opts.gamepadControls))).replace(/</g, '\\u003c') + ';'] : []),
     'EJS_Buttons = { playPause:true, restart:true, mute:true, settings:true, fullscreen:true, saveState:true, loadState:true, screenRecord:false, gamepad:true, cheat:false, volume:true, saveSavFiles:true, loadSavFiles:true, quickSave:true, quickLoad:true, screenshot:false, cacheManager:true, exitEmulation:false };',
     'window.addEventListener("error", function (e) { parent.postMessage({ type: "arena-emulador-erro", message: String(e.message || "erro") }, "*"); });',
     // Menu lateral pede salvar/carregar estado: tenta o botão da barra do

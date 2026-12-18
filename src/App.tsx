@@ -114,7 +114,7 @@ const gameDetails: Record<string, GameDetails> = {
     rules:['Frota clássica em tabuleiro 10×10: Porta-aviões (5), Encouraçado (4), Cruzador (3), Submarino (3) e Destruidor (2).','Navios podem encostar um no outro, mas nunca se sobrepor.','Contra a CPU em 3 níveis: no Fácil ela atira mais ao acaso; no Médio persegue os acertos; no Difícil caça em padrão eficiente e segue a linha até afundar — sem enxergar sua frota.'] },
   emulador: { section:'emulador',
     objective:'Jogar seus clássicos de arcade (MAME/FBNeo) direto no navegador, com a ROM que você já tem no seu aparelho.',
-    how:['Toque em Jogar, escolha o core (FBNeo é o padrão; MAME 2003 é a alternativa) e selecione o arquivo da sua ROM (recomendado .zip, sem limitador).','Controles: teclado (setas + teclas de ação, remapeável no menu lateral), controle USB/Bluetooth e botões de toque na tela no celular. Tela cheia no botão do topo.','Estado salvo e save do jogo ficam neste aparelho, separados por ROM.'],
+    how:['Toque em Jogar, escolha o core (FBNeo é o padrão; MAME 2003 é a alternativa) e coloque o jogo do seu aparelho em ROMS (recomendado .zip, sem limitador).','Controles: teclado (setas + teclas de ação, remapeável no botão CONTROLES), controle USB/Bluetooth e botões de toque na tela no celular. Tela cheia no botão do topo.','Estado salvo e save do jogo ficam neste aparelho, separados por ROM.'],
     rules:['Traga sua ROM: a Arena não hospeda, não envia e não indica download de ROM nenhuma. O arquivo roda 100% no seu navegador e sai da memória ao fechar.','Formato recomendado: .zip de arcade (sem limitador), mantendo o nome do set (ex.: mslug.zip, kof98.zip). Jogos Neo Geo também pedem a BIOS neogeo.zip.','Nem toda ROM abre em todo core: se não abrir no FBNeo, tente o MAME 2003, e vice-versa. ROMs com CHD não rodam nesta versão.','O emulador é o EmulatorJS, carregado do CDN oficial só quando você abre esta tela.'] },
   // Detalhes dos emuladores retrô, gerados das exigências de cada sistema.
   ...Object.fromEntries(EMULATOR_SYSTEMS.filter(sys=>sys.id!=='arcade').map(sys=>['emu-'+sys.id, {
@@ -123,7 +123,7 @@ const gameDetails: Record<string, GameDetails> = {
       ? 'Jogar seus clássicos de '+sys.shortName+' direto no navegador, com a ROM que você já tem no seu aparelho.'
       : 'Sistema ainda sem core no navegador: esta página mostra as exigências e o motivo, sem fingir que joga.',
     how: [
-      'Toque em Jogar e selecione o arquivo da sua ROM (recomendado: '+extensionsLabel(sys)+'; sem limitador de formato/tamanho, arquivo gigante pode travar o aparelho).',
+      'Toque em Jogar e coloque o jogo do seu aparelho em ROMS (recomendado: '+extensionsLabel(sys)+'; sem limitador de formato/tamanho, arquivo gigante pode travar o aparelho).',
       sys.controls,
       'Estado salvo e save do jogo ficam neste aparelho, separados por ROM.',
     ],
