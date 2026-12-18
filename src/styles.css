@@ -2183,6 +2183,29 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
   .emu-search { order: 3; flex-basis: 100%; max-width: none; margin-left: 0; }
   .emulador-169 { width: 100%; max-height: none; }
   .emu-carousel { width: min(260px, 58vw); }
+  /* Jogando no celular: jogo em tela máxima, sem rolagem. Cabeçalho da
+     biblioteca sai, trilho vira barra inferior de botões grandes e o
+     painel abre por cima (recolhido não cobre o jogo). */
+  .emulador-screen.playing .emu-toolbar { display: none; }
+  .emulador-screen.playing .emu-layout { flex-direction: column; }
+  .emulador-screen.playing .emu-main { order: 1; overflow: hidden; }
+  .emulador-screen.playing .emu-rail {
+    order: 2; width: auto; flex-direction: row; overflow-x: auto; overflow-y: hidden;
+    padding: 4px 6px; border-right: 0; border-top: 1px solid #ffffff12;
+  }
+  .emulador-screen.playing .emu-rail-btn { min-width: 58px; min-height: 50px; padding: 6px 4px; }
+  .emulador-screen.playing .emu-rail-sep { border-top: 0; border-left: 1px solid #ffffff14; margin: 6px 2px; }
+  .emulador-screen.playing .emu-panel {
+    position: fixed; top: 0; right: 0; bottom: 0; z-index: 60;
+    width: min(330px, 90vw); max-width: 90vw; box-shadow: -18px 0 50px #000c;
+  }
+  .emulador-screen.playing .emulador-stage { padding: 0; gap: 0; }
+  .emulador-screen.playing .emulador-169 {
+    width: 100%; height: 100%; max-height: none; aspect-ratio: auto;
+    border: 0; border-radius: 0;
+  }
+  .emulador-screen.playing .emulador-note { display: none; }
+  .emu-panel-game, .emu-play-btn { min-height: 48px; }
 }
 
 /* Home nova (dan): sem rolagem, pergaminho dourado, destaques laterais */
