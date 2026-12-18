@@ -223,8 +223,8 @@ test('core pela extensão sem resetar a escolha do jogador', () => {
   // .zip ambíguo preserva FBNeo ⇄ MAME 2003 escolhido no painel.
   assert.equal(coreForFile(arcade, 'mslug.zip', 'mame2003_plus'), 'mame2003_plus');
   assert.equal(coreForFile(arcade, 'mslug.zip', 'arcade'), 'arcade');
-  assert.equal(coreForFile(arcade, 'mslug.zip'), 'arcade');
-  assert.equal(coreForFile(arcade, 'mslug.zip', 'core-lixo'), 'arcade');
+  assert.equal(coreForFile(arcade, 'mslug.zip'), 'mame2003_plus');
+  assert.equal(coreForFile(arcade, 'mslug.zip', 'core-lixo'), 'mame2003_plus');
   const gb = systemById('gameboy');
   assert.equal(coreForFile(gb, 'jogo.zip', 'gb'), 'gb');
   assert.equal(coreForFile(gb, 'jogo.gba', 'gb'), 'gba');

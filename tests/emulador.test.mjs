@@ -23,7 +23,7 @@ test('sem limitador: qualquer formato/tamanho entra, com aviso fora do recomenda
   assert.equal(checkRomFile('mslug.zip', 1000).warning, undefined);
 });
 
-test('cores: só arcade (FBNeo) e mame2003_plus', () => {
+test('cores: MAME padrão, FBNeo alternativa', () => {
   assert.equal(isArcadeCore('arcade'), true);
   assert.equal(isArcadeCore('mame2003_plus'), true);
   assert.equal(isArcadeCore('nes'), false);
