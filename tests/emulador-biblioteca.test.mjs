@@ -109,7 +109,7 @@ test('validRomName: basename seguro, qualquer formato (sem limitador)', () => {
   assert.equal(validRomName('pasta/mslug.zip'), false);
   assert.equal(validRomName('..\\mslug.zip'), false);
   assert.equal(validRomName('%2e%2e%2fmslug.zip'), false);
-  assert.equal(validRomName('mslug..zip'), false);
+  assert.equal(validRomName('mslug..zip'), true); // '..' no meio, sem barra: sem traversal
   assert.equal(validRomName('.zip'), false);
   assert.equal(validRomName(''), false);
   assert.equal(validRomName(null), false);
@@ -117,8 +117,9 @@ test('validRomName: basename seguro, qualquer formato (sem limitador)', () => {
 });
 
 test('parseLibraryPath: estrutura nova, legado e traversal', () => {
-  assert.deepEqual(parseLibraryPath('ARCADE/ROMS/mslug.zip', 'arcade'),
-    { kind: 'ROMS', name: 'mslug.zip', path: 'ARCADE/ROMS/mslug.zip', legacy: false });
+  assert.deepEqual(parseLibraryPath('MAME/ROMS/mslug.zip', 'arcade'),
+    { kind: 'ROMS', name: 'mslug.zip', path: 'MAME/ROMS/mslug.zip', legacy: false });
+  assert.equal(parseLibraryPath('ARCADE/ROMS/mslug.zip', 'arcade').legacy, true);
   assert.equal(parseLibraryPath('arcade/ROMS/mslug.zip', 'arcade').legacy, true);
   assert.equal(parseLibraryPath('psx/COVERS/jogo.png', 'psx').kind, 'COVERS');
   assert.equal(parseLibraryPath('mslug.zip', 'arcade').legacy, true);

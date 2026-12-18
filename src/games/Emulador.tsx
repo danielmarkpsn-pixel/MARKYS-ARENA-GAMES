@@ -6,7 +6,8 @@ import {
 } from 'lucide-react';
 import GameHud from './GameHud';
 import {
-  CONTROL_ACTIONS, buildEmulatorHtml, checkBiosFile, checkRomFile, coreForFile,
+  CONTROL_ACTIONS, EMULATOR_FILE_MESSAGE, EMULATOR_READY_MESSAGE,
+  buildEmulatorHtml, checkBiosFile, checkRomFile, coreForFile,
   defaultControlMapping, defaultGamepadMapping, displayNameOf, emulatorKeyName,
   extensionsLabel, favoriteKeyForLibrary, favoriteKeyForLocal, formatBytes,
   gameIdFor, gamepadButtonName, libraryFolder, matchesSearch, pickAutoBios,
@@ -21,7 +22,8 @@ import {
 // botões laterais em menu selecionável (ROMS, BIOS, CONTROLES, FAVORITOS)
 // abrindo painel à direita. Os requisitos do sistema moram só nos
 // Detalhes do catálogo — nada de painel disso aqui.
-// ROM sempre blob local no aparelho (EmulatorJS via CDN oficial em iframe).
+// ROM sempre arquivo local COM NOME+EXTENSÃO entregue ao iframe do player
+// (EmulatorJS via CDN oficial): blob URL sem nome fazia o core não executar.
 // Admin (dan): biblioteca é a pasta exclusiva dele no R2 privado
 // (<pasta>/ROMS|BIOS|SAVES|COVERS), capa de COVERS no card, BIOS da pasta
 // carrega AUTOMÁTICA ao abrir o jogo. Jogador comum não vê biblioteca:
@@ -51,8 +53,8 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
 }) {
   const system = systemById(systemId);
   const [core, setCore] = useState(system.cores[0].id);
-  const [rom, setRom] = useState<{ name: string; fileName: string; size: number; url: string; favKey: string } | null>(null);
-  const [bios, setBios] = useState<{ name: string; url: string; auto: boolean } | null>(null);
+  const [rom, setRom] = useState<{ name: string; fileName: string; size: number; file: File; favKey: string } | null>(null);
+  const [bios, setBios] = useState<{ name: string; file: File; auto: boolean } | null>(null);
   const [error, setError] = useState('');
   const [warning, setWarning] = useState('');
   const [notice, setNotice] = useState('');
@@ -77,29 +79,33 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
   const biosRef = useRef<HTMLInputElement>(null);
   const frameRef = useRef<HTMLIFrameElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
-  const romUrlRef = useRef<string | null>(null);
-  const biosUrlRef = useRef<string | null>(null);
+  // Arquivos atuais pro handshake com o iframe (refs: o pedido do iframe
+  // chega fora do ciclo de render e precisa do File mais recente).
+  const romFileRef = useRef<File | null>(null);
+  const biosFileRef = useRef<File | null>(null);
+  const coreRef = useRef(core);
+  coreRef.current = core;
   const coverUrlsRef = useRef<string[]>([]);
   const libraryRef = useRef<Library | null>(null);
   libraryRef.current = library;
 
-  const revokeRom = useCallback(() => {
-    if (romUrlRef.current) URL.revokeObjectURL(romUrlRef.current);
-    romUrlRef.current = null;
-  }, []);
-  const revokeBios = useCallback(() => {
-    if (biosUrlRef.current) URL.revokeObjectURL(biosUrlRef.current);
-    biosUrlRef.current = null;
-  }, []);
   useEffect(() => () => {
-    revokeRom(); revokeBios();
     coverUrlsRef.current.forEach(u => URL.revokeObjectURL(u));
-  }, [revokeRom, revokeBios]);
+  }, []);
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       if (event.source !== frameRef.current?.contentWindow) return;
       const data = event.data as { type?: string; action?: string } | null;
+      // Iframe do player pronto: entrega o File da ROM (e da BIOS) com
+      // nome+extensão exatos. Sem isso o core recebe conteúdo sem nome.
+      if (data?.type === EMULATOR_READY_MESSAGE && romFileRef.current) {
+        frameRef.current?.contentWindow?.postMessage({
+          type: EMULATOR_FILE_MESSAGE,
+          gameFile: romFileRef.current,
+          biosFile: biosFileRef.current ?? undefined,
+        }, window.location.origin);
+      }
       if (data?.type === 'arena-emulador-erro') setLoadError(true);
       if (data?.type === 'arena-emulador-state-ok') {
         setNotice(data.action === 'arena-emulador-save' ? 'Estado salvo neste aparelho.' : 'Estado carregado.');
@@ -184,27 +190,37 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
     return () => { alive = false; };
   }, [isAdmin, system.id]);
 
-  // Capas da pasta COVERS viram blob local pro card do jogo.
+  // Capas da pasta COVERS viram blob local pro card do jogo. Biblioteca
+  // grande (centenas de ROMs): busca com concorrência limitada, sem
+  // disparar centenas de downloads de capa de uma vez.
   useEffect(() => {
     if (!library) return;
     let alive = true;
     const withCover = library.roms.filter(r => r.cover);
-    void Promise.all(withCover.map(async romEntry => {
-      try {
-        const blob = await fetchLibraryFile(romEntry.cover as LibraryEntry);
-        const url = URL.createObjectURL(blob);
-        coverUrlsRef.current.push(url);
-        if (alive) setCoverUrls(prev => ({ ...prev, [romEntry.path]: url }));
-      } catch { /* capa é enfeite: sem ela o card segue sem imagem */ }
-    }));
+    let next = 0;
+    const worker = async () => {
+      while (alive && next < withCover.length) {
+        const romEntry = withCover[next++];
+        try {
+          const blob = await fetchLibraryFile(romEntry.cover as LibraryEntry);
+          const url = URL.createObjectURL(blob);
+          coverUrlsRef.current.push(url);
+          if (alive) setCoverUrls(prev => ({ ...prev, [romEntry.path]: url }));
+        } catch { /* capa é enfeite: sem ela o card segue sem imagem */ }
+      }
+    };
+    void Promise.all(Array.from({ length: Math.min(6, withCover.length) }, worker));
     return () => { alive = false; };
   }, [library, fetchLibraryFile]);
 
-  const setBiosBlob = (name: string, blob: Blob, auto: boolean) => {
-    revokeBios();
-    const url = URL.createObjectURL(blob);
-    biosUrlRef.current = url;
-    setBios({ name, url, auto });
+  // File com nome exato (a BIOS precisa chegar ao core como "neogeo.zip",
+  // "scph5501.bin"... — blob sem nome não é reconhecido).
+  const asNamedFile = (name: string, blob: Blob): File =>
+    blob instanceof File && blob.name === name ? blob : new File([blob], name, { type: blob.type });
+  const setBiosFile = (name: string, blob: Blob, auto: boolean) => {
+    const file = asNamedFile(name, blob);
+    biosFileRef.current = file;
+    setBios({ name, file, auto });
   };
 
   // Abre o jogo. BIOS: a já escolhida (local) fica; sem ela, admin pega a
@@ -212,21 +228,22 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
   const startRom = async (fileName: string, size: number, blob: Blob, favKey: string) => {
     const check = checkRomFile(fileName, size, system.id);
     if (!check.ok) { setError(check.error); return; }
-    if (isAdmin && !bios) {
+    if (isAdmin && !biosFileRef.current) {
       const auto = libraryRef.current ? pickAutoBios(system, libraryRef.current.bios) : null;
       if (auto) {
-        try { setBiosBlob(auto.name, await fetchLibraryFile(auto), true); }
+        try { setBiosFile(auto.name, await fetchLibraryFile(auto), true); }
         catch { setNotice('Não consegui carregar a BIOS automática da pasta — o jogo abre sem ela.'); }
       }
     }
-    revokeRom();
-    const url = URL.createObjectURL(blob);
-    romUrlRef.current = url;
+    const file = asNamedFile(fileName, blob);
+    romFileRef.current = file;
     setError('');
     setWarning(check.warning ?? '');
     setLoadError(false);
-    setCore(coreForFile(system, fileName));
-    setRom({ name: check.gameName, fileName, size, url, favKey });
+    // Extensão inequívoca dita o core (.sms/.gg → segaMS); .zip preserva a
+    // escolha FBNeo ⇄ MAME 2003 feita no painel.
+    setCore(coreForFile(system, fileName, coreRef.current));
+    setRom({ name: check.gameName, fileName, size, file, favKey });
     setPanel(null);
     setSession(s => s + 1);
   };
@@ -238,7 +255,7 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
     const check = checkBiosFile(file.name, file.size);
     if (!check.ok) { setError(check.error); return; }
     setError('');
-    setBiosBlob(file.name, file, false);
+    setBiosFile(file.name, file, false);
     if (rom) setSession(s => s + 1);
   };
 
@@ -266,7 +283,7 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
   };
 
   const closeRom = () => {
-    revokeRom();
+    romFileRef.current = null;
     setRom(null);
     setWarning('');
     setLoadError(false);
@@ -354,6 +371,7 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
         {isAdmin && (
           <>
             <h5>Minha pasta — {system.folder}/ROMS</h5>
+            {system.folderNote && <p className="emu-panel-note">{system.folderNote}</p>}
             {!library && !libraryError && <p className="emu-panel-note">Carregando…</p>}
             {library && library.roms.length === 0 && (
               <p className="emu-panel-note">Pasta vazia. Suba os jogos em <code>{libraryFolder(system, 'ROMS')}</code> no bucket <code>markys-arena-roms</code>.</p>
@@ -761,17 +779,17 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
                   </div>
                 ) : (
                   <iframe
-                    key={session + ':' + core + ':' + rom.url + ':' + (bios?.url ?? '')}
+                    key={session + ':' + core + ':' + rom.fileName + ':' + rom.size + ':' + (bios?.name ?? '')}
                     ref={frameRef}
                     className="emulador-frame"
                     title={`${system.name} — ${rom.name}`}
                     srcDoc={buildEmulatorHtml({
-                      gameUrl: rom.url,
+                      gameFileName: rom.fileName,
                       gameName: rom.name,
                       gameId: gameIdFor(rom.name, rom.size, system.id),
                       core,
                       systemId: system.id,
-                      biosUrl: bios?.url,
+                      biosFileName: bios?.name,
                       controls,
                       gamepadControls,
                     })}

@@ -1,8 +1,11 @@
-// Motor puro do Neon Pinball da casa: física da bola com gravidade, paredes,
-// palhetas que rebatem com impulso, 3 bumpers, alvos, rollovers NEON que
-// sobem o multiplicador, slingshots, rampa com captura, lançador com força
-// carregada, 3 bolas (+1 extra aos 25.000) e combo por acertos seguidos.
-// Sem DOM; o desenho fica em Pinball.tsx. Determinístico (sem aleatoriedade).
+// Motor puro do Neon Pinball da casa: física multi-bola com gravidade,
+// paredes, palhetas responsivas com segurada (cradle) e efeito (spin),
+// bumpers, alvos, rollovers NEON que sobem o multiplicador, slingshots,
+// rampa, captura do Núcleo (segura, carrega travas e dispara MULTIBALL),
+// missões em ciclo com recompensa, combo com bônus de patamar, skill shot
+// no lançador, ball save, empurrão (nudge) com risco de TILT e jackpot no
+// multiball. Sem DOM e sem aleatoriedade: o desenho, as partículas e o som
+// ficam em Pinball.tsx, alimentados pela fila de eventos do estado.
 
 export const PIN_W = 420;
 export const PIN_H = 720;
@@ -10,15 +13,33 @@ export const BALL_R = 11;
 export const GRAVITY = 1500;
 export const MAX_SPEED = 1950;
 export const START_BALLS = 3;
-export const EXTRA_BALL_AT = 25000;
+export const EXTRA_BALL_AT = 75000;
 export const MAX_MULTIPLIER = 5;
 export const COMBO_WINDOW = 2.5;
+export const SKILL_ZONE: [number, number] = [0.68, 0.88]; // faixa do skill shot
+export const BALL_SAVE_TIME = 7;
+export const MULTIBALL_SAVE_TIME = 10;
+export const LOCKS_FOR_MULTIBALL = 3;
+export const CAPTURE_TIME = 1.0;
+export const TILT_LIMIT = 100;
+export const TILT_WARN_AT = 55;
+export const NUDGE_COOLDOWN = 0.4;
 
 // Geometria da mesa (o componente desenha a partir daqui, sem duplicar).
 export const LANE_X = 372; // divisória do canal do lançador
 export const LANE_BALL_X = 388;
 export const PLUNGER_Y = 678;
 export const SERVE = { x: LANE_BALL_X, y: PLUNGER_Y - BALL_R };
+// Núcleo: buraco de captura no centro da mesa. Segura a bola, carrega uma
+// trava por captura e, na terceira, solta o multiball.
+export const SAUCER = { x: 194, y: 438, r: 16 };
+// Portão de mão única no topo do canal: a bola lançada sobe livre, mas a que
+// contorna o arco (orbit) é desviada pra mesa em vez de voltar pro lançador
+// (sem isso dava pra farmar skill shot/rollovers relançando sem parar).
+export const LANE_GATE = { x1: LANE_X, y1: 196, x2: 404, y2: 164 };
+const SAUCER_CAPTURE_R = 15;
+const SAUCER_MAX_SPEED = 920; // bola rápida passa por cima sem cair
+const SAUCER_RECHARGE = 6; // segundos recarregando depois de ejetar
 
 export type WallKind = 'parede' | 'guia' | 'divisoria' | 'trilho' | 'placa';
 export interface Wall { x1: number; y1: number; x2: number; y2: number; kind: WallKind }
@@ -114,12 +135,66 @@ export function flipperTip(f: Flipper): { x: number; y: number } {
   return { x: f.pivotX + FLIPPER_LEN * Math.cos(f.angle), y: f.pivotY + FLIPPER_LEN * Math.sin(f.angle) };
 }
 
-export type PinballPhase = 'lancador' | 'jogando' | 'rampa' | 'fim';
+export type PinballPhase = 'lancador' | 'jogando' | 'rampa' | 'captura' | 'fim';
+export type BallMode = 'lancador' | 'jogando' | 'rampa' | 'captura';
 
-export interface FloatText { x: number; y: number; text: string; t: number }
+export interface Ball {
+  x: number; y: number; vx: number; vy: number;
+  spin: number; // -1..1, efeito lateral que curva a trajetória de leve
+  angle: number; // rotação visual do cromado
+  mode: BallMode;
+  rampT: number;
+  captureT: number;
+}
+
+export interface FloatText { x: number; y: number; text: string; t: number; kind: 'pontos' | 'destaque' }
+
+// Eventos para som/partículas na camada visual. O componente drena a fila a
+// cada quadro; o motor só empilha (com teto, pra nunca crescer sem limite).
+export type PinballEventType =
+  | 'flipper' | 'bumper' | 'alvo' | 'alvos' | 'rollover' | 'neon' | 'sling'
+  | 'rampa' | 'captura' | 'ejecao' | 'lancamento' | 'skillshot' | 'missao'
+  | 'multiball' | 'jackpot' | 'extra' | 'ballsave' | 'dreno' | 'nudge'
+  | 'aviso' | 'tilt' | 'parede' | 'fim';
+export interface PinballEvent { type: PinballEventType; x: number; y: number; amount: number }
+
+// Missões em ciclo: completar paga recompensa (cresce a cada nível do ciclo)
+// e avança pra próxima. O progresso é lido dos contadores da partida.
+export interface MissionDef {
+  id: 'neon' | 'alvos' | 'rampa' | 'nucleo' | 'combo' | 'bumpers';
+  title: string;
+  goal: number; // meta exibida (letras/alvos contam os acesos)
+  reward: number;
+}
+export const MISSIONS: MissionDef[] = [
+  { id: 'neon', title: 'Acenda N·E·O·N', goal: 4, reward: 1000 },
+  { id: 'alvos', title: 'Derrube os 4 alvos', goal: 4, reward: 1250 },
+  { id: 'rampa', title: 'Suba a rampa 2 vezes', goal: 2, reward: 1500 },
+  { id: 'nucleo', title: 'Capture o Núcleo', goal: 1, reward: 1500 },
+  { id: 'combo', title: 'Chegue ao combo x8', goal: 8, reward: 2000 },
+  { id: 'bumpers', title: 'Acerte 15 bumpers', goal: 15, reward: 2000 },
+];
+
+export interface PinballStats {
+  bumperHits: number;
+  targetHits: number;
+  targetBanks: number;
+  neonCycles: number;
+  rampCount: number;
+  captures: number;
+  slingHits: number;
+  maxCombo: number;
+  missionsCompleted: number;
+  jackpots: number;
+  skillShots: number;
+  nudges: number;
+  tilts: number;
+  multiballs: number;
+}
 
 export interface PinballState {
-  ball: { x: number; y: number; vx: number; vy: number };
+  ball: Ball; // bola principal (sempre === balls[0])
+  balls: Ball[];
   flippers: [Flipper, Flipper];
   bumpers: Bumper[];
   targets: Target[];
@@ -128,9 +203,9 @@ export interface PinballState {
   phase: PinballPhase;
   power: number; // 0..1, força carregada do lançador
   charging: boolean;
-  rampT: number;
+  rampT: number; // espelho da bola principal (compatibilidade/desenho)
   score: number;
-  ballsLeft: number; // inclui a bola atual
+  ballsLeft: number; // inclui a bola atual (bolas do multiball não contam)
   multiplier: number;
   combo: number;
   comboTimer: number;
@@ -139,18 +214,57 @@ export interface PinballState {
   message: string;
   messageT: number;
   floats: FloatText[];
+  events: PinballEvent[];
   time: number;
   stillTimer: number;
+  // missão atual
+  missionIndex: number;
+  missionLevel: number;
+  missionBase: { ramp: number; captures: number; bumpers: number };
+  missionComboBest: number;
+  stats: PinballStats;
+  // núcleo / multiball
+  locks: number; // travas carregadas rumo ao multiball
+  saucerCooldown: number; // >0 = recarregando, não captura
+  multiball: boolean;
+  jackpotValue: number;
+  // proteções e empurrão
+  ballSaveT: number;
+  saveArmed: boolean;
+  tiltMeter: number; // 0..TILT_LIMIT, decai com o tempo
+  tilted: boolean;
+  nudgeCooldown: number;
+  shake: number; // 0..1, tremida da mesa pro desenho
+  flash: number; // 0..1, clarão de evento grande pro desenho
+  // internos
+  pendingSkillShot: boolean;
+  skillShotT: number;
+  skillShotAvailable: boolean; // só o primeiro lançamento da bola vale
+  prevInput: Required<PinballInput>;
+  wallEventCooldown: number;
 }
 
-export interface PinballInput { left: boolean; right: boolean; launch: boolean }
+export interface PinballInput {
+  left: boolean;
+  right: boolean;
+  launch: boolean;
+  nudgeLeft?: boolean;
+  nudgeRight?: boolean;
+  nudgeUp?: boolean;
+}
 
-const FLIP_UP_SPEED = 21; // rad/s
-const FLIP_DOWN_SPEED = 14;
+const FLIP_UP_SPEED = 25; // rad/s — sobe em ~45ms, resposta de fliperama
+const FLIP_DOWN_SPEED = 17;
+
+function makeBall(x: number, y: number, vx = 0, vy = 0, mode: BallMode = 'jogando'): Ball {
+  return { x, y, vx, vy, spin: 0, angle: 0, mode, rampT: 0, captureT: 0 };
+}
 
 export function createPinball(): PinballState {
+  const ball = makeBall(SERVE.x, SERVE.y, 0, 0, 'lancador');
   return {
-    ball: { x: SERVE.x, y: SERVE.y, vx: 0, vy: 0 },
+    ball,
+    balls: [ball],
     flippers: [
       {
         side: 'esquerda', pivotX: 134, pivotY: 664,
@@ -180,9 +294,54 @@ export function createPinball(): PinballState {
     message: '',
     messageT: 0,
     floats: [],
+    events: [],
     time: 0,
     stillTimer: 0,
+    missionIndex: 0,
+    missionLevel: 1,
+    missionBase: { ramp: 0, captures: 0, bumpers: 0 },
+    missionComboBest: 0,
+    stats: {
+      bumperHits: 0, targetHits: 0, targetBanks: 0, neonCycles: 0, rampCount: 0,
+      captures: 0, slingHits: 0, maxCombo: 0, missionsCompleted: 0, jackpots: 0,
+      skillShots: 0, nudges: 0, tilts: 0, multiballs: 0,
+    },
+    locks: 0,
+    saucerCooldown: 0,
+    multiball: false,
+    jackpotValue: 2500,
+    ballSaveT: 0,
+    saveArmed: true,
+    tiltMeter: 0,
+    tilted: false,
+    nudgeCooldown: 0,
+    shake: 0,
+    flash: 0,
+    pendingSkillShot: false,
+    skillShotT: 0,
+    skillShotAvailable: true,
+    prevInput: { left: false, right: false, launch: false, nudgeLeft: false, nudgeRight: false, nudgeUp: false },
+    wallEventCooldown: 0,
   };
+}
+
+export function missionInfo(s: PinballState): { def: MissionDef; progress: number; goal: number; reward: number } {
+  const def = MISSIONS[s.missionIndex % MISSIONS.length];
+  let progress = 0;
+  switch (def.id) {
+    case 'neon': progress = s.rollovers.filter(r => r.lit).length; break;
+    case 'alvos': progress = s.targets.filter(t => t.lit).length; break;
+    case 'rampa': progress = Math.min(def.goal, s.stats.rampCount - s.missionBase.ramp); break;
+    case 'nucleo': progress = Math.min(def.goal, s.stats.captures - s.missionBase.captures); break;
+    case 'combo': progress = Math.min(def.goal, s.missionComboBest); break;
+    case 'bumpers': progress = Math.min(def.goal, s.stats.bumperHits - s.missionBase.bumpers); break;
+  }
+  return { def, progress, goal: def.goal, reward: def.reward + (s.missionLevel - 1) * 500 };
+}
+
+function pushEvent(s: PinballState, type: PinballEventType, x: number, y: number, amount = 0) {
+  s.events.push({ type, x, y, amount });
+  if (s.events.length > 64) s.events.splice(0, s.events.length - 64);
 }
 
 function setMessage(s: PinballState, text: string, dur = 1.7) {
@@ -190,71 +349,172 @@ function setMessage(s: PinballState, text: string, dur = 1.7) {
   s.messageT = dur;
 }
 
-function addFloat(s: PinballState, x: number, y: number, text: string) {
-  s.floats.push({ x, y, text, t: 0 });
-  if (s.floats.length > 14) s.floats.splice(0, s.floats.length - 14);
+function addFloat(s: PinballState, x: number, y: number, text: string, kind: FloatText['kind'] = 'pontos') {
+  s.floats.push({ x, y, text, t: 0, kind });
+  if (s.floats.length > 16) s.floats.splice(0, s.floats.length - 16);
 }
 
-// Pontua com multiplicador + bônus de combo (acertos em até 2,5s um do outro).
-function addScore(s: PinballState, base: number, x: number, y: number) {
-  s.combo = s.comboTimer > 0 ? s.combo + 1 : 1;
-  s.comboTimer = COMBO_WINDOW;
-  const bonus = Math.min(s.combo - 1, 8) * 25;
-  const points = base * s.multiplier + bonus;
-  s.score += points;
-  addFloat(s, x, y - 18, `+${points}`);
-  if (s.combo >= 4) addFloat(s, s.ball.x, s.ball.y - 34, `COMBO x${s.combo}`);
+function checkExtraBall(s: PinballState) {
   if (!s.extraBallGiven && s.score >= EXTRA_BALL_AT) {
     s.extraBallGiven = true;
     s.ballsLeft += 1;
     setMessage(s, 'Bola extra!', 2.2);
+    pushEvent(s, 'extra', 194, 360, s.score);
+    s.flash = Math.max(s.flash, 0.7);
   }
+}
+
+// Bônus direto (missão, patamar de combo, skill shot): não mexe no combo.
+function awardBonus(s: PinballState, points: number, x: number, y: number, label?: string) {
+  if (s.tilted || points <= 0) return 0;
+  s.score += points;
+  addFloat(s, x, y, label ?? `+${points.toLocaleString('pt-BR')}`, 'destaque');
+  checkExtraBall(s);
   return points;
 }
 
+// Pontua com multiplicador + bônus de combo (acertos em até 2,5s um do outro)
+// e bônus de patamar nos combos 5/10/15/20.
+function addScore(s: PinballState, base: number, x: number, y: number) {
+  if (s.tilted) return 0;
+  s.combo = s.comboTimer > 0 ? s.combo + 1 : 1;
+  s.comboTimer = COMBO_WINDOW;
+  s.stats.maxCombo = Math.max(s.stats.maxCombo, s.combo);
+  s.missionComboBest = Math.max(s.missionComboBest, s.combo);
+  const bonus = Math.min(s.combo - 1, 8) * 25;
+  const points = base * s.multiplier + bonus;
+  s.score += points;
+  addFloat(s, x, y - 18, `+${points.toLocaleString('pt-BR')}`);
+  if (s.combo >= 4) addFloat(s, x, y - 40, `COMBO x${s.combo}`, 'destaque');
+  if (s.combo === 5 || s.combo === 10 || s.combo === 15 || s.combo === 20) {
+    const tier = (s.combo / 5) * 250 * s.multiplier;
+    awardBonus(s, tier, x, y - 62, `COMBO x${s.combo} +${tier.toLocaleString('pt-BR')}`);
+    s.flash = Math.max(s.flash, 0.35);
+  }
+  checkExtraBall(s);
+  return points;
+}
+
+function completeMission(s: PinballState, x: number, y: number) {
+  const { def, reward } = missionInfo(s);
+  const points = reward * s.multiplier;
+  s.stats.missionsCompleted += 1;
+  awardBonus(s, points, x, y, `MISSÃO +${points.toLocaleString('pt-BR')}`);
+  setMessage(s, `Missão completa: ${def.title}`, 2.2);
+  pushEvent(s, 'missao', x, y, points);
+  s.flash = Math.max(s.flash, 0.8);
+  s.missionIndex += 1;
+  if (s.missionIndex >= MISSIONS.length) {
+    s.missionIndex = 0;
+    s.missionLevel += 1;
+  }
+  s.missionBase = { ramp: s.stats.rampCount, captures: s.stats.captures, bumpers: s.stats.bumperHits };
+  s.missionComboBest = 0;
+}
+
+// Confere a missão atual depois de um contador andar. `justFinished` marca os
+// ciclos (NEON/alvos) cujo progresso visual zera no instante da conclusão.
+function checkMission(s: PinballState, x: number, y: number, justFinished?: MissionDef['id']) {
+  if (s.tilted || s.over) return;
+  const { def, progress, goal } = missionInfo(s);
+  if (justFinished === def.id || progress >= goal) completeMission(s, x, y);
+}
+
+function syncPhase(s: PinballState) {
+  if (s.over) { s.phase = 'fim'; return; }
+  if (s.balls.some(b => b.mode === 'jogando')) s.phase = 'jogando';
+  else s.phase = s.balls[0]?.mode ?? 'fim';
+  s.rampT = s.ball.rampT;
+}
+
 function serveBall(s: PinballState) {
-  s.ball.x = SERVE.x;
-  s.ball.y = SERVE.y;
-  s.ball.vx = 0;
-  s.ball.vy = 0;
-  s.phase = 'lancador';
+  const ball = s.balls[0];
+  s.balls.length = 1;
+  s.ball = ball;
+  ball.x = SERVE.x;
+  ball.y = SERVE.y;
+  ball.vx = 0;
+  ball.vy = 0;
+  ball.spin = 0;
+  ball.mode = 'lancador';
+  ball.rampT = 0;
+  ball.captureT = 0;
   s.power = 0;
   s.charging = false;
   s.stillTimer = 0;
+  s.pendingSkillShot = false;
+  s.multiball = false;
+  syncPhase(s);
 }
 
-function drainBall(s: PinballState) {
+// Última bola drenou (ou TILT consumiu a bola): perde uma e serve a próxima.
+function loseBall(s: PinballState) {
   s.ballsLeft -= 1;
   s.combo = 0;
   s.comboTimer = 0;
   s.multiplier = 1;
-  for (const r of s.rollovers) r.lit = false;
+  s.skillShotAvailable = true;
+  s.tiltMeter = 0;
+  s.tilted = false;
+  s.ballSaveT = 0;
+  s.saveArmed = true;
+  s.saucerCooldown = 0;
   for (const t of s.targets) t.lit = false;
   if (s.ballsLeft <= 0) {
     s.ballsLeft = 0;
     s.over = true;
-    s.phase = 'fim';
     setMessage(s, 'Fim de jogo', 3);
+    pushEvent(s, 'fim', 194, 360, s.score);
+    syncPhase(s);
   } else {
     setMessage(s, s.ballsLeft === 1 ? 'Última bola!' : 'Bola perdida');
     serveBall(s);
   }
 }
 
-function capSpeed(s: PinballState) {
-  const sp = Math.hypot(s.ball.vx, s.ball.vy);
+function startMultiball(s: PinballState) {
+  s.multiball = true;
+  s.locks = 0;
+  s.jackpotValue = 2500;
+  s.ballSaveT = Math.max(s.ballSaveT, MULTIBALL_SAVE_TIME);
+  s.stats.multiballs += 1;
+  // duas bolas novas caem pelas pistas do topo, uma de cada lado
+  s.balls.push(makeBall(84, 92, 130, 30));
+  s.balls.push(makeBall(288, 92, -130, 30));
+  setMessage(s, 'MULTIBALL!', 2.4);
+  addFloat(s, 194, 300, 'MULTIBALL', 'destaque');
+  pushEvent(s, 'multiball', SAUCER.x, SAUCER.y, 3);
+  s.flash = 1;
+  s.shake = Math.max(s.shake, 0.6);
+  syncPhase(s);
+}
+
+function awardJackpot(s: PinballState, x: number, y: number) {
+  if (s.tilted) return;
+  const value = s.jackpotValue;
+  s.jackpotValue += 500;
+  s.stats.jackpots += 1;
+  awardBonus(s, value * s.multiplier, x, y - 30, `JACKPOT +${(value * s.multiplier).toLocaleString('pt-BR')}`);
+  setMessage(s, 'JACKPOT!', 1.8);
+  pushEvent(s, 'jackpot', x, y, value);
+  s.flash = 1;
+  s.shake = Math.max(s.shake, 0.5);
+}
+
+function capSpeed(ball: Ball) {
+  const sp = Math.hypot(ball.vx, ball.vy);
   if (sp > MAX_SPEED) {
-    s.ball.vx = (s.ball.vx / sp) * MAX_SPEED;
-    s.ball.vy = (s.ball.vy / sp) * MAX_SPEED;
+    ball.vx = (ball.vx / sp) * MAX_SPEED;
+    ball.vy = (ball.vy / sp) * MAX_SPEED;
   }
 }
 
 // Colisão bola x segmento: empurra para fora e reflete a velocidade normal.
 function collideSegment(
-  s: PinballState, x1: number, y1: number, x2: number, y2: number,
+  ball: Ball, x1: number, y1: number, x2: number, y2: number,
   restitution: number, friction = 0, h = 0,
 ): { hit: boolean; nx: number; ny: number; cx: number; cy: number; preVx: number; preVy: number } {
-  const b = s.ball;
+  const b = ball;
   const dx = x2 - x1;
   const dy = y2 - y1;
   const len2 = dx * dx + dy * dy || 1;
@@ -281,6 +541,9 @@ function collideSegment(
   if (vn < 0) {
     b.vx -= (1 + restitution) * vn * nx;
     b.vy -= (1 + restitution) * vn * ny;
+    // atrito da borracha gera um pouco de efeito na bola
+    const vt = preVx * -ny + preVy * nx;
+    b.spin = Math.max(-1, Math.min(1, b.spin + vt * 0.00012));
   }
   if (friction > 0 && h > 0) {
     // atrito de rolamento: segura a bola nas guias e na palheta
@@ -295,9 +558,9 @@ function collideSegment(
 }
 
 function collideCircle(
-  s: PinballState, x: number, y: number, r: number, restitution: number, minKick = 0,
+  ball: Ball, x: number, y: number, r: number, restitution: number, minKick = 0,
 ): boolean {
-  const b = s.ball;
+  const b = ball;
   let nx = b.x - x;
   let ny = b.y - y;
   const dist = Math.hypot(nx, ny);
@@ -320,6 +583,25 @@ function collideCircle(
   return true;
 }
 
+// Bola x bola (multiball): separação + troca elástica do momento normal.
+function collideBalls(a: Ball, b: Ball) {
+  if (a.mode !== 'jogando' || b.mode !== 'jogando') return;
+  let nx = b.x - a.x;
+  let ny = b.y - a.y;
+  const dist = Math.hypot(nx, ny);
+  if (dist >= BALL_R * 2 || dist < 0.001) return;
+  nx /= dist;
+  ny /= dist;
+  const push = (BALL_R * 2 - dist) / 2;
+  a.x -= nx * push; a.y -= ny * push;
+  b.x += nx * push; b.y += ny * push;
+  const rel = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+  if (rel >= 0) return;
+  const impulse = -rel * 0.92; // quase elástico, massas iguais
+  a.vx -= impulse * nx; a.vy -= impulse * ny;
+  b.vx += impulse * nx; b.vy += impulse * ny;
+}
+
 function stepFlippers(s: PinballState, h: number) {
   for (const f of s.flippers) {
     const target = f.pressed ? f.upAngle : f.restAngle;
@@ -331,10 +613,23 @@ function stepFlippers(s: PinballState, h: number) {
   }
 }
 
-function collideFlipper(s: PinballState, f: Flipper, h: number) {
+function collideFlipper(ball: Ball, f: Flipper, h: number) {
   const tip = flipperTip(f);
-  const probe = collideSegment(s, f.pivotX, f.pivotY, tip.x, tip.y, 0.3, 2.4, h);
-  if (!probe.hit || Math.abs(f.angVel) <= 0.5) return;
+  const probe = collideSegment(ball, f.pivotX, f.pivotY, tip.x, tip.y, 0.28, 2.4, h);
+  if (!probe.hit) return;
+  if (Math.abs(f.angVel) <= 0.5) {
+    // palheta parada: segurada (cradle) — com ela levantada, o atrito forte
+    // assenta a bola no vão entre palheta e guia em vez de escorregar.
+    if (f.pressed) {
+      const tx = -probe.ny;
+      const ty = probe.nx;
+      const vt = ball.vx * tx + ball.vy * ty;
+      const damped = vt * Math.exp(-7 * h);
+      ball.vx += (damped - vt) * tx;
+      ball.vy += (damped - vt) * ty;
+    }
+    return;
+  }
   // reflexão contra superfície em movimento: v' = v - (1+e)·((v-vs)·n)·n,
   // com vs = velocidade da palheta no ponto de contato (ω × r). Aplicada uma
   // vez por resolução, sem empilhar impulso a cada subpasso de contato.
@@ -344,7 +639,7 @@ function collideFlipper(s: PinballState, f: Flipper, h: number) {
   const svy = f.angVel * rx;
   const vnRel = (probe.preVx - svx) * probe.nx + (probe.preVy - svy) * probe.ny;
   if (vnRel >= 0) return;
-  const b = s.ball;
+  const b = ball;
   b.vx = probe.preVx - 1.35 * vnRel * probe.nx;
   b.vy = probe.preVy - 1.35 * vnRel * probe.ny;
   // soco extra quando a palheta está subindo contra a bola
@@ -352,6 +647,9 @@ function collideFlipper(s: PinballState, f: Flipper, h: number) {
   if (vnSurf > 150) {
     b.vx += probe.nx * vnSurf * 0.22;
     b.vy += probe.ny * vnSurf * 0.22;
+    // contato perto da ponta põe efeito na bola (english)
+    const along = Math.hypot(rx, ry) / FLIPPER_LEN;
+    b.spin = Math.max(-1, Math.min(1, b.spin + (f.side === 'esquerda' ? 1 : -1) * along * 0.45));
   }
   // atrito de rolamento sobre a palheta
   const tx = -probe.ny;
@@ -362,59 +660,110 @@ function collideFlipper(s: PinballState, f: Flipper, h: number) {
   b.vy += (damped - vt) * ty;
 }
 
-function physicsSubstep(s: PinballState, h: number) {
-  const b = s.ball;
-  stepFlippers(s, h);
+function ejectFromSaucer(s: PinballState, ball: Ball) {
+  ball.mode = 'jogando';
+  ball.captureT = 0;
+  ball.x = SAUCER.x;
+  ball.y = SAUCER.y;
+  // ejeta pra cima alternando o lado, rumo aos bumpers/alvos
+  const dir = s.stats.captures % 2 === 0 ? 1 : -1;
+  ball.vx = dir * 250;
+  ball.vy = -850;
+  ball.spin = dir * 0.3;
+  s.saucerCooldown = SAUCER_RECHARGE;
+  pushEvent(s, 'ejecao', SAUCER.x, SAUCER.y, s.locks);
+  if (s.locks >= LOCKS_FOR_MULTIBALL && !s.multiball) startMultiball(s);
+  syncPhase(s);
+}
 
-  if (s.phase === 'rampa') {
-    s.rampT += h / RAMP_TIME;
-    if (s.rampT >= 1) {
+function physicsSubstep(s: PinballState, ball: Ball, h: number) {
+  const b = ball;
+
+  if (b.mode === 'rampa') {
+    b.rampT += h / RAMP_TIME;
+    if (b.rampT >= 1) {
       const p = rampPoint(1);
       b.x = p.x; b.y = p.y;
       b.vx = -30; b.vy = 60;
-      s.phase = 'jogando';
+      b.mode = 'jogando';
     } else {
-      const p = rampPoint(s.rampT);
+      const p = rampPoint(b.rampT);
       b.x = p.x; b.y = p.y;
       b.vx = 0; b.vy = 0;
     }
     return;
   }
 
+  if (b.mode === 'captura') {
+    b.captureT += h / CAPTURE_TIME;
+    // a bola afunda pro centro do Núcleo enquanto está segurada
+    b.x += (SAUCER.x - b.x) * Math.min(1, h * 14);
+    b.y += (SAUCER.y - b.y) * Math.min(1, h * 14);
+    b.vx = 0;
+    b.vy = 0;
+    if (b.captureT >= 1) ejectFromSaucer(s, b);
+    return;
+  }
+
   b.vy += GRAVITY * h;
   b.vx *= 1 - 0.015 * h; // arrasto mínimo
+  // efeito (spin): curva lateral sutil, proporcional à velocidade vertical
+  b.vx += -b.spin * b.vy * 0.055 * h;
+  b.spin *= Math.exp(-0.7 * h);
   b.x += b.vx * h;
   b.y += b.vy * h;
+  b.angle += (b.vx / BALL_R) * h;
 
   for (const w of WALLS) {
     const rest = w.kind === 'guia' ? 0.12 : w.kind === 'placa' ? 0.28 : 0.45;
     const friction = w.kind === 'guia' ? 4.0 : w.kind === 'placa' ? 2.0 : w.kind === 'trilho' ? 0.5 : 0.35;
-    collideSegment(s, w.x1, w.y1, w.x2, w.y2, rest, friction, h);
+    const hit = collideSegment(b, w.x1, w.y1, w.x2, w.y2, rest, friction, h);
+    if (hit.hit && s.wallEventCooldown <= 0
+      && Math.hypot(hit.preVx, hit.preVy) > 620 && w.kind === 'parede') {
+      s.wallEventCooldown = 0.09;
+      pushEvent(s, 'parede', b.x, b.y, Math.hypot(hit.preVx, hit.preVy));
+    }
   }
-  for (const p of POSTS) collideCircle(s, p.x, p.y, p.r, 0.5);
+  if (b.vy > 30) {
+    collideSegment(b, LANE_GATE.x1, LANE_GATE.y1, LANE_GATE.x2, LANE_GATE.y2, 0.35, 0.5, h);
+  }
+  for (const p of POSTS) collideCircle(b, p.x, p.y, p.r, 0.5);
   for (const f of s.flippers) {
-    collideCircle(s, f.pivotX, f.pivotY, 9, 0.35); // base da palheta
-    collideFlipper(s, f, h);
+    collideCircle(b, f.pivotX, f.pivotY, 9, 0.35); // base da palheta
+    collideFlipper(b, f, h);
   }
 
   for (const bumper of s.bumpers) {
-    if (collideCircle(s, bumper.x, bumper.y, bumper.r, 0.6, 640) && bumper.cooldown <= 0) {
+    if (collideCircle(b, bumper.x, bumper.y, bumper.r, 0.6, 640) && bumper.cooldown <= 0) {
       bumper.cooldown = 0.12;
       bumper.flash = 1;
+      s.stats.bumperHits += 1;
       addScore(s, 100, bumper.x, bumper.y - bumper.r);
+      pushEvent(s, 'bumper', bumper.x, bumper.y, s.combo);
+      checkMission(s, bumper.x, bumper.y - 44);
     }
   }
 
   for (const target of s.targets) {
-    if (collideCircle(s, target.x, target.y, target.r, 0.55, 400) && target.flash <= 0) {
+    if (collideCircle(b, target.x, target.y, target.r, 0.55, 400) && target.flash <= 0) {
       target.flash = 1;
+      s.stats.targetHits += 1;
+      pushEvent(s, 'alvo', target.x, target.y, s.combo);
       if (!target.lit) {
         target.lit = true;
         addScore(s, 250, target.x, target.y);
         if (s.targets.every(t => t.lit)) {
           for (const t of s.targets) t.lit = false;
-          addScore(s, 1000, 194, 360);
-          setMessage(s, 'Todos os alvos! +bônus');
+          s.stats.targetBanks += 1;
+          if (s.multiball) awardJackpot(s, 194, 362);
+          else {
+            addScore(s, 1000, 194, 360);
+            setMessage(s, 'Todos os alvos! +bônus');
+          }
+          pushEvent(s, 'alvos', 194, 362, 1000);
+          checkMission(s, 194, 330, 'alvos');
+        } else {
+          checkMission(s, target.x, target.y - 30);
         }
       } else {
         addScore(s, 50, target.x, target.y);
@@ -423,29 +772,33 @@ function physicsSubstep(s: PinballState, h: number) {
   }
 
   for (const sling of s.slings) {
-    const hit = collideSegment(s, sling.ax, sling.ay, sling.cx, sling.cy, 0.4);
+    const hit = collideSegment(b, sling.ax, sling.ay, sling.cx, sling.cy, 0.4);
     if (hit.hit && sling.cooldown <= 0) {
       sling.cooldown = 0.18;
       sling.flash = 1;
       // chute do slingshot na direção da normal da face
-      s.ball.vx += hit.nx * 520;
-      s.ball.vy += hit.ny * 520 - 60;
-      const out = Math.hypot(s.ball.vx, s.ball.vy);
-      if (out > 800) { s.ball.vx *= 800 / out; s.ball.vy *= 800 / out; }
+      b.vx += hit.nx * 520;
+      b.vy += hit.ny * 520 - 60;
+      const out = Math.hypot(b.vx, b.vy);
+      if (out > 800) { b.vx *= 800 / out; b.vy *= 800 / out; }
+      s.stats.slingHits += 1;
       addScore(s, 50, (sling.ax + sling.cx) / 2, (sling.ay + sling.cy) / 2);
+      pushEvent(s, 'sling', (sling.ax + sling.cx) / 2, (sling.ay + sling.cy) / 2, s.combo);
     }
   }
 
-  // rollovers NEON
-  if (s.phase === 'jogando') {
+  if (b.mode === 'jogando') {
+    // rollovers NEON
     for (const r of s.rollovers) {
       if (r.cooldown <= 0 && Math.hypot(b.x - r.x, b.y - r.y) < 20) {
         r.cooldown = 0.7;
+        pushEvent(s, 'rollover', r.x, r.y, r.lit ? 0 : 1);
         if (!r.lit) {
           r.lit = true;
           addScore(s, 150, r.x, r.y);
           if (s.rollovers.every(o => o.lit)) {
             for (const o of s.rollovers) o.lit = false;
+            s.stats.neonCycles += 1;
             if (s.multiplier < MAX_MULTIPLIER) {
               s.multiplier += 1;
               setMessage(s, `NEON! Multiplicador ${s.multiplier}x`);
@@ -453,6 +806,11 @@ function physicsSubstep(s: PinballState, h: number) {
               setMessage(s, 'NEON! Bônus máximo');
             }
             addScore(s, 500, 194, 170);
+            pushEvent(s, 'neon', 194, 150, s.multiplier);
+            s.flash = Math.max(s.flash, 0.55);
+            checkMission(s, 194, 196, 'neon');
+          } else {
+            checkMission(s, r.x, r.y - 34);
           }
         } else {
           addScore(s, 25, r.x, r.y);
@@ -460,35 +818,93 @@ function physicsSubstep(s: PinballState, h: number) {
       }
     }
 
+    // skill shot: lançamento na zona marcada que contorna o arco
+    if (s.pendingSkillShot && b === s.ball && b.x < 356 && b.y < 176) {
+      s.pendingSkillShot = false;
+      s.stats.skillShots += 1;
+      const points = 1000 * s.multiplier;
+      awardBonus(s, points, b.x, b.y + 34, `SKILL SHOT +${points.toLocaleString('pt-BR')}`);
+      setMessage(s, 'Skill shot!', 1.6);
+      pushEvent(s, 'skillshot', b.x, b.y, points);
+      s.flash = Math.max(s.flash, 0.6);
+    }
+
+    // captura do Núcleo: bola devagar sobre o buraco cai e fica segurada
+    if (!s.tilted && s.saucerCooldown <= 0
+      && Math.hypot(b.x - SAUCER.x, b.y - SAUCER.y) < SAUCER_CAPTURE_R
+      && Math.hypot(b.vx, b.vy) < SAUCER_MAX_SPEED) {
+      b.mode = 'captura';
+      b.captureT = 0;
+      s.stats.captures += 1;
+      if (!s.multiball) s.locks = Math.min(LOCKS_FOR_MULTIBALL, s.locks + 1);
+      if (s.multiball) awardJackpot(s, SAUCER.x, SAUCER.y);
+      else {
+        addScore(s, 500, SAUCER.x, SAUCER.y);
+        setMessage(
+          s,
+          s.locks >= LOCKS_FOR_MULTIBALL
+            ? 'Núcleo cheio!'
+            : `Núcleo ${s.locks}/${LOCKS_FOR_MULTIBALL} — multiball a caminho`,
+          1.6,
+        );
+      }
+      pushEvent(s, 'captura', SAUCER.x, SAUCER.y, s.locks);
+      s.flash = Math.max(s.flash, 0.5);
+      checkMission(s, SAUCER.x, SAUCER.y - 44);
+      syncPhase(s);
+      return;
+    }
+
     // captura da rampa: bola subindo pela boca
     if (b.vy < -140 && Math.hypot(b.x - RAMP_MOUTH.x, b.y - RAMP_MOUTH.y) < 26) {
-      s.phase = 'rampa';
-      s.rampT = 0;
-      addScore(s, 750, RAMP_MOUTH.x, RAMP_MOUTH.y);
-      setMessage(s, 'Rampa neon!', 1.2);
+      b.mode = 'rampa';
+      b.rampT = 0;
+      s.stats.rampCount += 1;
+      if (s.multiball) awardJackpot(s, RAMP_MOUTH.x, RAMP_MOUTH.y);
+      else {
+        addScore(s, 750, RAMP_MOUTH.x, RAMP_MOUTH.y);
+        setMessage(s, 'Rampa neon!', 1.2);
+      }
+      pushEvent(s, 'rampa', RAMP_MOUTH.x, RAMP_MOUTH.y, s.combo);
+      checkMission(s, RAMP_MOUTH.x - 30, RAMP_MOUTH.y - 40);
+      syncPhase(s);
       return;
     }
   }
 
-  capSpeed(s);
+  capSpeed(b);
+}
 
-  // bola assentou de volta no canal: pode relançar
-  if (s.phase === 'jogando' && b.x > LANE_X + 4 && b.y > PLUNGER_Y - 46
-    && Math.hypot(b.vx, b.vy) < 210) {
-    serveBall(s);
-    setMessage(s, 'Relance a bola!', 1.2);
-    return;
+function applyNudge(s: PinballState, dirX: number, dirY: number) {
+  if (s.tilted || s.over || s.nudgeCooldown > 0) return;
+  const playing = s.balls.filter(b => b.mode === 'jogando' && b.x < LANE_X);
+  if (playing.length === 0) return;
+  s.nudgeCooldown = NUDGE_COOLDOWN;
+  s.stats.nudges += 1;
+  for (const b of playing) {
+    b.vx += dirX * 215;
+    b.vy += dirY * 185 - 55; // todo empurrão também levanta um pouco a bola
+    b.spin = Math.max(-1, Math.min(1, b.spin + dirX * 0.25));
+    capSpeed(b);
   }
-
-  // dreno
-  if (b.y - BALL_R > PIN_H) {
-    drainBall(s);
-    return;
-  }
-
-  // rede de segurança: bola fora da mesa por algum caminho estranho
-  if (b.x < -30 || b.x > PIN_W + 30 || b.y < -60) {
-    b.x = 194; b.y = 200; b.vx = 0; b.vy = 120;
+  s.shake = Math.min(1, s.shake + 0.55);
+  pushEvent(s, 'nudge', playing[0].x, playing[0].y, s.tiltMeter);
+  const before = s.tiltMeter;
+  s.tiltMeter = Math.min(TILT_LIMIT, s.tiltMeter + 34);
+  if (s.tiltMeter >= TILT_LIMIT) {
+    s.tilted = true;
+    s.stats.tilts += 1;
+    s.ballSaveT = 0;
+    s.combo = 0;
+    s.comboTimer = 0;
+    setMessage(s, 'TILT!', 2.6);
+    addFloat(s, 194, 360, 'TILT', 'destaque');
+    pushEvent(s, 'tilt', 194, 360, 0);
+    s.shake = 1;
+    s.flash = Math.max(s.flash, 0.6);
+  } else if (s.tiltMeter >= TILT_WARN_AT && before < TILT_WARN_AT) {
+    setMessage(s, 'Cuidado! Quase TILT', 1.4);
+    pushEvent(s, 'aviso', 194, 360, s.tiltMeter);
   }
 }
 
@@ -496,7 +912,7 @@ export function stepPinball(s: PinballState, input: PinballInput, dt: number) {
   const step = Math.max(0, Math.min(dt, 0.05));
   s.time += step;
   if (s.messageT > 0) s.messageT -= step;
-  for (const f of s.floats) { f.t += step; f.y -= 34 * step; }
+  for (const f of s.floats) { f.t += step; f.y -= 36 * step; }
   s.floats = s.floats.filter(f => f.t < 0.95);
   for (const b of s.bumpers) { b.flash = Math.max(0, b.flash - step * 5); b.cooldown -= step; }
   for (const t of s.targets) t.flash = Math.max(0, t.flash - step * 5);
@@ -506,52 +922,140 @@ export function stepPinball(s: PinballState, input: PinballInput, dt: number) {
     s.comboTimer -= step;
     if (s.comboTimer <= 0) s.combo = 0;
   }
+  s.shake = Math.max(0, s.shake - step * 3.2);
+  s.flash = Math.max(0, s.flash - step * 2.6);
+  s.saucerCooldown = Math.max(0, s.saucerCooldown - step);
+  s.nudgeCooldown = Math.max(0, s.nudgeCooldown - step);
+  s.wallEventCooldown = Math.max(0, s.wallEventCooldown - step);
+  if (s.ballSaveT > 0) s.ballSaveT = Math.max(0, s.ballSaveT - step);
+  if (!s.tilted && s.tiltMeter > 0) s.tiltMeter = Math.max(0, s.tiltMeter - step * 13);
+  if (s.pendingSkillShot) {
+    s.skillShotT -= step;
+    if (s.skillShotT <= 0) s.pendingSkillShot = false;
+  }
   if (s.over || step === 0) return;
 
-  s.flippers[0].pressed = input.left;
-  s.flippers[1].pressed = input.right;
+  const prev = s.prevInput;
+  const left = input.left && !s.tilted;
+  const right = input.right && !s.tilted;
+  if (left && !prev.left) pushEvent(s, 'flipper', s.flippers[0].pivotX, s.flippers[0].pivotY, 0);
+  if (right && !prev.right) pushEvent(s, 'flipper', s.flippers[1].pivotX, s.flippers[1].pivotY, 1);
+  s.flippers[0].pressed = left;
+  s.flippers[1].pressed = right;
+
+  // empurrão: só na borda do comando (segurar não empurra de novo)
+  if (input.nudgeLeft && !prev.nudgeLeft) applyNudge(s, -1, 0);
+  if (input.nudgeRight && !prev.nudgeRight) applyNudge(s, 1, 0);
+  if (input.nudgeUp && !prev.nudgeUp) applyNudge(s, 0, -1);
+  s.prevInput = {
+    left, right, launch: input.launch,
+    nudgeLeft: !!input.nudgeLeft, nudgeRight: !!input.nudgeRight, nudgeUp: !!input.nudgeUp,
+  };
 
   // lançador: segurar carrega, soltar dispara
-  if (s.phase === 'lancador') {
+  const serve = s.balls[0];
+  if (serve.mode === 'lancador' && s.balls.length === 1) {
     if (input.launch) {
       s.charging = true;
       s.power = Math.min(1, s.power + step / 1.15);
     } else if (s.charging) {
       s.charging = false;
-      s.phase = 'jogando';
-      s.ball.vx = 0;
-      s.ball.vy = -(720 + s.power * 1080);
+      serve.mode = 'jogando';
+      serve.vx = 0;
+      serve.vy = -(720 + s.power * 1080);
+      s.pendingSkillShot = s.skillShotAvailable
+        && s.power >= SKILL_ZONE[0] && s.power <= SKILL_ZONE[1];
+      s.skillShotAvailable = false;
+      s.skillShotT = 4;
+      if (s.saveArmed) s.ballSaveT = Math.max(s.ballSaveT, BALL_SAVE_TIME);
+      pushEvent(s, 'lancamento', serve.x, serve.y, s.power);
       s.power = 0;
       setMessage(s, '', 0);
+      syncPhase(s);
     }
   }
 
   // subpassos para a bola rápida não atravessar paredes/palhetas
-  const speed = Math.hypot(s.ball.vx, s.ball.vy);
-  const n = Math.max(1, Math.min(24, Math.ceil((speed * step) / 5)));
+  const maxSpeed = Math.max(...s.balls.map(b => Math.hypot(b.vx, b.vy)), 0);
+  const n = Math.max(1, Math.min(24, Math.ceil((maxSpeed * step) / 5)));
   const h = step / n;
-  for (let i = 0; i < n && !s.over; i++) physicsSubstep(s, h);
+  for (let i = 0; i < n && !s.over; i++) {
+    stepFlippers(s, h);
+    for (const ball of [...s.balls]) physicsSubstep(s, ball, h);
+    for (let a = 0; a < s.balls.length; a++) {
+      for (let b = a + 1; b < s.balls.length; b++) collideBalls(s.balls[a], s.balls[b]);
+    }
+    // bola assentou de volta no canal: pode relançar (só com bola única)
+    const only = s.balls.length === 1 ? s.balls[0] : null;
+    if (only && only.mode === 'jogando' && only.x > LANE_X + 4 && only.y > PLUNGER_Y - 46
+      && Math.hypot(only.vx, only.vy) < 210) {
+      serveBall(s);
+      setMessage(s, 'Relance a bola!', 1.2);
+      break;
+    }
+    // drenos
+    for (const ball of [...s.balls]) {
+      if (ball.mode === 'jogando' && ball.y - BALL_R > PIN_H) {
+        pushEvent(s, 'dreno', ball.x, PIN_H - 30, s.balls.length);
+        if (s.balls.length > 1) {
+          // bola do multiball: some, as outras seguem; ball save repõe
+          s.balls.splice(s.balls.indexOf(ball), 1);
+          s.ball = s.balls[0];
+          if (s.ballSaveT > 0 && !s.tilted) {
+            const saved = makeBall(LANE_BALL_X, PLUNGER_Y - 60, 0, -1680);
+            s.balls.push(saved);
+            setMessage(s, 'Ball save!', 1.4);
+            pushEvent(s, 'ballsave', saved.x, saved.y, 0);
+          } else if (s.balls.length === 1 && s.multiball) {
+            s.multiball = false;
+            setMessage(s, 'Fim do multiball', 1.6);
+          }
+          syncPhase(s);
+        } else if (s.ballSaveT > 0 && s.saveArmed && !s.tilted) {
+          s.saveArmed = false;
+          s.ballSaveT = 0;
+          setMessage(s, 'Ball save! Lance de novo', 1.8);
+          pushEvent(s, 'ballsave', ball.x, PIN_H - 60, 0);
+          s.flash = Math.max(s.flash, 0.5);
+          serveBall(s);
+          s.skillShotAvailable = false;
+        } else {
+          loseBall(s);
+        }
+        if (s.over) break;
+      }
+      // rede de segurança: bola fora da mesa por algum caminho estranho
+      if (ball.mode === 'jogando' && (ball.x < -30 || ball.x > PIN_W + 30 || ball.y < -60)) {
+        ball.x = 194; ball.y = 200; ball.vx = 0; ball.vy = 120;
+      }
+    }
+  }
+  syncPhase(s);
+
+  // missão de combo pode fechar no instante do acerto
+  if (!s.tilted && missionInfo(s).def.id === 'combo') checkMission(s, 194, 330);
 
   // bola parada em lugar estranho (equilibrada): empurrãozinho de volta ao jogo.
   // Bola presa na palheta levantada é jogada legítima e não é mexida.
-  if (s.phase === 'jogando') {
-    const sp = Math.hypot(s.ball.vx, s.ball.vy);
+  if (s.balls.length === 1 && s.balls[0].mode === 'jogando') {
+    const ball = s.balls[0];
+    const sp = Math.hypot(ball.vx, ball.vy);
     const onFlipper = s.flippers.some(f => {
       const tip = flipperTip(f);
       const dx = tip.x - f.pivotX;
       const dy = tip.y - f.pivotY;
       const t = Math.max(0, Math.min(1,
-        ((s.ball.x - f.pivotX) * dx + (s.ball.y - f.pivotY) * dy) / (FLIPPER_LEN * FLIPPER_LEN)));
+        ((ball.x - f.pivotX) * dx + (ball.y - f.pivotY) * dy) / (FLIPPER_LEN * FLIPPER_LEN)));
       const cx = f.pivotX + t * dx;
       const cy = f.pivotY + t * dy;
-      return Math.hypot(s.ball.x - cx, s.ball.y - cy) < BALL_R + 4;
+      return Math.hypot(ball.x - cx, ball.y - cy) < BALL_R + 4;
     });
-    if (sp < 32 && !onFlipper && s.ball.x < LANE_X) {
+    if (sp < 32 && !onFlipper && ball.x < LANE_X) {
       s.stillTimer += step;
       if (s.stillTimer > 2) {
         s.stillTimer = 0;
-        s.ball.vx += s.ball.x < 194 ? 70 : -70;
-        s.ball.vy -= 90;
+        ball.vx += ball.x < 194 ? 70 : -70;
+        ball.vy -= 90;
       }
     } else {
       s.stillTimer = 0;

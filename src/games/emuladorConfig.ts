@@ -1,7 +1,8 @@
 // Configuração dos emuladores (Arcade MAME/FBNeo + Retrô) via EmulatorJS.
-// A ROM é sempre do jogador: arquivo local virando blob URL no aparelho
-// dele. Nada é enviado nem hospedado pela Arena pro jogador; o CDN oficial
-// só entrega o emulador (loader + core), sob demanda, ao abrir a tela.
+// A ROM é sempre do jogador: arquivo local (File com nome+extensão) entregue
+// ao iframe do player no aparelho dele. Nada é enviado nem hospedado pela
+// Arena pro jogador; o CDN oficial só entrega o emulador (loader + core),
+// sob demanda, ao abrir a tela.
 // Exceção só do dono: a biblioteca privada dele (R2, API só-admin).
 //
 // Cada sistema declara suas EXIGÊNCIAS de forma explícita (BIOS, formatos,
@@ -37,8 +38,11 @@ export type BiosRequirement = {
   note: string;
   // Nomes de arquivo reconhecidos como BIOS na biblioteca privada.
   fileNames?: readonly string[];
-  // Jogador pode selecionar a própria BIOS local (blob, sem upload).
+  // Jogador pode selecionar a própria BIOS local (arquivo local, sem upload).
   localUpload?: boolean;
+  // BIOS automática só com nome reconhecido (arcade: só neogeo.zip entra;
+  // arquivo qualquer na pasta BIOS não é anexado ao jogo).
+  autoOnlyRecognized?: boolean;
 };
 
 export type EmulatorSystem = {
@@ -49,8 +53,10 @@ export type EmulatorSystem = {
   color: string;
   // Pasta do sistema no bucket privado do dono, nome EXATO criado por dan
   // no Cloudflare: <folder>/ROMS|BIOS|SAVES|COVERS (nomes antigos seguem
-  // lidos pela API como legado). Arcade ainda não criado: esperado ARCADE.
+  // lidos pela API como legado). Arcade é a pasta MAME que dan criou.
   folder: string;
+  // Aviso da biblioteca privada, mostrado no painel.
+  folderNote?: string;
   cores: readonly EmulatorCore[];
   extensions: readonly string[];
   bios: BiosRequirement;
@@ -74,7 +80,8 @@ export const EMULATOR_SYSTEMS: readonly EmulatorSystem[] = [
     shortName: 'Arcade',
     subtitle: 'MAME/FBNeo: traga sua ROM e jogue no navegador',
     color: '#8a6d2f',
-    folder: 'ARCADE',
+    folder: 'MAME',
+    folderNote: 'Sua pasta do arcade é a MAME: ROMs em MAME/ROMS e a BIOS neogeo.zip em MAME/BIOS entram automática nos jogos Neo Geo.',
     cores: [
       { id: 'arcade', label: 'FBNeo', hint: 'Padrão do arcade: CPS, Neo Geo, Sega, Konami e mais' },
       { id: 'mame2003_plus', label: 'MAME 2003', hint: 'Alternativa pros clássicos antigos do MAME' },
@@ -85,6 +92,7 @@ export const EMULATOR_SYSTEMS: readonly EmulatorSystem[] = [
       label: 'BIOS só pra Neo Geo (neogeo.zip)',
       note: 'Jogos Neo Geo pedem a BIOS neogeo.zip junto do jogo; sem ela o core não abre esses títulos. Os demais arcades não pedem BIOS.',
       fileNames: ['neogeo.zip'],
+      autoOnlyRecognized: true,
     },
     performance: 'Leve a médio: a maioria roda lisa; arcade pesado pode engasgar no celular.',
     device: 'Celular ou PC comum dão conta da maioria; PC recomendado pros jogos pesados.',
@@ -192,8 +200,8 @@ export const EMULATOR_SYSTEMS: readonly EmulatorSystem[] = [
     subtitle: 'Master System no navegador: traga sua ROM e jogue',
     color: '#a34f4f',
     folder: 'MASTER SYSTEM',
-    cores: [{ id: 'segaMS', label: 'Master System', hint: 'Core smsplus do EmulatorJS' }],
-    extensions: ['zip', 'sms'],
+    cores: [{ id: 'segaMS', label: 'Master System', hint: 'Core genesis_plus_gx do EmulatorJS (SMS/Game Gear)' }],
+    extensions: ['zip', 'sms', 'gg'],
     bios: {
       level: 'nenhuma',
       label: 'Sem BIOS',
@@ -202,7 +210,7 @@ export const EMULATOR_SYSTEMS: readonly EmulatorSystem[] = [
     performance: 'Muito leve: roda liso em qualquer aparelho.',
     device: 'Qualquer celular ou PC, até os mais simples.',
     controls: CONTROLS_PAD,
-    tips: ['Aceita .sms ou .zip com a ROM dentro.'],
+    tips: ['Aceita .sms, .gg (Game Gear) ou .zip com a ROM dentro.'],
     playable: true,
   },
   {
@@ -297,14 +305,29 @@ export function isValidCore(system: EmulatorSystem, core: unknown): core is stri
   return system.playable && typeof core === 'string' && system.cores.some(c => c.id === core);
 }
 
-// Core sugerido pelo formato (Game Boy: .gba é GBA, .gb/.gbc é GB/Color).
-export function coreForFile(system: EmulatorSystem, name: string): string {
-  const ext = extensionOf(name);
-  if (system.id === 'gameboy') {
-    if (ext === 'gba') return 'gba';
-    if (ext === 'gb' || ext === 'gbc') return 'gb';
-  }
+// Core ditado pela extensão quando ela é inequívoca (.sms/.gg sempre
+// segaMS; .gba GBA, .gb/.gbc GB/Color...).
+// Extensão ambígua (.zip, .bin, .iso) NÃO reseta a escolha do jogador:
+// quem trocou FBNeo ⇄ MAME 2003 (ou GBA ⇄ GB pro .zip) mantém o core ao
+// abrir o jogo — resetar pro padrão fazia ROM de MAME nunca executar no
+// core escolhido. Sem escolha válida, cai no primeiro core do sistema.
+const CORE_BY_EXTENSION: Record<string, string> = {
+  sms: 'segaMS', gg: 'segaMS',
+  md: 'segaMD', gen: 'segaMD', smd: 'segaMD',
+  nes: 'nes', smc: 'snes', sfc: 'snes',
+  gba: 'gba', gb: 'gb', gbc: 'gb',
+  n64: 'n64', z64: 'n64', v64: 'n64',
+};
+export function coreForFile(system: EmulatorSystem, name: string, currentCore?: string): string {
+  const dictated = CORE_BY_EXTENSION[extensionOf(name)];
+  if (dictated && system.cores.some(c => c.id === dictated)) return dictated;
+  if (currentCore && system.cores.some(c => c.id === currentCore)) return currentCore;
   return system.cores[0].id;
+}
+
+// Save de bateria (.srm): nunca é ROM jogável, em sistema nenhum.
+export function isSaveFileName(name: string): boolean {
+  return extensionOf(name) === 'srm';
 }
 
 export function extensionOf(name: string): string {
@@ -343,9 +366,11 @@ export function checkRomFile(name: string, size: number, systemId: EmulatorSyste
   const gameName = (extension ? base.slice(0, base.length - extension.length - 1) : base).trim();
   if (!gameName || base.startsWith('.')) return { ok: false, error: 'O arquivo precisa ter nome.' };
   if (!Number.isFinite(size) || size <= 0) return { ok: false, error: 'Esse arquivo está vazio.' };
-  const warning = extension && system.extensions.includes(extension)
-    ? undefined
-    : `Formato fora do recomendado pro ${system.shortName} (${extensionsLabel(system)}): pode não abrir no core. Tentando mesmo assim, sem limitador.`;
+  const warning = isSaveFileName(base)
+    ? 'Isso é um save (.srm), não uma ROM: o core não executa save como jogo. Escolha o arquivo do jogo.'
+    : extension && system.extensions.includes(extension)
+      ? undefined
+      : `Formato fora do recomendado pro ${system.shortName} (${extensionsLabel(system)}): pode não abrir no core. Tentando mesmo assim, sem limitador.`;
   return { ok: true, gameName, extension, warning };
 }
 
@@ -524,14 +549,19 @@ export function toggleFavorite(favorites: readonly string[], key: string): strin
 // BIOS automática da pasta do sistema: prefere nome reconhecido do sistema
 // (na ordem declarada), senão o primeiro arquivo da pasta BIOS. Sem botão
 // manual pra admin — abriu o jogo, a BIOS da pasta entra junto.
+// Exceções que quebravam a execução: sistema que NÃO pede BIOS nunca recebe
+// arquivo da pasta BIOS anexado (core pode recusar o jogo), e arcade só
+// recebe a neogeo.zip reconhecida (arquivo qualquer não é BIOS dele).
 export function pickAutoBios<T extends { name: string }>(
   system: EmulatorSystem, biosEntries: readonly T[],
 ): T | null {
   if (biosEntries.length === 0) return null;
+  if (system.bios.level === 'nenhuma') return null;
   for (const wanted of system.bios.fileNames ?? []) {
     const found = biosEntries.find(e => e.name.toLowerCase() === wanted);
     if (found) return found;
   }
+  if (system.bios.autoOnlyRecognized) return null;
   return biosEntries[0];
 }
 
@@ -541,24 +571,44 @@ function jsString(value: string): string {
 
 // HTML do iframe do emulador. EmulatorJS não roda direto numa SPA (mexe no
 // DOM global), então vive num iframe próprio, como a doc oficial recomenda.
-// Só entram aqui: blob local da ROM (e da BIOS opcional), core do sistema e
-// o CDN oficial. ROM/BIOS hospedada não entra nem por engano.
+//
+// A ROM (e a BIOS opcional) entra como File COM NOME+EXTENSÃO, entregue por
+// postMessage da tela pai — nunca como blob URL. Blob URL é um uuid sem
+// nome: o EmulatorJS deriva o nome do conteúdo da URL, então o core
+// recebia um arquivo sem extensão e sem nome de set (arcade perdia o
+// "mslug.zip", Master System perdia o ".sms", PS1 o ".iso") e não
+// executava. EJS_gameUrl/EJS_biosUrl aceitam File (doc oficial), e o File
+// preserva o nome exato — espaços, "[!]", apóstrofo e acento inclusos.
+// ROM/BIOS hospedada não entra nem por engano: aqui só vão nomes de
+// arquivo local, core do sistema e o CDN oficial.
+export const EMULATOR_FILE_MESSAGE = 'arena-emulador-arquivo';
+export const EMULATOR_READY_MESSAGE = 'arena-emulador-aguardando-arquivo';
+
+function validLocalFileName(name: string): boolean {
+  return typeof name === 'string' && name.length > 0 && name.length <= 255
+    && !/[/\\\u0000-\u001f\u007f]/.test(name) && name.trim().length > 0;
+}
+
 export function buildEmulatorHtml(opts: {
-  gameUrl: string;
+  // Nome exato do arquivo da ROM (com extensão), ex.: "mslug.zip",
+  // "Alex Kidd in Miracle World (USA, Europe) [!].sms".
+  gameFileName: string;
+  // Título do jogo (sem extensão): chave de save state/screenshot.
   gameName: string;
   gameId: number;
   core: string;
   systemId?: EmulatorSystemId;
-  biosUrl?: string;
+  // Nome exato do arquivo de BIOS (ex.: "neogeo.zip"), se houver.
+  biosFileName?: string;
   controls?: ControlMapping;
   gamepadControls?: GamepadMapping;
 }): string {
   const system = systemById(opts.systemId ?? 'arcade');
-  if (!opts.gameUrl.startsWith('blob:')) {
-    throw new Error('A ROM só pode vir de blob local do aparelho do jogador.');
+  if (!validLocalFileName(opts.gameFileName)) {
+    throw new Error('A ROM só pode vir de arquivo local do aparelho do jogador.');
   }
-  if (opts.biosUrl && !opts.biosUrl.startsWith('blob:')) {
-    throw new Error('A BIOS só pode vir de blob local do aparelho do jogador.');
+  if (opts.biosFileName && !validLocalFileName(opts.biosFileName)) {
+    throw new Error('A BIOS só pode vir de arquivo local do aparelho do jogador.');
   }
   if (!system.playable) {
     throw new Error(system.shortName + ' ainda não tem core no EmulatorJS estável.');
@@ -573,8 +623,6 @@ export function buildEmulatorHtml(opts: {
     '<script>',
     'EJS_player = "#game";',
     'EJS_core = ' + jsString(opts.core) + ';',
-    'EJS_gameUrl = ' + jsString(opts.gameUrl) + ';',
-    ...(opts.biosUrl ? ['EJS_biosUrl = ' + jsString(opts.biosUrl) + ';'] : []),
     'EJS_gameName = ' + jsString(opts.gameName) + ';',
     'EJS_gameID = ' + String(Math.trunc(opts.gameId)) + ';',
     'EJS_pathtodata = ' + jsString(EMULATOR_CDN_DATA) + ';',
@@ -584,11 +632,27 @@ export function buildEmulatorHtml(opts: {
     ...((opts.controls || opts.gamepadControls) ? ['EJS_defaultControls = ' + JSON.stringify(buildDefaultControls(sanitizeControlMapping(opts.controls), sanitizeGamepadMapping(opts.gamepadControls))).replace(/</g, '\\u003c') + ';'] : []),
     'EJS_Buttons = { playPause:true, restart:true, mute:true, settings:true, fullscreen:true, saveState:true, loadState:true, screenRecord:false, gamepad:true, cheat:false, volume:true, saveSavFiles:true, loadSavFiles:true, quickSave:true, quickLoad:true, screenshot:false, cacheManager:true, exitEmulation:false };',
     'window.addEventListener("error", function (e) { parent.postMessage({ type: "arena-emulador-erro", message: String(e.message || "erro") }, "*"); });',
+    // Espera o File da ROM (e da BIOS) da tela pai e só então carrega o
+    // loader do EmulatorJS, que lê os EJS_* uma única vez. Sem arquivo em
+    // 15s, avisa a tela (erro visível, nunca tela preta muda).
+    'var arenaStarted = false;',
+    'var arenaFileTimer = setTimeout(function () { if (!arenaStarted) parent.postMessage({ type: "arena-emulador-erro", message: "arquivo-nao-chegou" }, "*"); }, 15000);',
+    'window.addEventListener("message", function (e) {',
+    '  if (e.source !== parent || !e.data || e.data.type !== ' + jsString(EMULATOR_FILE_MESSAGE) + ') return;',
+    '  if (arenaStarted || !e.data.gameFile) return;',
+    '  arenaStarted = true; clearTimeout(arenaFileTimer);',
+    '  EJS_gameUrl = e.data.gameFile;',
+    ...(opts.biosFileName ? ['  if (e.data.biosFile) EJS_biosUrl = e.data.biosFile;'] : []),
+    '  var s = document.createElement("script");',
+    '  s.src = ' + jsString(EMULATOR_LOADER_URL) + ';',
+    '  s.onerror = function () { parent.postMessage({ type: "arena-emulador-erro", message: "cdn" }, "*"); };',
+    '  document.body.appendChild(s);',
+    '});',
+    'parent.postMessage({ type: ' + jsString(EMULATOR_READY_MESSAGE) + ' }, "*");',
     // Menu lateral pede salvar/carregar estado: tenta o botão da barra do
     // EmulatorJS; se não achar, avisa a tela pra orientar o jogador.
     'window.addEventListener("message", function (e) { var t = e.data && e.data.type; if (t !== "arena-emulador-save" && t !== "arena-emulador-load") return; var words = t === "arena-emulador-save" ? ["save state", "salvar estado", "quick save"] : ["load state", "carregar estado", "quick load"]; var btns = document.querySelectorAll("button, [role=button]"); for (var i = 0; i < btns.length; i++) { var label = ((btns[i].title || "") + " " + (btns[i].getAttribute("aria-label") || "")).toLowerCase(); if (words.some(function (w) { return label.indexOf(w) >= 0; })) { btns[i].click(); parent.postMessage({ type: "arena-emulador-state-ok", action: t }, "*"); return; } } parent.postMessage({ type: "arena-emulador-state-missing", action: t }, "*"); });',
     '</script>',
-    '<script src="' + EMULATOR_LOADER_URL + '" onerror="parent.postMessage({type:\'arena-emulador-erro\',message:\'cdn\'},\'*\')"></script>',
     '</body></html>',
   ].join('\n');
 }
