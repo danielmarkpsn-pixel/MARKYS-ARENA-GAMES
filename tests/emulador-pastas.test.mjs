@@ -36,7 +36,7 @@ test('controles: padrão, sanitização e nome de tecla', () => {
 
 test('HTML leva controles remapeados e ponte salvar/carregar estado', () => {
   const html = buildEmulatorHtml({
-    gameUrl: 'blob:x', gameName: 'jogo', gameId: 1, core: 'snes', systemId: 'snes',
+    gameFileName: 'jogo.sfc', gameName: 'jogo', gameId: 1, core: 'snes', systemId: 'snes',
     controls: { ...defaultControlMapping(), 8: 'k' },
   });
   assert.ok(html.includes('EJS_defaultControls'));

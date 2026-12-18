@@ -5,12 +5,13 @@ const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
 const css = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8');
 test('home: pergaminho com texto exato do dan, sem hero antigo', () => {
   assert.ok(app.includes('ESSA É SUA ARENA DE DIVERSÃO, APROVEITE!'));
-  assert.ok(app.includes('- NÃO DEIXAMOS DE BRINCAR PORQUE ENVELHECEMOS, ENVELHECEMOS PORQUE DEIXAMOS DE BRINCAR - DanMarkys'));
-  for (const gone of ['BEM-VINDO À NOVA ERA','INFINITOS DESAFIOS','Explorar jogos','Jogos gratuitos','Jogar é gratuito','Recentemente adicionados','Recomendado para você'])
+  assert.ok(app.includes('Não deixamos de brincar porque envelhecemos, envelhecemos porque deixamos de brincar.'));
+  assert.ok(app.includes('DanMarkys'));
+  for (const gone of ['BEM-VINDO À NOVA ERA','INFINITOS DESAFIOS','Explorar jogos','Jogos gratuitos','Jogar é gratuito','Recentemente adicionados','Recomendado para você','Todos os jogos','Turbo Run','Street Basket'])
     assert.ok(!app.includes(gone), gone);
 });
 test('home: ícones dourados do menu existem e destaques honestos', () => {
-  for (const n of ['inicio','classicos','fliperama','retro','online','amigos','ranking','loja']) {
+  for (const n of ['inicio','classicos','fliperama','retro','online','amigos','ranking','loja','inventario','perfil','painel']) {
     assert.ok(existsSync(new URL('../public/icones/'+n+'.webp', import.meta.url)), n);
     assert.ok(app.includes('/icones/'+n+'.webp'), n);
   }

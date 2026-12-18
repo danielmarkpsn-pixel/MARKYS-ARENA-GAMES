@@ -1,10 +1,13 @@
-// Testes do motor do Neon Pinball: lançador com força, gravidade, paredes,
-// palhetas com impulso, bumpers/alvos/rollovers/slingshots/rampa, combo,
-// multiplicador, dreno/3 bolas/fim de jogo e simulação longa com piloto.
+// Testes do motor do Neon Pinball: lançador com força e skill shot,
+// gravidade, paredes, palhetas com impulso e segurada, bumpers/alvos/
+// rollovers/slingshots/rampa, captura do Núcleo e multiball com jackpot,
+// missões, combo com patamar, empurrão/TILT, ball save, multiplicador,
+// dreno/3 bolas/fim de jogo e simulação longa com piloto.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  PIN_H, PIN_W, createPinball, stepPinball,
+  LOCKS_FOR_MULTIBALL, PIN_H, PIN_W, SAUCER,
+  createPinball, missionInfo, stepPinball,
 } from '../src/games/pinballEngine.ts';
 
 const idle = { left: false, right: false, launch: false };
@@ -24,6 +27,7 @@ function launch(s, hold) {
 
 function inPlay(s, x, y, vx = 0, vy = 0) {
   s.phase = 'jogando';
+  s.ball.mode = 'jogando';
   s.ball.x = x; s.ball.y = y; s.ball.vx = vx; s.ball.vy = vy;
 }
 
@@ -233,14 +237,14 @@ test('dreno perde a bola, serve a próxima e a terceira encerra o jogo', () => {
   assert.equal(s.phase, 'fim');
 });
 
-test('bola extra aos 25.000 pontos, uma única vez', () => {
+test('bola extra aos 75.000 pontos, uma única vez', () => {
   const s = createPinball();
-  s.score = 24950;
+  s.score = 74950;
   const b = s.bumpers[1];
   inPlay(s, b.x, b.y - 60, 0, 500);
   run(s, 0.4);
   assert.equal(s.ballsLeft, 4, 'ganhou bola extra');
-  s.score = 60000;
+  s.score = 160000;
   const b2 = s.bumpers[0];
   inPlay(s, b2.x, b2.y - 60, 0, 500);
   run(s, 0.4);
@@ -274,4 +278,265 @@ test('simulação longa com piloto automático: sem travar, sem sair da mesa, po
     assert.ok(Math.hypot(s.ball.vx, s.ball.vy) <= 1950 + 1, 'velocidade com teto');
   }
   assert.ok(s.score > 0, `piloto pontuou: ${s.score}`);
+});
+
+test('Núcleo captura bola devagar, segura, pontua e ejeta pra cima', () => {
+  const s = createPinball();
+  inPlay(s, SAUCER.x, SAUCER.y - 70, 0, 300);
+  let sawCapture = false;
+  let heldStill = false;
+  for (let t = 0; t < 2.2; t += DT) {
+    stepPinball(s, idle, DT);
+    if (s.ball.mode === 'captura') {
+      sawCapture = true;
+      if (Math.hypot(s.ball.x - SAUCER.x, s.ball.y - SAUCER.y) < 4
+        && Math.hypot(s.ball.vx, s.ball.vy) === 0) heldStill = true;
+    }
+  }
+  assert.ok(sawCapture, 'caiu no Núcleo');
+  assert.ok(heldStill, 'ficou segurada no centro');
+  assert.equal(s.locks, 1, 'carregou uma trava');
+  assert.equal(s.stats.captures, 1);
+  assert.ok(s.score >= 500, `pontuou a captura: ${s.score}`);
+  assert.equal(s.ball.mode, 'jogando', 'ejetou de volta ao jogo');
+  assert.ok(s.events.some(e => e.type === 'captura'), 'evento pra som/partícula');
+});
+
+test('bola rápida passa por cima do Núcleo sem ser capturada', () => {
+  const s = createPinball();
+  inPlay(s, SAUCER.x, SAUCER.y - 90, 0, 1250);
+  let captured = false;
+  for (let t = 0; t < 0.4; t += DT) {
+    stepPinball(s, idle, DT);
+    if (s.ball.mode === 'captura') captured = true;
+  }
+  assert.ok(!captured, 'velocidade alta não cai no buraco');
+  assert.equal(s.locks, 0);
+});
+
+test('terceira captura do Núcleo solta o multiball com 3 bolas', () => {
+  const s = createPinball();
+  s.locks = LOCKS_FOR_MULTIBALL - 1;
+  inPlay(s, SAUCER.x, SAUCER.y - 70, 0, 300);
+  for (let t = 0; t < 3 && !s.multiball; t += DT) stepPinball(s, idle, DT);
+  assert.ok(s.multiball, 'multiball começou');
+  assert.equal(s.balls.length, 3, 'bola ejetada + 2 novas');
+  assert.equal(s.ball, s.balls[0], 'bola principal segue sendo balls[0]');
+  assert.ok(s.ballSaveT > 0, 'ball save do multiball ativo');
+  assert.ok(s.events.some(e => e.type === 'multiball'));
+});
+
+test('multiball: drenar uma bola não perde a vez; rampa paga jackpot', () => {
+  const s = createPinball();
+  s.locks = LOCKS_FOR_MULTIBALL - 1;
+  inPlay(s, SAUCER.x, SAUCER.y - 70, 0, 300);
+  for (let t = 0; t < 3 && !s.multiball; t += DT) stepPinball(s, idle, DT);
+  s.ballSaveT = 0;
+  // estaciona duas bolas no alto e drena a terceira
+  Object.assign(s.balls[0], { x: 100, y: 180, vx: 0, vy: -200 });
+  Object.assign(s.balls[1], { x: 280, y: 180, vx: 0, vy: -200 });
+  Object.assign(s.balls[2], { x: 194, y: 710, vx: 0, vy: 600 });
+  run(s, 0.25);
+  assert.equal(s.balls.length, 2, 'sobraram duas bolas');
+  assert.ok(s.multiball, 'multiball continua');
+  assert.equal(s.ballsLeft, 3, 'não perdeu a vez');
+  const before = s.score;
+  inPlay(s, 296, 472, 0, -760);
+  run(s, 0.4);
+  assert.equal(s.score - before, 2500, 'rampa no multiball é jackpot');
+  assert.equal(s.stats.jackpots, 1);
+  assert.equal(s.jackpotValue, 3000, 'próximo jackpot vale mais');
+});
+
+test('bolas do multiball colidem entre si sem se atravessar', () => {
+  const s = createPinball();
+  s.locks = LOCKS_FOR_MULTIBALL - 1;
+  inPlay(s, SAUCER.x, SAUCER.y - 70, 0, 300);
+  for (let t = 0; t < 3 && !s.multiball; t += DT) stepPinball(s, idle, DT);
+  Object.assign(s.balls[0], { x: 150, y: 250, vx: 420, vy: 0 });
+  Object.assign(s.balls[1], { x: 230, y: 250, vx: -420, vy: 0 });
+  Object.assign(s.balls[2], { x: 194, y: 120, vx: 0, vy: -100 });
+  let separated = false;
+  for (let t = 0; t < 0.6; t += DT) {
+    stepPinball(s, idle, DT);
+    const [a, b] = s.balls;
+    assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= 20, 'bolas não se sobrepõem');
+    if (a.vx < -80 && b.vx > 80) separated = true;
+  }
+  assert.ok(separated, 'trocaram o momento no choque frontal');
+});
+
+test('missão NEON completa, paga recompensa e avança pra próxima', () => {
+  const s = createPinball();
+  assert.equal(missionInfo(s).def.id, 'neon');
+  for (const r of s.rollovers) {
+    inPlay(s, r.x, r.y - 26, 0, 320);
+    run(s, 0.25);
+  }
+  assert.equal(s.stats.missionsCompleted, 1);
+  assert.equal(missionInfo(s).def.id, 'alvos', 'avançou pra missão dos alvos');
+  // letras (4x150) + bônus NEON 500 + patamar de combo + missão 1000x2
+  assert.ok(s.score >= 4 * 150 + 500 + 2000, `recompensa entrou: ${s.score}`);
+  assert.ok(s.events.some(e => e.type === 'missao'));
+});
+
+test('missão da rampa conta o progresso e completa na segunda subida', () => {
+  const s = createPinball();
+  s.missionIndex = 2; // rampa 2x
+  s.missionBase = { ramp: 0, captures: 0, bumpers: 0 };
+  inPlay(s, 296, 472, 0, -760);
+  run(s, 1.4);
+  assert.equal(missionInfo(s).progress, 1, 'uma rampa contada');
+  assert.equal(s.stats.missionsCompleted, 0);
+  inPlay(s, 296, 472, 0, -760);
+  run(s, 0.4);
+  assert.equal(s.stats.missionsCompleted, 1, 'segunda rampa fechou a missão');
+  assert.equal(missionInfo(s).def.id, 'nucleo');
+});
+
+test('combo x5 paga bônus de patamar além dos acertos', () => {
+  const s = createPinball();
+  for (let i = 0; i < 5; i++) {
+    const b = s.bumpers[2];
+    b.cooldown = 0;
+    inPlay(s, b.x, b.y - 60, 0, 500);
+    run(s, 0.22);
+  }
+  assert.equal(s.combo, 5);
+  // 100+125+150+175+200 dos acertos + 250 do patamar x5
+  assert.equal(s.score, 1000);
+  assert.equal(s.stats.maxCombo, 5);
+});
+
+test('skill shot: soltar na zona dourada e contornar o arco paga bônus', () => {
+  const s = createPinball();
+  run(s, 0.9, { left: false, right: false, launch: true }); // força ~0,78
+  assert.ok(s.power >= 0.68 && s.power <= 0.88, `na zona: ${s.power}`);
+  stepPinball(s, idle, DT);
+  run(s, 2.5);
+  assert.equal(s.stats.skillShots, 1);
+  assert.ok(s.score >= 1000, `bônus do skill shot: ${s.score}`);
+  assert.ok(s.events.some(e => e.type === 'skillshot'));
+});
+
+test('lançamento com força total não é skill shot', () => {
+  const s = createPinball();
+  launch(s, 1.3);
+  run(s, 2.5);
+  assert.equal(s.stats.skillShots, 0);
+});
+
+test('ball save devolve a bola drenada logo após o lançamento, uma vez', () => {
+  const s = createPinball();
+  launch(s, 1.2);
+  inPlay(s, 194, 700, 0, 600); // drena direto, dentro da janela do save
+  run(s, 0.5);
+  assert.equal(s.ballsLeft, 3, 'não perdeu a bola');
+  assert.equal(s.phase, 'lancador', 'voltou pro lançador');
+  assert.ok(s.events.some(e => e.type === 'ballsave'));
+  // relança e drena de novo: sem segundo save nesta bola
+  launch(s, 1.2);
+  inPlay(s, 194, 700, 0, 600);
+  run(s, 0.5);
+  assert.equal(s.ballsLeft, 2, 'segundo dreno perde a bola');
+});
+
+test('empurrão desloca a bola, avisa e o excesso causa TILT', () => {
+  const s = createPinball();
+  inPlay(s, 194, 180, 0, 0);
+  stepPinball(s, { ...idle, nudgeRight: true }, DT);
+  assert.ok(s.ball.vx > 150, `empurrou pra direita: vx=${s.ball.vx}`);
+  assert.ok(s.tiltMeter > 0 && !s.tilted);
+  assert.ok(s.shake > 0, 'mesa tremeu');
+  let warned = false;
+  for (let i = 0; i < 4 && !s.tilted; i++) {
+    inPlay(s, 194, 180, 0, 0);
+    stepPinball(s, { ...idle, nudgeRight: true }, DT);
+    if (s.events.some(e => e.type === 'aviso')) warned = true;
+    run(s, 0.45); // espera o cooldown do empurrão
+  }
+  assert.ok(warned, 'avisou antes do TILT');
+  assert.ok(s.tilted, 'empurrões seguidos causaram TILT');
+  assert.equal(s.stats.tilts, 1);
+  // em TILT as palhetas morrem e não pontua
+  stepPinball(s, { left: true, right: true, launch: false }, DT);
+  assert.ok(!s.flippers[0].pressed && !s.flippers[1].pressed, 'palhetas mortas');
+  const before = s.score;
+  const bumper = s.bumpers[2];
+  bumper.cooldown = 0;
+  inPlay(s, bumper.x, bumper.y - 60, 0, 500);
+  run(s, 0.3);
+  assert.equal(s.score, before, 'sem pontos durante o TILT');
+  // drenar limpa o TILT pra próxima bola
+  inPlay(s, 194, 700, 0, 600);
+  run(s, 0.5);
+  assert.ok(!s.tilted && s.tiltMeter === 0, 'TILT limpo na bola seguinte');
+  assert.equal(s.ballsLeft, 2);
+});
+
+test('segurada: bola assentada na palheta levantada fica presa (cradle)', () => {
+  const s = createPinball();
+  inPlay(s, 154, 638, 0, 0); // sobre a palheta esquerda
+  run(s, 1.6, { left: true, right: false, launch: false });
+  assert.equal(s.ballsLeft, 3, 'não drenou');
+  assert.ok(Math.hypot(s.ball.vx, s.ball.vy) < 60,
+    `bola assentada: v=${Math.hypot(s.ball.vx, s.ball.vy)}`);
+  assert.ok(s.ball.x > 120 && s.ball.x < 185 && s.ball.y > 615,
+    `presa no vão da palheta: (${s.ball.x}, ${s.ball.y})`);
+});
+
+test('eventos são emitidos e a fila tem teto', () => {
+  const s = createPinball();
+  stepPinball(s, { left: true, right: false, launch: false }, DT);
+  assert.ok(s.events.some(e => e.type === 'flipper'), 'palheta emite evento');
+  for (let i = 0; i < 40; i++) {
+    const b = s.bumpers[i % 3];
+    b.cooldown = 0;
+    inPlay(s, b.x, b.y - 60, 0, 500);
+    run(s, 0.22);
+    s.comboTimer = 0; s.combo = 0;
+  }
+  assert.ok(s.events.length <= 64, `fila com teto: ${s.events.length}`);
+});
+
+test('portão do canal: orbit desvia pra mesa em vez de voltar pro lançador', () => {
+  const s = createPinball();
+  inPlay(s, 388, 140, 0, 320); // caindo pelo canal, como num orbit
+  let enteredTable = false;
+  for (let t = 0; t < 2.5; t += DT) {
+    stepPinball(s, idle, DT);
+    if (s.ball.x < 360 && s.ball.y > 200) enteredTable = true;
+  }
+  assert.ok(enteredTable, 'bola desviada pra mesa');
+  assert.notEqual(s.phase, 'lancador', 'não assentou no lançador pra relançar');
+});
+
+test('skill shot vale só no primeiro lançamento de cada bola', () => {
+  const s = createPinball();
+  run(s, 0.9, { left: false, right: false, launch: true });
+  stepPinball(s, idle, DT);
+  run(s, 2.5);
+  assert.equal(s.stats.skillShots, 1);
+  // bola volta e assenta no canal: relançar na zona não paga de novo
+  inPlay(s, 388, 660, 0, 0);
+  run(s, 0.3);
+  assert.equal(s.phase, 'lancador');
+  run(s, 0.9, { left: false, right: false, launch: true });
+  stepPinball(s, idle, DT);
+  run(s, 2.5);
+  assert.equal(s.stats.skillShots, 1, 'sem farm de skill shot');
+});
+
+test('letras NEON e travas do Núcleo persistem entre bolas', () => {
+  const s = createPinball();
+  s.rollovers[0].lit = true;
+  s.rollovers[1].lit = true;
+  s.locks = 2;
+  s.multiplier = 3;
+  inPlay(s, 194, 700, 0, 600);
+  run(s, 0.5);
+  assert.equal(s.ballsLeft, 2);
+  assert.ok(s.rollovers[0].lit && s.rollovers[1].lit, 'letras mantidas');
+  assert.equal(s.locks, 2, 'travas mantidas rumo ao multiball');
+  assert.equal(s.multiplier, 1, 'multiplicador zera a cada bola');
 });

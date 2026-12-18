@@ -29,7 +29,7 @@ test('sistemas retrô definidos por dan, com core EmulatorJS de cada um', () => 
 test('pastas são os nomes exatos criados por dan no Cloudflare', () => {
   const folders = Object.fromEntries(EMULATOR_SYSTEMS.map(s => [s.id, s.folder]));
   assert.deepEqual(folders, {
-    arcade: 'ARCADE', psx: 'PS1', snes: 'SUPER NINTENDO',
+    arcade: 'MAME', psx: 'PS1', snes: 'SUPER NINTENDO',
     megadrive: 'MEGA DRIVE', n64: 'NINTENDO 64',
     mastersystem: 'MASTER SYSTEM', gameboy: 'GAMEBOY',
     nes: 'NINTENDO', dreamcast: 'DREAMCAST',
@@ -66,7 +66,7 @@ test('Dreamcast sem core no EmulatorJS estável: não jogável, motivo declarado
   assert.match(dc.unavailableNote, /não tem core de Dreamcast/);
   assert.equal(isValidCore(dc, 'dreamcast'), false);
   assert.throws(() => buildEmulatorHtml({
-    gameUrl: 'blob:x', gameName: 'jogo', gameId: 1, core: 'dreamcast', systemId: 'dreamcast',
+    gameFileName: 'jogo.cdi', gameName: 'jogo', gameId: 1, core: 'dreamcast', systemId: 'dreamcast',
   }), /ainda não tem core/);
   for (const id of RETRO.filter(i => i !== 'dreamcast')) {
     assert.equal(systemById(id).playable, true, id);
@@ -112,27 +112,28 @@ test('BIOS local sem limitador, reconhecida na biblioteca', () => {
   assert.equal(isBiosFileName(systemById('arcade'), 'neogeo.zip'), true);
 });
 
-test('HTML retrô: core do sistema, BIOS só blob, hospedado recusado', () => {
+test('HTML retrô: core do sistema, BIOS só File local, caminho recusado', () => {
   const html = buildEmulatorHtml({
-    gameUrl: 'blob:https://arena.exemplo/rom', gameName: 'jogo', gameId: 42,
-    core: 'psx', systemId: 'psx', biosUrl: 'blob:https://arena.exemplo/bios',
+    gameFileName: 'jogo.iso', gameName: 'jogo', gameId: 42,
+    core: 'psx', systemId: 'psx', biosFileName: 'scph5501.bin',
   });
   assert.ok(html.includes('EJS_core = "psx"'));
-  assert.ok(html.includes('EJS_biosUrl = "blob:https://arena.exemplo/bios"'));
+  assert.ok(html.includes('EJS_gameUrl = e.data.gameFile'));
+  assert.ok(html.includes('EJS_biosUrl = e.data.biosFile'));
   assert.throws(() => buildEmulatorHtml({
-    gameUrl: 'blob:x', gameName: 'jogo', gameId: 1, core: 'psx', systemId: 'psx',
-    biosUrl: 'https://exemplo.com/scph5501.bin',
+    gameFileName: 'jogo.iso', gameName: 'jogo', gameId: 1, core: 'psx', systemId: 'psx',
+    biosFileName: 'https://exemplo.com/scph5501.bin',
   }));
   assert.throws(() => buildEmulatorHtml({
-    gameUrl: 'https://exemplo.com/jogo.iso', gameName: 'jogo', gameId: 1,
+    gameFileName: 'https://exemplo.com/jogo.iso', gameName: 'jogo', gameId: 1,
     core: 'psx', systemId: 'psx',
   }));
   // Core de outro sistema não entra.
   assert.throws(() => buildEmulatorHtml({
-    gameUrl: 'blob:x', gameName: 'jogo', gameId: 1, core: 'snes', systemId: 'psx',
+    gameFileName: 'jogo.iso', gameName: 'jogo', gameId: 1, core: 'snes', systemId: 'psx',
   }));
   const snes = buildEmulatorHtml({
-    gameUrl: 'blob:x', gameName: 'jogo', gameId: 1, core: 'snes', systemId: 'snes',
+    gameFileName: 'jogo.sfc', gameName: 'jogo', gameId: 1, core: 'snes', systemId: 'snes',
   });
   assert.ok(snes.includes('EJS_core = "snes"'));
   assert.ok(!snes.includes('EJS_biosUrl'));
