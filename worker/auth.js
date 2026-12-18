@@ -129,6 +129,7 @@ function publicUser(row) {
     bio: row.bio ?? '',
     createdAt: row.created_at ?? null,
     coins: row.coins_balance,
+    themeId: row.theme_id ?? null,
     isAdmin: row.is_admin === 1,
   };
 }

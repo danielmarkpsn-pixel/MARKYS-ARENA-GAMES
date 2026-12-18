@@ -285,6 +285,130 @@ async function touchPresence(db, me) {
 const notFound = () => json(404, { error: 'Partida não encontrada.' });
 const conflict = (message) => json(409, { error: message });
 
+
+// Pontos provisórios do ranking: vitória 100, empate 40, derrota 10.
+// Registra cada rodada encerrada uma única vez (UNIQUE match+round);
+// revanche recomeça a sala sem apagar o resultado anterior.
+export const RANKING_POINTS = { win: 100, draw: 40, loss: 10 };
+async function recordResult(db, match, state, winnerId, result) {
+  if (!result || result === 'cancelled') return;
+  const points = (id) => winnerId === null ? RANKING_POINTS.draw
+    : winnerId === id ? RANKING_POINTS.win : RANKING_POINTS.loss;
+  try {
+    await db.prepare(
+      `INSERT OR IGNORE INTO match_results
+         (id, match_id, round, game, player_x, player_o, winner_id, result, points_x, points_o, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).bind(crypto.randomUUID(), match.id, state.round || 1, match.game,
+      match.player_x, match.player_o, winnerId, result,
+      points(match.player_x), points(match.player_o), nowIso()).run();
+  } catch { /* migração 0006 ainda não aplicada: partida não quebra */ }
+}
+
+// ---------- salas públicas (amigo ou não) ----------
+const ROOM_TTL_MS = 30 * 60 * 1000;
+async function expireRooms(db) {
+  try {
+    await db.prepare(
+      "UPDATE public_rooms SET status = 'closed', updated_at = ? WHERE status = 'open' AND created_at < ?",
+    ).bind(nowIso(), new Date(Date.now() - ROOM_TTL_MS).toISOString()).run();
+  } catch { /* migração 0006 ainda não aplicada */ }
+}
+function roomSummary(row, meId, now = Date.now()) {
+  return {
+    id: row.id, game: row.game, status: row.status,
+    mine: row.host_id === meId,
+    host: publicPlayer({
+      id: row.host_id, nickname: row.host_nickname, avatar_id: row.host_avatar,
+      frame_id: row.host_frame, last_seen_at: row.host_seen,
+    }, now),
+    matchId: row.match_id ?? null,
+    createdAt: row.created_at,
+  };
+}
+const ROOM_SELECT = `SELECT r.*, u.nickname AS host_nickname, u.avatar_id AS host_avatar,
+       u.frame_id AS host_frame, u.last_seen_at AS host_seen
+  FROM public_rooms r JOIN users u ON u.id = r.host_id`;
+
+async function handleSalas(request, env, me, path) {
+  const db = env.DB;
+  await expireRooms(db);
+  if (request.method === 'GET' && path === '/api/online/salas') {
+    try {
+      const { results } = await db.prepare(
+        `${ROOM_SELECT} WHERE r.status = 'open' OR (r.host_id = ? AND r.status = 'playing')
+         ORDER BY r.created_at DESC LIMIT 50`,
+      ).bind(me.id).all();
+      return json(200, { rooms: (results || []).map((row) => roomSummary(row, me.id)) });
+    } catch {
+      return json(503, { error: 'Salas em configuração.' });
+    }
+  }
+  if (request.method !== 'POST') return json(404, { error: 'Não encontrado.' });
+  if (!sameOrigin(request)) return json(403, { error: 'Origem não permitida.' });
+  const body = await readJsonBody(request);
+  if (!body || typeof body !== 'object') return json(400, { error: 'Dados inválidos.' });
+  await touchPresence(db, me);
+
+  if (path === '/api/online/salas') {
+    if (!ONLINE_GAMES.includes(body.game)) return json(400, { error: 'Jogo inválido.' });
+    const existing = await db.prepare(
+      "SELECT id FROM public_rooms WHERE host_id = ? AND status = 'open'",
+    ).bind(me.id).first();
+    if (existing) return conflict('Você já tem uma sala aberta. Feche ela antes de criar outra.');
+    const now = nowIso();
+    const id = crypto.randomUUID();
+    await db.prepare(
+      `INSERT INTO public_rooms (id, game, host_id, guest_id, match_id, status, created_at, updated_at)
+       VALUES (?, ?, ?, NULL, NULL, 'open', ?, ?)`,
+    ).bind(id, body.game, me.id, now, now).run();
+    const row = await db.prepare(`${ROOM_SELECT} WHERE r.id = ?`).bind(id).first();
+    return json(201, { room: roomSummary(row, me.id) });
+  }
+
+  const found = path.match(/^\/api\/online\/salas\/([^/]+)\/(entrar|fechar)$/);
+  if (!found) return json(404, { error: 'Não encontrado.' });
+  const roomId = decodeURIComponent(found[1]);
+  const room = await db.prepare('SELECT * FROM public_rooms WHERE id = ?').bind(roomId).first();
+  if (!room) return json(404, { error: 'Sala não encontrada.' });
+
+  if (found[2] === 'fechar') {
+    if (room.host_id !== me.id) return json(403, { error: 'Só o dono fecha a sala.' });
+    if (room.status === 'open') {
+      await db.prepare("UPDATE public_rooms SET status = 'closed', updated_at = ? WHERE id = ?")
+        .bind(nowIso(), room.id).run();
+    }
+    return json(200, { ok: true });
+  }
+
+  // entrar: qualquer jogador logado, amigo ou não (bloqueio continua valendo)
+  if (room.host_id === me.id) return conflict('Esta sala é sua. Aguarde um jogador entrar.');
+  if (room.status !== 'open') return conflict('Esta sala já começou ou fechou.');
+  const blocked = await db.prepare(
+    `SELECT id FROM friendships WHERE status = 'blocked'
+       AND ((requester_id = ? AND addressee_id = ?) OR (requester_id = ? AND addressee_id = ?))`,
+  ).bind(room.host_id, me.id, me.id, room.host_id).first();
+  if (blocked) return json(404, { error: 'Sala não encontrada.' });
+  const state = freshState(room.game);
+  state.entered = { x: true, o: true };
+  const matchId = crypto.randomUUID();
+  const now = nowIso();
+  await db.prepare(
+    `INSERT INTO matches (id, game, player_x, player_o, state, turn, status, winner,
+                          invite_id, created_at, updated_at, last_move_at)
+     VALUES (?, ?, ?, ?, ?, ?, 'playing', NULL, NULL, ?, ?, NULL)`,
+  ).bind(matchId, room.game, room.host_id, me.id, JSON.stringify(state),
+    GAMES[room.game].initialTurn?.(state) === 'o' ? 'o' : 'x', now, now).run();
+  const claimed = await db.prepare(
+    "UPDATE public_rooms SET status = 'playing', guest_id = ?, match_id = ?, updated_at = ? WHERE id = ? AND status = 'open'",
+  ).bind(me.id, matchId, now, room.id).run();
+  if ((claimed?.meta?.changes ?? 0) !== 1) {
+    await db.prepare('DELETE FROM matches WHERE id = ?').bind(matchId).run();
+    return conflict('Esta sala já começou ou fechou.');
+  }
+  return json(200, { matchId });
+}
+
 export async function handleOnline(request, env) {
   if (!env.DB) return json(503, { error: 'Login em configuração.' });
   const db = env.DB;
@@ -292,6 +416,9 @@ export async function handleOnline(request, env) {
   const me = await userFromSession(db, request);
   if (!me) return json(401, { error: 'Entre para continuar.' });
 
+  if (path === '/api/online/salas' || path.startsWith('/api/online/salas/')) {
+    return handleSalas(request, env, me, path);
+  }
   if (request.method === 'GET' && path === '/api/online/partidas') {
     return json(200, { matches: await activeMatchesFor(db, me.id) });
   }
@@ -315,7 +442,7 @@ export async function handleOnline(request, env) {
     if (tick && match.status === 'playing') {
       const outcome = tick(state, gameCtx());
       if (outcome?.finished) {
-        await saveMatch(db, match, {
+        const savedTick = await saveMatch(db, match, {
           state: JSON.stringify({
             ...state, ...outcome.state, result: outcome.result,
             rematch: { x: false, o: false },
@@ -323,6 +450,10 @@ export async function handleOnline(request, env) {
           status: 'finished',
           winner: outcome.winnerSide ? playerIdOf(match, outcome.winnerSide) : null,
         });
+        if (savedTick) {
+          await recordResult(db, match, state,
+            outcome.winnerSide ? playerIdOf(match, outcome.winnerSide) : null, outcome.result);
+        }
       }
     }
     const fresh = await loadMatch(db, matchId);
@@ -381,6 +512,10 @@ export async function handleOnline(request, env) {
       last_move_at: nowIso(),
     });
     if (!saved) return conflict('A partida mudou. Atualize e tente de novo.');
+    if (outcome.finished) {
+      await recordResult(db, match, state,
+        outcome.winnerSide ? playerIdOf(match, outcome.winnerSide) : null, outcome.result);
+    }
     const fresh = await loadMatch(db, matchId);
     return json(200, { match: matchDetail(fresh, me.id) });
   }
@@ -417,6 +552,7 @@ export async function handleOnline(request, env) {
       winner: playerIdOf(match, otherSide(side)),
     });
     if (!saved) return conflict('A partida mudou. Atualize e tente de novo.');
+    await recordResult(db, match, state, playerIdOf(match, otherSide(side)), state.result);
     const fresh = await loadMatch(db, matchId);
     return json(200, { match: matchDetail(fresh, me.id) });
   }
