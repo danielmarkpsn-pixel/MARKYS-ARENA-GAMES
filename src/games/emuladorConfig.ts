@@ -301,6 +301,28 @@ export function isArcadeCore(value: unknown): value is ArcadeCore {
   return value === 'arcade' || value === 'mame2003_plus';
 }
 
+// Clone split não abre sozinho: o zip só traz a diferença pro pai
+// (kf2k2mp2.zip = 2,3 MB, 3 arquivos; o resto mora em kof2002.zip).
+// Sem o pai ao lado da ROM no FS, o core recusa o conteúdo e o
+// RetroArch cai no Main Menu — foi o vídeo de dan. Pai conhecido é
+// buscado automático na biblioteca e entregue via externalFiles,
+// igual à BIOS. Mapa só de clones confirmados; pai fora da
+// biblioteca vira aviso honesto na tela.
+const ARCADE_PARENT_SETS: Record<string, string> = {
+  kf2k2mp2: 'kof2002', kf2k2mp: 'kof2002', kf2k2pla: 'kof2002',
+  kf2k2pls: 'kof2002', kof2002b: 'kof2002', kf10thep: 'kof2002',
+  kof97pls: 'kof97', kof97h: 'kof97',
+  mslug4p: 'mslug4', mslug5b: 'mslug5',
+  samsho5b: 'samsho5', samsh5sp: 'samsho5',
+  svcboot: 'svc', svcplus: 'svc',
+};
+export function parentSetFor(fileName: string): string | null {
+  const base = fileName.split('/').pop() ?? '';
+  const dot = base.lastIndexOf('.');
+  const set = (dot > 0 ? base.slice(0, dot) : base).trim().toLowerCase();
+  return ARCADE_PARENT_SETS[set] ?? null;
+}
+
 export function isValidCore(system: EmulatorSystem, core: unknown): core is string {
   return system.playable && typeof core === 'string' && system.cores.some(c => c.id === core);
 }
@@ -648,6 +670,7 @@ export function buildEmulatorHtml(opts: {
   core: string;
   systemId?: EmulatorSystemId;
   biosFileName?: string;
+  parentFileName?: string;
   controls?: ControlMapping;
   gamepadControls?: GamepadMapping;
 }): string {
@@ -657,6 +680,9 @@ export function buildEmulatorHtml(opts: {
   }
   if (opts.biosFileName && !validLocalFileName(opts.biosFileName)) {
     throw new Error('A BIOS só pode vir de arquivo local do aparelho do jogador.');
+  }
+  if (opts.parentFileName && !validLocalFileName(opts.parentFileName)) {
+    throw new Error('A ROM pai só pode vir da biblioteca do jogador.');
   }
   if (!system.playable) {
     throw new Error(system.shortName + ' ainda não tem core no EmulatorJS estável.');
@@ -713,12 +739,19 @@ export function buildEmulatorHtml(opts: {
     '  arenaStarted = true; clearTimeout(arenaFileTimer);',
     '  arenaSetStage("carregando core e jogo");',
     '  EJS_gameUrl = URL.createObjectURL(new Blob([e.data.gameData]));',
-    ...(opts.biosFileName ? [
-      '  if (e.data.biosData) {',
-      '    var arenaBios = {};',
-      '    arenaBios[' + jsString('/' + opts.biosFileName) + '] = URL.createObjectURL(new Blob([e.data.biosData]));',
-      '    EJS_externalFiles = arenaBios;',
-      '  }',
+    // BIOS e ROM pai (clone split) via externalFiles: zip inteiro, nome
+    // exato, na raiz ao lado da ROM — onde MAME/FBNeo procuram pai/BIOS.
+    // EJS_gameParentUrl NÃO serve: downloadGameFile descompacta o pai e
+    // espalha os arquivos soltos, sem o zip que o core procura.
+    ...((opts.biosFileName || opts.parentFileName) ? [
+      '  var arenaExternal = {};',
+      ...(opts.biosFileName ? [
+        '  if (e.data.biosData) arenaExternal[' + jsString('/' + opts.biosFileName) + '] = URL.createObjectURL(new Blob([e.data.biosData]));',
+      ] : []),
+      ...(opts.parentFileName ? [
+        '  if (e.data.parentData) arenaExternal[' + jsString('/' + opts.parentFileName) + '] = URL.createObjectURL(new Blob([e.data.parentData]));',
+      ] : []),
+      '  if (Object.keys(arenaExternal).length) EJS_externalFiles = arenaExternal;',
     ] : []),
     '  var s = document.createElement("script");',
     // CDN manda Access-Control-Allow-Origin: * — com crossorigin o
