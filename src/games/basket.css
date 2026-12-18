@@ -1,0 +1,118 @@
+/* Street Basket: tela dedicada limpa, quadra 16:9 sem rolagem. */
+.basket {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.basket-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 14px 4px;
+  background: radial-gradient(120% 130% at 50% 0%, #191510, #0d0d0d 65%);
+}
+
+.basket-canvas {
+  display: block;
+  width: min(100%, calc((100dvh - 208px) * 1.7778), 1100px);
+  height: auto;
+  aspect-ratio: 16 / 9;
+  border: 3px solid #d9b66d66;
+  border-radius: 12px;
+  box-shadow: 0 24px 50px #00000090;
+  touch-action: none;
+  cursor: crosshair;
+  background: #232a5e;
+}
+
+.basket-overlay {
+  position: absolute;
+  left: 50%;
+  top: 44%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+  max-width: min(92vw, 440px);
+  text-align: center;
+  background: #0d0d0dd9;
+  border: 1px solid var(--gold-border-soft, #d9b66d55);
+  border-radius: 14px;
+  padding: 20px 26px;
+  color: #f2e6c8;
+}
+
+.basket-overlay b {
+  font-family: Oxanium, sans-serif;
+  font-size: 26px;
+  color: var(--gold, #d9b66d);
+}
+
+.basket-overlay .primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.basket-controls {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 8px 14px 12px;
+}
+
+.basket-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #f2e6c8;
+  white-space: nowrap;
+}
+
+.basket-control input[type='range'] {
+  width: 140px;
+  accent-color: #f2762e;
+}
+
+.basket-control input[type='range']:disabled {
+  opacity: 0.4;
+}
+
+.basket-shoot {
+  padding: 12px 26px;
+  letter-spacing: 1px;
+  white-space: nowrap;
+}
+
+.basket-shoot:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.basket-hint {
+  font-size: 13px;
+  color: #cbbd97;
+  white-space: nowrap;
+  min-width: 110px;
+}
+
+@media (max-width: 640px) {
+  .basket-stage { padding: 6px 6px 2px; }
+  .basket-canvas { width: min(100%, calc((100dvh - 196px) * 1.7778)); }
+  .basket-controls { gap: 8px; padding: 6px 8px 10px; }
+  .basket-control { font-size: 12px; gap: 5px; }
+  .basket-control input[type='range'] { width: 74px; }
+  .basket-shoot { padding: 10px 14px; }
+  .basket-hint { display: none; }
+  .basket-overlay { padding: 16px 18px; }
+  .basket-overlay b { font-size: 22px; }
+}

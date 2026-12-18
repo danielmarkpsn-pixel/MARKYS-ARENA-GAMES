@@ -1,0 +1,138 @@
+/* Turbo Run: tela dedicada limpa, canvas central sem rolagem.
+   Preto/dourado só na moldura; dentro do canvas é o clássico colorido. */
+.turbo {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.turbo-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: radial-gradient(120% 130% at 50% 0%, #191510, #0d0d0d 65%);
+  padding: 10px 14px;
+}
+
+.turbo-canvas {
+  display: block;
+  width: min(calc((100dvh - 196px) * 0.75), 100%, 540px);
+  height: auto;
+  margin: auto;
+  border: 3px solid #d9b66d66;
+  border-radius: 12px;
+  box-shadow: 0 24px 50px #00000090;
+  touch-action: none;
+  background: #2b1055;
+  cursor: pointer;
+}
+
+.turbo-start {
+  position: absolute;
+  left: 50%;
+  top: 44%;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.turbo-over {
+  position: absolute;
+  left: 50%;
+  top: 40%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+  max-width: min(92vw, 400px);
+  text-align: center;
+  background: #0d0d0dd9;
+  border: 1px solid var(--gold-border-soft);
+  border-radius: 14px;
+  padding: 20px 26px;
+  color: #f2e6c8;
+}
+
+.turbo-over b {
+  font-family: Oxanium, sans-serif;
+  font-size: 24px;
+  color: var(--gold);
+}
+
+.turbo-result-score {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.turbo-result-stats {
+  font-size: 13px;
+  opacity: 0.85;
+  line-height: 1.5;
+}
+
+/* Controles de toque: direção à esquerda, pedais à direita */
+.turbo-pad {
+  flex: 0 0 auto;
+  width: min(100%, 560px);
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 10px;
+}
+
+.turbo-pad-group {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.turbo-pad-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 58px;
+  padding: 14px 12px;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.turbo-pad-btn:active {
+  transform: translateY(1px);
+  filter: brightness(1.25);
+}
+
+.turbo-brake {
+  color: #ff8a94;
+}
+
+.turbo-nitro {
+  color: #54d8ff;
+}
+
+.turbo-gas {
+  padding-left: 18px;
+  padding-right: 18px;
+}
+
+@media (max-width: 560px) {
+  .turbo-stage { padding: 8px; }
+  .turbo-pad-btn { min-width: 50px; padding: 13px 8px; font-size: 12px; }
+  .turbo-gas { padding-left: 12px; padding-right: 12px; }
+}
+
+@media (max-height: 640px) {
+  .turbo-canvas { width: min(calc((100dvh - 158px) * 0.75), 100%, 540px); }
+  .turbo-pad { padding-top: 6px; }
+  .turbo-pad-btn { padding-top: 9px; padding-bottom: 9px; }
+}
