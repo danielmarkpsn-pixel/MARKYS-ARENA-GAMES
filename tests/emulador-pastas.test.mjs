@@ -31,7 +31,11 @@ test('controles: padrão, sanitização e nome de tecla', () => {
   assert.equal(emulatorKeyName('Enter'), 'enter');
   const ejs = buildDefaultControls(custom);
   assert.deepEqual(ejs['0']['8'], { value: 'k', value2: 'BUTTON_1' });
-  assert.equal(Object.keys(ejs['0']).length, CONTROL_ACTIONS.length);
+  // Regressão "Script error": EmulatorJS acessa os 4 jogadores sem checar;
+  // sem 1-3 o construtor quebra e nenhum jogo executa.
+  assert.deepEqual(Object.keys(ejs), ['0', '1', '2', '3']);
+  assert.deepEqual(ejs['1'], {}); assert.deepEqual(ejs['2'], {}); assert.deepEqual(ejs['3'], {});
+  assert.equal(ejs['0']['14'].value2, 'LEFT_STICK'); // analógico preservado
 });
 
 test('HTML leva controles remapeados e ponte salvar/carregar estado', () => {
