@@ -68,6 +68,9 @@ export type EmulatorSystem = {
   // as exigências e o motivo, sem fingir que joga.
   playable: boolean;
   unavailableNote?: string;
+  // false = fora da grade/catálogo (sem card, sem contagem, sem letras),
+  // mas definição e pasta privada ficam pra reativar se dan pedir.
+  inCatalog?: boolean;
 };
 
 const CONTROLS_PAD = 'Teclado (setas + teclas de ação, remapeável no botão CONTROLES), controle USB/Bluetooth configurável no mesmo botão e botões de toque na tela no celular.';
@@ -283,8 +286,15 @@ export const EMULATOR_SYSTEMS: readonly EmulatorSystem[] = [
     ],
     playable: false,
     unavailableNote: 'Ainda não dá pra jogar Dreamcast aqui: conferimos o CDN oficial do EmulatorJS (stable) e ele não tem core de Dreamcast/Flycast — sem core, não há emulador pra carregar, em nenhum aparelho. Quando o EmulatorJS publicar o core, esta tela passa a jogar igual às outras, sem mudar o desenho.',
+    // Dan mandou retirar da grade em 2026-12-18: sem card/contagem/letras.
+    // Definição, capa e pasta DREAMCAST no R2 ficam intactas.
+    inCatalog: false,
   },
 ];
+
+// Sistemas que aparecem na grade Retrô (card + Detalhes + contagens).
+export const RETRO_CATALOG_SYSTEMS: readonly EmulatorSystem[] =
+  EMULATOR_SYSTEMS.filter(s => s.id !== 'arcade' && s.inCatalog !== false);
 
 export function systemById(id: string): EmulatorSystem {
   return EMULATOR_SYSTEMS.find(s => s.id === id) ?? EMULATOR_SYSTEMS[0];
