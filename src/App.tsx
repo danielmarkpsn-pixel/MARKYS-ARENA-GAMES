@@ -32,7 +32,7 @@ const games: Game[] = [
   {id:'blackjack',name:'21',category:'Jogos Clássicos',subtitle:'Blackjack com fichas fictícias, mesa com amigo',players:'1–2 jogadores · online',color:'#1d7a5f'},
   {id:'galaga',name:'Galaga',category:'Jogos Clássicos',subtitle:'Enxames mergulhando do espaço',players:'1–2 jogadores · duelo online',color:'#8a6d2f'},
   {id:'sinuca',name:'Sinuca',category:'Jogos Clássicos',subtitle:'Bola 8 na mesa verde clássica',players:'1–2 jogadores · CPU + online',color:'#0e5c3c'},
-  {id:'emulador',name:'Emulador Arcade',category:'Fliperama',subtitle:'MAME/FBNeo: traga sua ROM e jogue no navegador',players:'1 jogador · sua ROM',color:'#8a6d2f'},
+  {id:'emulador',name:'Emulador Arcade',category:'Fliperama',subtitle:'MAME: traga sua ROM e jogue no navegador',players:'1 jogador · sua ROM',color:'#8a6d2f'},
   {id:'pinball',name:'Neon Pinball',category:'Fliperama',subtitle:'Bumpers, rampa e letras NEON',players:'1 jogador · recorde local',color:'#a34fa8'},
   {id:'snake',name:'Snake',category:'Jogos Clássicos',subtitle:'Serpente, maçãs e recorde',players:'1–2 jogadores · duelo online',color:'#308a72'},
   {id:'naval',name:'Batalha Naval',category:'Jogos Clássicos',subtitle:'Afunde a frota inimiga',players:'1–2 jogadores · CPU + online',color:'#0e4d64'},
@@ -118,9 +118,9 @@ const gameDetails: Record<string, GameDetails> = {
     how:['Palhetas: setas, Z e / ou A/D; no celular, toque nos lados da mesa ou nos botões.','Lançador: segure espaço (ou o botão) pra carregar a força e solte pra disparar.','P pausa.'],
     rules:['3 bolas, com bola extra aos 25.000 pontos. Dreno só pelo vão central.','Bumper 100, alvo aceso 250, rollover 150, rampa 750. Acender N·E·O·N sobe o multiplicador até 5x.','Recorde salvo neste aparelho.'] },
   emulador: { section:'emulador',
-    objective:'Jogar seus clássicos de arcade (MAME/FBNeo) direto no navegador, com a ROM que você já tem no seu aparelho.',
-    how:['Toque em Jogar, escolha o core (FBNeo é o padrão; MAME 2003 é a alternativa) e coloque o jogo do seu aparelho em ROMS (recomendado .zip, sem limitador).','Controles: teclado (setas + teclas de ação, remapeável no botão CONTROLES), controle USB/Bluetooth e botões de toque na tela no celular. Tela cheia no botão do topo.','Estado salvo e save do jogo ficam neste aparelho, separados por ROM.'],
-    rules:['Traga sua ROM: a Arena não hospeda, não envia e não indica download de ROM nenhuma. O arquivo roda 100% no seu navegador e sai da memória ao fechar.','Formato recomendado: .zip de arcade (sem limitador), mantendo o nome do set (ex.: mslug.zip, kof98.zip). Jogos Neo Geo também pedem a BIOS neogeo.zip.','Nem toda ROM abre em todo core: se não abrir no FBNeo, tente o MAME 2003, e vice-versa. ROMs com CHD não rodam nesta versão.','O emulador é o EmulatorJS, carregado do CDN oficial só quando você abre esta tela.'] },
+    objective:'Jogar seus clássicos de arcade (MAME) direto no navegador, com a ROM que você já tem no seu aparelho.',
+    how:['Toque em Jogar, escolha o core (MAME é o padrão; FBNeo é a alternativa) e coloque o jogo do seu aparelho em ROMS (recomendado .zip, sem limitador).','Controles: teclado (setas + teclas de ação, remapeável no botão CONTROLES), controle USB/Bluetooth e botões de toque na tela no celular. Tela cheia no botão do topo.','Estado salvo e save do jogo ficam neste aparelho, separados por ROM.'],
+    rules:['Traga sua ROM: a Arena não hospeda, não envia e não indica download de ROM nenhuma. O arquivo roda 100% no seu navegador e sai da memória ao fechar.','Formato recomendado: .zip de arcade (sem limitador), mantendo o nome do set (ex.: mslug.zip, kof98.zip). Jogos Neo Geo também pedem a BIOS neogeo.zip.','Nem toda ROM abre em todo core: se não abrir no MAME, tente o FBNeo, e vice-versa. ROMs com CHD não rodam nesta versão.','O emulador é o EmulatorJS, carregado do CDN oficial só quando você abre esta tela.'] },
   // Detalhes dos emuladores retrô, gerados das exigências de cada sistema.
   ...Object.fromEntries(EMULATOR_SYSTEMS.filter(sys=>sys.id!=='arcade').map(sys=>['emu-'+sys.id, {
     section: ('emu-'+sys.id) as Section,
