@@ -628,6 +628,17 @@ function validLocalFileName(name: string): boolean {
     && !/[/\\\u0000-\u001f\u007f]/.test(name) && name.trim().length > 0;
 }
 
+export function coreDefaultOptions(core: string): Record<string, string> {
+  // MAME abre tela de configurações/disclaimer pedindo OK: pular direto
+  // ao jogo. Configurações seguem acessíveis pelo menu do EmulatorJS.
+  if (core === 'mame2003_plus') return {
+    'mame2003-plus_skip_disclaimer': 'enabled',
+    'mame2003-plus_skip_warnings': 'enabled',
+    'mame2003-plus_display_mame_menu': 'disabled',
+  };
+  return {};
+}
+
 export function buildEmulatorHtml(opts: {
   gameFileName: string;
   gameName: string;
@@ -674,6 +685,12 @@ export function buildEmulatorHtml(opts: {
     'EJS_language = "pt-BR";',
     'EJS_color = "#d9b66d";',
     'EJS_startOnLoaded = true;',
+    ...(Object.keys(coreDefaultOptions(opts.core)).length ? [
+      'EJS_defaultOptions = ' + JSON.stringify(coreDefaultOptions(opts.core)).replace(/</g, '\\u003c') + ';',
+      // getCoreSettings do EmulatorJS ignora defaultOptions sem settings
+      // salvos: semear o localStorage (mesclando) pra opção valer já.
+      'try { var arenaKey = "ejs-" + ' + String(Math.trunc(opts.gameId)) + ' + "-mame-" + ' + jsString(opts.gameFileName) + ' + "-settings"; var arenaSaved = {}; try { arenaSaved = JSON.parse(localStorage.getItem(arenaKey) || "{}") || {}; } catch (e) {} arenaSaved.settings = Object.assign({}, arenaSaved.settings || {}, EJS_defaultOptions); if (!arenaSaved.controlSettings) arenaSaved.controlSettings = {}; if (!Array.isArray(arenaSaved.cheats)) arenaSaved.cheats = []; localStorage.setItem(arenaKey, JSON.stringify(arenaSaved)); } catch (e) {}',
+    ] : []),
     'EJS_onGameStart = function () { arenaSetStage("jogando"); };',
     'EJS_ready = function () { arenaSetStage("emulador pronto"); };',
     ...((opts.controls || opts.gamepadControls) ? ['EJS_defaultControls = ' + JSON.stringify(buildDefaultControls(sanitizeControlMapping(opts.controls), sanitizeGamepadMapping(opts.gamepadControls))).replace(/</g, '\\u003c') + ';'] : []),
