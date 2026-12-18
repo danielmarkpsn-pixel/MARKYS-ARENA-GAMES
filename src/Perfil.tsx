@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Backpack, Check, Coins, LockKeyhole, LogOut, Swords } from 'lucide-react';
+import { Backpack, Check, Coins, LayoutDashboard, LockKeyhole, LogOut, Swords } from 'lucide-react';
 import type { ArenaUser } from './AuthModal';
 
 // Avatares e molduras grátis: todo jogador já possui. A lista espelha a
@@ -46,9 +46,10 @@ type Props = {
   onUserChange: (user: ArenaUser) => void;
   onLogout: () => void;
   notify: (message: string) => void;
+  onOpenAdmin?: () => void;
 };
 
-export default function Perfil({ user, mode, onUserChange, onLogout, notify }: Props) {
+export default function Perfil({ user, mode, onUserChange, onLogout, notify, onOpenAdmin }: Props) {
   const [nickname, setNickname] = useState(user.nickname);
   const [bio, setBio] = useState(user.bio ?? '');
   const [error, setError] = useState('');
@@ -114,16 +115,14 @@ export default function Perfil({ user, mode, onUserChange, onLogout, notify }: P
     </div>
   );
 
-  if (mode === 'inventario') {
-    return (
-      <div className="perfil">
+  const inventorySections = (<>
         <section className="perfil-block">
-          <h3><Backpack size={18} /> Meus avatares</h3>
+          <h3><Backpack size={18} /> Meu inventário — avatares</h3>
           <p>Os 9 avatares grátis já são seus — bem infantis e engraçados. Toque para equipar.</p>
           {avatarGrid}
         </section>
         <section className="perfil-block">
-          <h3>Minhas molduras</h3>
+          <h3>Meu inventário — molduras</h3>
           <p>Molduras grátis coloridas. Toque para equipar.</p>
           {frameGrid}
         </section>
@@ -131,6 +130,11 @@ export default function Perfil({ user, mode, onUserChange, onLogout, notify }: P
           <h3>Premium e temas dos jogos</h3>
           <p><LockKeyhole size={15} /> Em construção. Avatares e molduras dourados serão itens premium da loja; quando ela abrir, o que você comprar fica aqui, ligado à sua conta — só visual, sem vantagem.</p>
         </section>
+      </>);
+  if (mode === 'inventario') {
+    return (
+      <div className="perfil">
+        {inventorySections}
         {error && <p className="auth-error" role="alert">{error}</p>}
       </div>
     );
@@ -152,16 +156,15 @@ export default function Perfil({ user, mode, onUserChange, onLogout, notify }: P
         <button className="secondary" onClick={onLogout}><LogOut size={16} /> Sair</button>
       </section>
 
-      <section className="perfil-block">
-        <h3>Avatar</h3>
-        <p>9 avatares grátis infantis e engraçados, já seus. Toque para equipar — vale no cabeçalho e no perfil.</p>
-        {avatarGrid}
-      </section>
+      {user.isAdmin && onOpenAdmin && (
+        <section className="perfil-block perfil-admin">
+          <h3><LayoutDashboard size={18} /> Painel admin</h3>
+          <p>Você é o administrador da Arena: contas, cadastros, sessões e MARKYS COINS em circulação.</p>
+          <button className="primary" onClick={onOpenAdmin}>Abrir o painel admin</button>
+        </section>
+      )}
 
-      <section className="perfil-block">
-        <h3>Moldura</h3>
-        {frameGrid}
-      </section>
+      {inventorySections}
 
       <section className="perfil-block">
         <h3>Apelido e bio</h3>
