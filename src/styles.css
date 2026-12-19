@@ -1876,8 +1876,10 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
 @media (max-width: 560px) { .galaga-table { padding: 8px; } }
 
 /* Perfil / inventário: avatar com moldura, grades de itens grátis */
-.avatar-frame { display: inline-grid; place-items: center; border-radius: 50%; flex: none; overflow: hidden; background: #000; box-sizing: border-box; }
-.avatar-frame img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* Moldura QUADRADA (ordem de dan): avatar aparece 100% dentro, sem
+   corte — object-fit contain, moldura é a borda, nunca cobre o rosto. */
+.avatar-frame { display: inline-grid; place-items: center; border-radius: 12%; flex: none; overflow: hidden; background: #000; box-sizing: border-box; position: relative; }
+.avatar-frame img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .avatar-sm { width: 28px; height: 28px; }
 .avatar-md { width: 72px; height: 72px; }
 .avatar-lg { width: 128px; height: 128px; }
@@ -1890,6 +1892,11 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
 .frame-azul { border: 3px solid #38bdf8; box-shadow: 0 0 0 2px #0d0d0f, 0 0 12px #38bdf855; }
 .frame-verde { border: 3px solid #4ade80; box-shadow: 0 0 0 2px #0d0d0f, 0 0 12px #4ade8055; }
 .frame-rosa { border: 3px solid #f472b6; box-shadow: 0 0 0 2px #0d0d0f, 0 0 12px #f472b655; }
+/* Comuns: somente cores. */
+.frame-vermelho { border: 3px solid #ef4444; box-shadow: 0 0 0 2px #0d0d0f, 0 0 12px #ef444455; }
+.frame-amarelo { border: 3px solid #facc15; box-shadow: 0 0 0 2px #0d0d0f, 0 0 12px #facc1555; }
+.frame-roxo { border: 3px solid #a855f7; box-shadow: 0 0 0 2px #0d0d0f, 0 0 12px #a855f755; }
+.frame-branco { border: 3px solid #f8fafc; box-shadow: 0 0 0 2px #0d0d0f, 0 0 12px #f8fafc55; }
 .perfil { display: grid; gap: 18px; max-width: 860px; }
 .perfil-head { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; border: 1px solid var(--gold-border-soft); border-radius: 16px; padding: 22px; background: #0d0d0f; }
 .perfil-id { flex: 1 1 240px; display: grid; gap: 4px; }
@@ -2257,9 +2264,21 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
 }
 
 /* Salas/ranking/loja/inventário + temas e molduras premium */
-.frame-ouro { border: 3px solid #d9b66d; box-shadow: 0 0 0 2px #0d0d0f, 0 0 14px #d9b66d88; }
-.frame-neon { border: 3px solid #22d3ee; box-shadow: 0 0 0 2px #0d0d0f, 0 0 14px #a855f7aa, inset 0 0 8px #22d3ee66; }
-.frame-diamante { border: 3px solid #e0f2fe; box-shadow: 0 0 0 2px #0d0d0f, 0 0 18px #bae6fdcc; }
+/* Molduras pagas: quadradas, detalhes e personalidade por classe.
+   Especial (promocional): bronze e fogo. */
+.frame-bronze { border: 4px solid transparent; border-image: linear-gradient(145deg, #f0b27a, #8a4b1f 35%, #d98a4b 55%, #5c2e10 80%, #e8a869) 1; box-shadow: 0 0 0 2px #0d0d0f, 0 0 10px #b8733388, inset 0 0 0 2px #00000066; }
+.frame-fogo { border: 4px solid transparent; border-image: linear-gradient(160deg, #fde68a, #f97316 40%, #dc2626 70%, #7f1d1d) 1; box-shadow: 0 0 0 2px #0d0d0f, 0 0 16px #f97316aa, inset 0 0 12px #dc262655; }
+/* Raro: neon e gelo. */
+.frame-neon { border: 4px solid transparent; border-image: linear-gradient(145deg, #22d3ee, #a855f7 55%, #ec4899) 1; box-shadow: 0 0 0 2px #0d0d0f, 0 0 18px #a855f7bb, inset 0 0 10px #22d3ee66; }
+.frame-gelo { border: 4px solid transparent; border-image: linear-gradient(145deg, #ffffff, #7dd3fc 35%, #e0f2fe 55%, #38bdf8 80%, #f0f9ff) 1; box-shadow: 0 0 0 2px #0d0d0f, 0 0 16px #7dd3fcaa, inset 0 0 12px #bae6fd66; }
+/* Épico: ouro imperial e diamante. */
+.frame-ouro { border: 5px solid transparent; border-image: linear-gradient(145deg, #fff3c4, #d9b66d 30%, #8a6d2f 52%, #f3d98b 72%, #6e521f) 1; box-shadow: 0 0 0 2px #171106, 0 0 0 4px #d9b66d, 0 0 22px #d9b66daa, inset 0 0 0 2px #171106, inset 0 0 14px #d9b66d55; }
+.frame-diamante { border: 5px solid transparent; border-image: linear-gradient(145deg, #ffffff, #bae6fd 25%, #f0abfc 50%, #7dd3fc 75%, #ffffff) 1; box-shadow: 0 0 0 2px #0d0d0f, 0 0 0 4px #e0f2fe, 0 0 26px #bae6fddd, inset 0 0 16px #ffffff88; }
+/* Selo de classe: Épico dourado, Raro roxo, Especial verde promocional. */
+.rarity-seal { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; letter-spacing: .6px; text-transform: uppercase; border: 1px solid; }
+.rarity-epico { color: #171106; background: linear-gradient(145deg, #f3d98b, #b98c3e); border-color: #f3d98b; }
+.rarity-raro { color: #e9d5ff; background: #4c1d9555; border-color: #a855f7; }
+.rarity-especial { color: #bbf7d0; background: #14532d55; border-color: #22c55e; }
 .ranking-pos { font-family: Oxanium, sans-serif; font-size: 20px; color: var(--gold); min-width: 44px; }
 .ranking-points { color: var(--gold); margin-left: auto; }
 .ranking-me { background: #d9b66d14; border-radius: 12px; padding-left: 10px; padding-right: 10px; }
@@ -2274,7 +2293,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
 .loja-preview { display: grid; place-items: center; gap: 8px; width: 100%; min-height: 150px; border-radius: 16px; padding: 18px; background: #0d0d0f; }
 .loja-preview-note { color: var(--text-soft); font-size: 12px; }
 .loja-acoes { justify-content: center; }
-.tema-swatch { width: 64px; height: 64px; border-radius: 50%; border: 2px solid var(--gold-border); background: radial-gradient(circle at 35% 30%, #2a2113, #0d0d0f 70%); display: inline-block; }
+.tema-swatch { width: 64px; height: 64px; border-radius: 12%; border: 2px solid var(--gold-border); background: radial-gradient(circle at 35% 30%, #2a2113, #0d0d0f 70%); display: inline-block; }
 .tema-swatch.large { width: 110px; height: 110px; }
 .tema-swatch.tema-ouro, .loja-preview.tema-ouro { background: radial-gradient(circle at 35% 30%, #f3d98b, #8a6d2f 55%, #171106); }
 .tema-swatch.tema-neon, .loja-preview.tema-neon { background: radial-gradient(circle at 35% 30%, #22d3ee, #7c3aed 60%, #0b0620); }

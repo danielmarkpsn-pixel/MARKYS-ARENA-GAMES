@@ -8,7 +8,7 @@ import { AVATARS, FRAMES, Avatar, normalizeFrameId } from './Perfil';
 // Nenhum item expira. Preços em coins provisórios.
 export type StoreItem = {
   id: string; type: 'avatar' | 'moldura' | 'tema' | 'coins'; name: string;
-  rarity: 'comum' | 'raro' | 'epico' | 'lendario';
+  rarity: 'especial' | 'raro' | 'epico';
   priceCoins: number | null; priceBrl?: number; coins?: number;
   image?: string; equipId?: string; description: string;
 };
@@ -16,8 +16,9 @@ type LojaData = {
   items: StoreItem[]; owned: string[]; coins: number | null;
   equipped: { avatarId: string; frameId: string | null; themeId: string | null } | null;
 };
-const RARITY_LABEL = { comum: 'Comum', raro: 'Raro', epico: 'Épico', lendario: 'Lendário' } as const;
-const RARITY_ORDER = { comum: 0, raro: 1, epico: 2, lendario: 3 } as const;
+// Classes de dan: Épico mais caro, Raro intermediário, Especial promocional.
+const RARITY_LABEL = { especial: 'Especial', raro: 'Raro', epico: 'Épico' } as const;
+const RARITY_ORDER = { especial: 0, raro: 1, epico: 2 } as const;
 const TYPE_LABEL = { avatar: 'Avatar', moldura: 'Moldura', tema: 'Tema', coins: 'Coins' } as const;
 
 async function api(path: string, body?: unknown) {
@@ -42,6 +43,7 @@ type Props = {
 export default function Loja({ user, mode, notify, onUserChange, onLogin }: Props) {
   const [data, setData] = useState<LojaData | null>(null);
   const [typeFilter, setTypeFilter] = useState('todos');
+  const [rarityFilter, setRarityFilter] = useState('todas');
   const [sort, setSort] = useState('raridade');
   const [selected, setSelected] = useState<StoreItem | null>(null);
   const [preview, setPreview] = useState(false);
@@ -174,7 +176,8 @@ export default function Loja({ user, mode, notify, onUserChange, onLogin }: Prop
   }
 
   const items = data.items
-    .filter((i) => typeFilter === 'todos' || i.type === typeFilter)
+    .filter((i) => (typeFilter === 'todos' || i.type === typeFilter)
+      && (rarityFilter === 'todas' || i.rarity === rarityFilter))
     .sort((a, b) => {
       const price = (i: StoreItem) => i.priceCoins ?? (i.priceBrl ?? 0) * 100;
       if (sort === 'menor') return price(a) - price(b);
@@ -193,6 +196,13 @@ export default function Loja({ user, mode, notify, onUserChange, onLogin }: Prop
           <option value="tema">Temas</option>
           <option value="coins">Pacotes de coins</option>
         </select>
+        <select aria-label="Filtrar por classe" value={rarityFilter}
+          onChange={(e) => setRarityFilter(e.target.value)}>
+          <option value="todas">Todas as classes</option>
+          <option value="epico">Épico</option>
+          <option value="raro">Raro</option>
+          <option value="especial">Especial (promocional)</option>
+        </select>
         <select aria-label="Ordenar itens" value={sort} onChange={(e) => setSort(e.target.value)}>
           <option value="raridade">Raridade</option>
           <option value="menor">Menor valor</option>
@@ -206,7 +216,8 @@ export default function Loja({ user, mode, notify, onUserChange, onLogin }: Prop
           <button type="button" className="product loja-item" key={item.id}
             onClick={() => { setSelected(item); setPreview(false); }}>
             <span className="loja-item-visual">{itemVisual(item)}</span>
-            <small>{TYPE_LABEL[item.type]} · {RARITY_LABEL[item.rarity]}</small>
+            <span className={`rarity-seal rarity-${item.rarity}`}>{RARITY_LABEL[item.rarity]}</span>
+            <small>{TYPE_LABEL[item.type]}</small>
             <h3>{item.name}</h3>
             <span className="loja-preco">
               {owned.has(item.id) ? 'Seu' : priceLabel(item)}
@@ -227,7 +238,8 @@ export default function Loja({ user, mode, notify, onUserChange, onLogin }: Prop
                 <span className="loja-preview-note">Como fica em você</span>
               )}
             </div>
-            <small>{TYPE_LABEL[selected.type]} · {RARITY_LABEL[selected.rarity]} · não expira</small>
+            <span className={`rarity-seal rarity-${selected.rarity}`}>{RARITY_LABEL[selected.rarity]}</span>
+            <small>{TYPE_LABEL[selected.type]} · não expira</small>
             <h2>{selected.name}</h2>
             <p>{selected.description}</p>
             <p className="loja-preco grande">{priceLabel(selected)}</p>

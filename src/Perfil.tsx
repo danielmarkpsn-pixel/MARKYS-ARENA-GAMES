@@ -16,11 +16,16 @@ export const AVATARS = [
   { id: 'touro', name: 'Touro' },
 ] as const;
 // Grátis é infantil e colorido; dourado é premium, da loja (em construção).
+// Molduras comuns: somente cores, quadradas. Pagas (loja) têm detalhes.
 export const FRAMES = [
   { id: null, name: 'Sem moldura' },
   { id: 'azul', name: 'Azul' },
   { id: 'verde', name: 'Verde' },
   { id: 'rosa', name: 'Rosa' },
+  { id: 'vermelho', name: 'Vermelho' },
+  { id: 'amarelo', name: 'Amarelo' },
+  { id: 'roxo', name: 'Roxo' },
+  { id: 'branco', name: 'Branco' },
 ] as const;
 // Ids antigos das molduras grátis, de antes da correção de dan.
 const LEGACY_FRAMES: Record<string, string> = { classica: 'azul', dupla: 'verde', prata: 'rosa' };
