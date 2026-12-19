@@ -224,3 +224,12 @@ do catálogo.
   homebrew NES gerada por código (jogo abre e renderiza frames).
 - Estados/saves ficam no aparelho (IndexedDB), separados por ROM — a pasta
   SAVES do bucket é arquivo guardado/baixável, não sincroniza sozinha.
+- **Capa automática**: jogo sem capa em COVERS ganha capa procedural
+  determinística (cor/padrão próprios derivados do nome, título limpo sem
+  tags de região, emblema com iniciais, selo do sistema, preto/dourado da
+  casa) no carrossel, na grade e na lista. Capa real de COVERS vence.
+- **Core recusou ≠ menu mudo**: o iframe captura as linhas de falha do
+  console do motor e a tela mostra "O core recusou este jogo" com o motivo
+  provável (formato que pede par .bin+.cue, BIOS faltando, clone sem pai,
+  .7z no MAME, core GBA×GB no .zip, romset fora da versão). Sem sinal de
+  jogo em 60s, o mesmo aviso aparece sem derrubar o player.
