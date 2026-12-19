@@ -1,3 +1,1 @@
-# Copie para .dev.vars (fora do Git) e preencha para testar o Google local.
-GOOGLE_CLIENT_ID=
-GOOGLE_CLIENT_SECRET=
+# Sem segredos locais necessários: login é só e-mail/senha.
