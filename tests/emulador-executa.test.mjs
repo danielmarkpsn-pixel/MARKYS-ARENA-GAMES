@@ -20,7 +20,7 @@ const APOSTROPHE = "Wonder Boy III - The Dragon's Trap (USA) [!].sms";
 
 function makeEnv(extraFiles = [], { maxPage = Infinity } = {}) {
   const sqlite = new DatabaseSync(':memory:');
-  for (const file of ['0001_login.sql', '0002_admin.sql', '0003_perfil.sql', '0004_amigos.sql', '0005_online.sql']) {
+  for (const file of ['0001_login.sql', '0002_admin.sql', '0003_perfil.sql', '0004_amigos.sql', '0005_online.sql', '0006_salas_ranking_loja.sql', '0007_avatar_chat_notificacoes.sql']) {
     sqlite.exec(readFileSync(new URL(`../migrations/${file}`, import.meta.url), 'utf8'));
   }
   const DB = {

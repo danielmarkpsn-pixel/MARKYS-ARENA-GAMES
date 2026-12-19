@@ -11,6 +11,10 @@ function makeEnv(extra = {}) {
   sqlite.exec(readFileSync(new URL('../migrations/0001_login.sql', import.meta.url), 'utf8'));
   sqlite.exec(readFileSync(new URL('../migrations/0002_admin.sql', import.meta.url), 'utf8'));
   sqlite.exec(readFileSync(new URL('../migrations/0003_perfil.sql', import.meta.url), 'utf8'));
+  sqlite.exec(readFileSync(new URL('../migrations/0004_amigos.sql', import.meta.url), 'utf8'));
+  sqlite.exec(readFileSync(new URL('../migrations/0005_online.sql', import.meta.url), 'utf8'));
+  sqlite.exec(readFileSync(new URL('../migrations/0006_salas_ranking_loja.sql', import.meta.url), 'utf8'));
+  sqlite.exec(readFileSync(new URL('../migrations/0007_avatar_chat_notificacoes.sql', import.meta.url), 'utf8'));
   const DB = {
     prepare(sql) {
       let params = [];
