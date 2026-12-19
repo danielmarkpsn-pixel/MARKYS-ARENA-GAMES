@@ -10,6 +10,7 @@ export type ArenaUser = {
   bio: string;
   createdAt: string | null;
   coins: number;
+  themeId?: string | null;
   isAdmin: boolean;
 };
 

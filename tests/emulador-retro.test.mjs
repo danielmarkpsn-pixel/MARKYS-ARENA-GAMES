@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  EMULATOR_SYSTEMS, buildEmulatorHtml, checkBiosFile, checkRomFile,
+  EMULATOR_SYSTEMS, RETRO_CATALOG_SYSTEMS, buildEmulatorHtml, checkBiosFile, checkRomFile,
   coreForFile, extensionsLabel, formatBytes, gameIdFor, isBiosFileName,
   isValidCore, systemById,
 } from '../src/games/emuladorConfig.ts';
@@ -15,6 +15,14 @@ test('sistemas retrô definidos por dan, com core EmulatorJS de cada um', () => 
     EMULATOR_SYSTEMS.filter(s => s.id !== 'arcade').map(s => s.id),
     RETRO,
   );
+  // Grade Retrô: Dreamcast retirado por dan em 2026-12-18 (sem card,
+  // contagem nem letras); definição e pasta ficam pra reativar.
+  assert.deepEqual(
+    RETRO_CATALOG_SYSTEMS.map(s => s.id),
+    RETRO.filter(id => id !== 'dreamcast'),
+  );
+  assert.equal(systemById('dreamcast').inCatalog, false);
+  assert.equal(systemById('dreamcast').folder, 'DREAMCAST');
   const cores = Object.fromEntries(EMULATOR_SYSTEMS.map(s => [s.id, s.cores.map(c => c.id)]));
   assert.deepEqual(cores.psx, ['psx']);
   assert.deepEqual(cores.snes, ['snes']);
@@ -118,8 +126,9 @@ test('HTML retrô: core do sistema, BIOS só File local, caminho recusado', () =
     core: 'psx', systemId: 'psx', biosFileName: 'scph5501.bin',
   });
   assert.ok(html.includes('EJS_core = "psx"'));
-  assert.ok(html.includes('EJS_gameUrl = e.data.gameFile'));
-  assert.ok(html.includes('EJS_biosUrl = e.data.biosFile'));
+  assert.ok(html.includes('EJS_gameUrl = URL.createObjectURL(new Blob([e.data.gameData]))'));
+  assert.ok(html.includes('EJS_externalFiles = arenaExternal'), 'BIOS via externalFiles com nome exato (File/blob em biosUrl quebra)');
+  assert.ok(html.includes('"/scph5501.bin"'));
   assert.throws(() => buildEmulatorHtml({
     gameFileName: 'jogo.iso', gameName: 'jogo', gameId: 1, core: 'psx', systemId: 'psx',
     biosFileName: 'https://exemplo.com/scph5501.bin',
@@ -136,7 +145,7 @@ test('HTML retrô: core do sistema, BIOS só File local, caminho recusado', () =
     gameFileName: 'jogo.sfc', gameName: 'jogo', gameId: 1, core: 'snes', systemId: 'snes',
   });
   assert.ok(snes.includes('EJS_core = "snes"'));
-  assert.ok(!snes.includes('EJS_biosUrl'));
+  assert.ok(!snes.includes('EJS_externalFiles'));
 });
 
 test('gameId separa saves por sistema; arcade mantém o ID antigo', () => {

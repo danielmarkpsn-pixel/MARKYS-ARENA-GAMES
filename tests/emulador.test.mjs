@@ -23,7 +23,7 @@ test('sem limitador: qualquer formato/tamanho entra, com aviso fora do recomenda
   assert.equal(checkRomFile('mslug.zip', 1000).warning, undefined);
 });
 
-test('cores: só arcade (FBNeo) e mame2003_plus', () => {
+test('cores: MAME padrão, FBNeo alternativa', () => {
   assert.equal(isArcadeCore('arcade'), true);
   assert.equal(isArcadeCore('mame2003_plus'), true);
   assert.equal(isArcadeCore('nes'), false);
@@ -47,9 +47,9 @@ test('HTML do iframe: File local com nome, core, CDN oficial e saves', () => {
   assert.ok(html.includes('EJS_core = "arcade"'));
   // ROM entra como File via postMessage (nome+extensão preservados);
   // blob URL sem nome fazia o core não executar.
-  assert.ok(html.includes('EJS_gameUrl = e.data.gameFile'));
+  assert.ok(html.includes('EJS_gameUrl = URL.createObjectURL(new Blob([e.data.gameData]))'));
   assert.ok(!html.includes('blob:'));
-  assert.ok(html.includes('EJS_gameName = "mslug"'));
+  assert.ok(html.includes('EJS_gameName = "mslug.zip"'), 'gameName com extensão: nome do set no FS do core');
   assert.ok(html.includes('EJS_gameID = 123456789'));
   assert.ok(html.includes('EJS_pathtodata = "' + EMULATOR_CDN_DATA + '"'));
   // Loader só é injetado depois que o File chega (handshake postMessage).

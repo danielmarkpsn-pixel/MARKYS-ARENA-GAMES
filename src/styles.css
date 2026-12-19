@@ -1876,8 +1876,10 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
 @media (max-width: 560px) { .galaga-table { padding: 8px; } }
 
 /* Perfil / inventário: avatar com moldura, grades de itens grátis */
-.avatar-frame { display: inline-grid; place-items: center; border-radius: 50%; flex: none; overflow: hidden; background: #000; box-sizing: border-box; }
-.avatar-frame img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* Moldura QUADRADA (ordem de dan): avatar aparece 100% dentro, sem
+   corte — object-fit contain, moldura é a borda, nunca cobre o rosto. */
+.avatar-frame { display: inline-grid; place-items: center; border-radius: 12%; flex: none; overflow: hidden; background: #000; box-sizing: border-box; position: relative; }
+.avatar-frame img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .avatar-sm { width: 28px; height: 28px; }
 .avatar-md { width: 72px; height: 72px; }
 .avatar-lg { width: 128px; height: 128px; }
@@ -1890,6 +1892,11 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
 .frame-azul { border: 3px solid #38bdf8; box-shadow: 0 0 0 2px #0d0d0f, 0 0 12px #38bdf855; }
 .frame-verde { border: 3px solid #4ade80; box-shadow: 0 0 0 2px #0d0d0f, 0 0 12px #4ade8055; }
 .frame-rosa { border: 3px solid #f472b6; box-shadow: 0 0 0 2px #0d0d0f, 0 0 12px #f472b655; }
+/* Comuns: somente cores. */
+.frame-vermelho { border: 3px solid #ef4444; box-shadow: 0 0 0 2px #0d0d0f, 0 0 12px #ef444455; }
+.frame-amarelo { border: 3px solid #facc15; box-shadow: 0 0 0 2px #0d0d0f, 0 0 12px #facc1555; }
+.frame-roxo { border: 3px solid #a855f7; box-shadow: 0 0 0 2px #0d0d0f, 0 0 12px #a855f755; }
+.frame-branco { border: 3px solid #f8fafc; box-shadow: 0 0 0 2px #0d0d0f, 0 0 12px #f8fafc55; }
 .perfil { display: grid; gap: 18px; max-width: 860px; }
 .perfil-head { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; border: 1px solid var(--gold-border-soft); border-radius: 16px; padding: 22px; background: #0d0d0f; }
 .perfil-id { flex: 1 1 240px; display: grid; gap: 4px; }
@@ -2183,6 +2190,29 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
   .emu-search { order: 3; flex-basis: 100%; max-width: none; margin-left: 0; }
   .emulador-169 { width: 100%; max-height: none; }
   .emu-carousel { width: min(260px, 58vw); }
+  /* Jogando no celular: jogo em tela máxima, sem rolagem. Cabeçalho da
+     biblioteca sai, trilho vira barra inferior de botões grandes e o
+     painel abre por cima (recolhido não cobre o jogo). */
+  .emulador-screen.playing .emu-toolbar { display: none; }
+  .emulador-screen.playing .emu-layout { flex-direction: column; }
+  .emulador-screen.playing .emu-main { order: 1; overflow: hidden; }
+  .emulador-screen.playing .emu-rail {
+    order: 2; width: auto; flex-direction: row; overflow-x: auto; overflow-y: hidden;
+    padding: 4px 6px; border-right: 0; border-top: 1px solid #ffffff12;
+  }
+  .emulador-screen.playing .emu-rail-btn { min-width: 58px; min-height: 50px; padding: 6px 4px; }
+  .emulador-screen.playing .emu-rail-sep { border-top: 0; border-left: 1px solid #ffffff14; margin: 6px 2px; }
+  .emulador-screen.playing .emu-panel {
+    position: fixed; top: 0; right: 0; bottom: 0; z-index: 60;
+    width: min(330px, 90vw); max-width: 90vw; box-shadow: -18px 0 50px #000c;
+  }
+  .emulador-screen.playing .emulador-stage { padding: 0; gap: 0; }
+  .emulador-screen.playing .emulador-169 {
+    width: 100%; height: 100%; max-height: none; aspect-ratio: auto;
+    border: 0; border-radius: 0;
+  }
+  .emulador-screen.playing .emulador-note { display: none; }
+  .emu-panel-game, .emu-play-btn { min-height: 48px; }
 }
 
 /* Home nova (dan): sem rolagem, pergaminho dourado, destaques laterais */
@@ -2231,4 +2261,49 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
   .home-content{height:auto;overflow:visible;padding:14px}
   .home-top{grid-template-columns:1fr}
   .home-content .platform-card img{aspect-ratio:3/4;height:auto}
+}
+
+/* Salas/ranking/loja/inventário + temas e molduras premium */
+/* Molduras pagas: quadradas, detalhes e personalidade por classe.
+   Especial (promocional): bronze e fogo. */
+.frame-bronze { border: 4px solid transparent; border-image: linear-gradient(145deg, #f0b27a, #8a4b1f 35%, #d98a4b 55%, #5c2e10 80%, #e8a869) 1; box-shadow: 0 0 0 2px #0d0d0f, 0 0 10px #b8733388, inset 0 0 0 2px #00000066; }
+.frame-fogo { border: 4px solid transparent; border-image: linear-gradient(160deg, #fde68a, #f97316 40%, #dc2626 70%, #7f1d1d) 1; box-shadow: 0 0 0 2px #0d0d0f, 0 0 16px #f97316aa, inset 0 0 12px #dc262655; }
+/* Raro: neon e gelo. */
+.frame-neon { border: 4px solid transparent; border-image: linear-gradient(145deg, #22d3ee, #a855f7 55%, #ec4899) 1; box-shadow: 0 0 0 2px #0d0d0f, 0 0 18px #a855f7bb, inset 0 0 10px #22d3ee66; }
+.frame-gelo { border: 4px solid transparent; border-image: linear-gradient(145deg, #ffffff, #7dd3fc 35%, #e0f2fe 55%, #38bdf8 80%, #f0f9ff) 1; box-shadow: 0 0 0 2px #0d0d0f, 0 0 16px #7dd3fcaa, inset 0 0 12px #bae6fd66; }
+/* Épico: ouro imperial e diamante. */
+.frame-ouro { border: 5px solid transparent; border-image: linear-gradient(145deg, #fff3c4, #d9b66d 30%, #8a6d2f 52%, #f3d98b 72%, #6e521f) 1; box-shadow: 0 0 0 2px #171106, 0 0 0 4px #d9b66d, 0 0 22px #d9b66daa, inset 0 0 0 2px #171106, inset 0 0 14px #d9b66d55; }
+.frame-diamante { border: 5px solid transparent; border-image: linear-gradient(145deg, #ffffff, #bae6fd 25%, #f0abfc 50%, #7dd3fc 75%, #ffffff) 1; box-shadow: 0 0 0 2px #0d0d0f, 0 0 0 4px #e0f2fe, 0 0 26px #bae6fddd, inset 0 0 16px #ffffff88; }
+/* Selo de classe: Épico dourado, Raro roxo, Especial verde promocional. */
+.rarity-seal { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; letter-spacing: .6px; text-transform: uppercase; border: 1px solid; }
+.rarity-epico { color: #171106; background: linear-gradient(145deg, #f3d98b, #b98c3e); border-color: #f3d98b; }
+.rarity-raro { color: #e9d5ff; background: #4c1d9555; border-color: #a855f7; }
+.rarity-especial { color: #bbf7d0; background: #14532d55; border-color: #22c55e; }
+.ranking-pos { font-family: Oxanium, sans-serif; font-size: 20px; color: var(--gold); min-width: 44px; }
+.ranking-points { color: var(--gold); margin-left: auto; }
+.ranking-me { background: #d9b66d14; border-radius: 12px; padding-left: 10px; padding-right: 10px; }
+.loja-filtros { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 16px; }
+.loja-filtros select, .amigo-search select { min-height: 44px; }
+.loja-saldo { color: var(--gold); display: inline-flex; gap: 6px; align-items: center; margin-left: auto; }
+.loja-item { text-align: left; cursor: pointer; color: inherit; font: inherit; display: grid; gap: 6px; justify-items: start; }
+.loja-item-visual { display: grid; place-items: center; min-height: 76px; width: 100%; }
+.loja-preco { color: var(--gold); font-weight: 700; }
+.loja-preco.grande { font-size: 22px; }
+.loja-modal { text-align: center; display: grid; justify-items: center; gap: 8px; }
+.loja-preview { display: grid; place-items: center; gap: 8px; width: 100%; min-height: 150px; border-radius: 16px; padding: 18px; background: #0d0d0f; }
+.loja-preview-note { color: var(--text-soft); font-size: 12px; }
+.loja-acoes { justify-content: center; }
+.tema-swatch { width: 64px; height: 64px; border-radius: 12%; border: 2px solid var(--gold-border); background: radial-gradient(circle at 35% 30%, #2a2113, #0d0d0f 70%); display: inline-block; }
+.tema-swatch.large { width: 110px; height: 110px; }
+.tema-swatch.tema-ouro, .loja-preview.tema-ouro { background: radial-gradient(circle at 35% 30%, #f3d98b, #8a6d2f 55%, #171106); }
+.tema-swatch.tema-neon, .loja-preview.tema-neon { background: radial-gradient(circle at 35% 30%, #22d3ee, #7c3aed 60%, #0b0620); }
+.tema-swatch.tema-galaxia, .loja-preview.tema-galaxia { background: radial-gradient(circle at 30% 25%, #fff8 0 2px, transparent 3px), radial-gradient(circle at 70% 60%, #fff6 0 2px, transparent 3px), radial-gradient(circle at 50% 40%, #312e81, #050510 75%); }
+.coins-visual { color: var(--gold); display: grid; place-items: center; }
+/* Temas equipados: só na conta de quem comprou */
+.shell.tema-ouro { --gold: #f0cd72; background: radial-gradient(1200px 600px at 50% -10%, #3a2a12, transparent), #0a0805; }
+.shell.tema-neon { --gold: #22d3ee; background: radial-gradient(1200px 600px at 50% -10%, #2e1065, transparent), #070312; }
+.shell.tema-galaxia { --gold: #c4b5fd; background: radial-gradient(2px 2px at 20% 30%, #fff9, transparent), radial-gradient(2px 2px at 80% 20%, #fff7, transparent), radial-gradient(1200px 700px at 50% -10%, #1e1b4b, transparent), #04040d; }
+@media (max-width: 720px) {
+  .loja-filtros select { flex: 1; }
+  .ranking-pos { min-width: 36px; font-size: 17px; }
 }

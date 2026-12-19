@@ -1,22 +1,130 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pause, Play, RotateCcw, Target, Volume2, VolumeX, Zap } from 'lucide-react';
+import { Layers, Pause, Play, RotateCcw, Target, Volume2, VolumeX, Zap } from 'lucide-react';
 import GameHud from './GameHud';
 import {
-  BALL_R, COMBO_WINDOW, LANE_X, LOCKS_FOR_MULTIBALL, PIN_H, PIN_W, PLUNGER_Y,
+  BALL_R, COMBO_WINDOW, LANE_X, LOCKS_FOR_MULTIBALL, PINBALL_TABLES, PIN_H, PIN_W, PLUNGER_Y,
   LANE_GATE, POSTS, RAMP_MOUTH, SAUCER, SKILL_ZONE, TILT_LIMIT, WALLS,
-  createPinball, flipperTip, missionInfo, rampPoint, stepPinball,
-  type Ball, type PinballEvent, type PinballState,
+  createPinball, flipperTip, missionInfo, pinballTable, rampPoint, stepPinball,
+  type Ball, type PinballEvent, type PinballState, type PinballTableDef,
+  type PinballTableId, type WallKind,
 } from './pinballEngine';
 import './pinball.css';
 
-// Dentro do jogo é o neon clássico de fliperama: mesa azul-noite, trilhos
-// ciano/magenta, bumpers coloridos, partículas e som sintetizado (WebAudio,
-// sem assets). Preto/dourado fica na moldura da casa.
+// Dentro do jogo é o fliperama clássico colorido: três mesas selecionáveis
+// (Neon azul-noite/magenta, Galáxia roxo/turquesa e Ouro preto/dourado
+// premium), cada uma com paleta, letras e posição de itens próprias — o
+// layout vem do motor, a identidade visual mora aqui. Partículas e som
+// sintetizado (WebAudio, sem assets); o tom do som muda por mesa.
 const RECORD_KEY = 'markys-arena-pinball-recorde';
 const SOUND_KEY = 'markys-arena-pinball-som';
-const BUMPER_COLORS = ['#ff2e88', '#22d3ee', '#facc15'];
-const BALL_COLORS = ['#7dd3fc', '#f472b6', '#facc15', '#4ade80'];
+const TABLE_KEY = 'markys-arena-pinball-mesa';
 const CENTER_X = 194;
+
+interface TableTheme {
+  pitch: number; // tom do sintetizador nesta mesa
+  swatch: string; // gradiente do botão seletor
+  bg: [string, string, string];
+  nebula: [string, string, string, string];
+  starA: string; starB: string; dot: string;
+  emblem: string; emblemSub: string;
+  laneTint: string; laneArrow: string;
+  ramp: [string, string, string]; rampRail: string; rampLight: string; rampMouth: string;
+  wall: Record<WallKind, string>;
+  gate: string; post: string; postCore: string;
+  saucerRing: string; saucerLabel: string; coreRgb: string;
+  cardBg: string; cardBorder: string; cardText: string;
+  chase: [string, string, string];
+  bumpers: [string, string, string];
+  mini: string; drop: string; spinner: string; lane: string;
+  rolloverLit: string; rolloverText: string;
+  targetLit: string; targetOff: string; targetEdge: string;
+  sling: [string, string]; slingFlash: [string, string]; slingEdge: string;
+  flipper: [string, string, string]; flipperGlow: string;
+  accent: string; accent2: string;
+  messageBorder: string; messageText: string;
+  ballColors: string[];
+}
+
+const THEMES: Record<PinballTableId, TableTheme> = {
+  neon: {
+    pitch: 1,
+    swatch: 'linear-gradient(135deg,#111a42,#ff2e88 55%,#22d3ee)',
+    bg: ['#1b1440', '#111a42', '#090e28'],
+    nebula: ['rgba(255,46,136,0.16)', 'rgba(34,211,238,0.13)', 'rgba(124,58,237,0.20)', 'rgba(250,204,21,0.07)'],
+    starA: '#f9a8d4', starB: '#bae6fd', dot: 'rgba(125,211,252,0.10)',
+    emblem: 'rgba(34,211,238,0.20)', emblemSub: 'rgba(249,168,212,0.30)',
+    laneTint: 'rgba(255,46,136,0.08)', laneArrow: 'rgba(249,168,212,0.35)',
+    ramp: ['rgba(124,58,237,0.16)', 'rgba(124,58,237,0.26)', 'rgba(76,29,149,0.34)'],
+    rampRail: 'rgba(196,181,253,0.8)', rampLight: 'rgba(165,243,252,0.75)', rampMouth: '#c4b5fd',
+    wall: { parede: '#22d3ee', guia: '#22d3ee', divisoria: '#ff2e88', trilho: '#a78bfa', placa: '#94a3b8' },
+    gate: '#f9a8d4', post: '#22d3ee', postCore: '#0e7490',
+    saucerRing: 'rgba(34,211,238,0.65)', saucerLabel: 'rgba(165,243,252,0.55)', coreRgb: '34,211,238',
+    cardBg: 'rgba(9,12,32,0.82)', cardBorder: 'rgba(217,182,109,0.5)', cardText: 'rgba(224,242,254,0.78)',
+    chase: ['#22d3ee', '#ff2e88', '#facc15'],
+    bumpers: ['#ff2e88', '#22d3ee', '#facc15'],
+    mini: '#4ade80', drop: '#22c55e', spinner: '#facc15', lane: '#facc15',
+    rolloverLit: '#facc15', rolloverText: '#422006',
+    targetLit: '#22c55e', targetOff: '#7f1d2d', targetEdge: '#f87171',
+    sling: ['rgba(124,58,237,0.55)', 'rgba(76,29,149,0.55)'],
+    slingFlash: ['rgba(255,46,136,0.9)', 'rgba(249,115,22,0.85)'], slingEdge: '#c4b5fd',
+    flipper: ['#fb923c', '#f97316', '#ef4444'], flipperGlow: '#f97316',
+    accent: '#22d3ee', accent2: '#ff2e88',
+    messageBorder: 'rgba(250,204,21,0.8)', messageText: '#fde68a',
+    ballColors: ['#7dd3fc', '#f472b6', '#facc15', '#4ade80'],
+  },
+  galaxia: {
+    pitch: 0.88,
+    swatch: 'linear-gradient(135deg,#2e1065,#8b5cf6 55%,#2dd4bf)',
+    bg: ['#1d0b3d', '#140a33', '#070418'],
+    nebula: ['rgba(139,92,246,0.20)', 'rgba(45,212,191,0.13)', 'rgba(232,121,249,0.16)', 'rgba(99,102,241,0.12)'],
+    starA: '#5eead4', starB: '#ddd6fe', dot: 'rgba(167,139,250,0.12)',
+    emblem: 'rgba(167,139,250,0.26)', emblemSub: 'rgba(94,234,212,0.38)',
+    laneTint: 'rgba(139,92,246,0.10)', laneArrow: 'rgba(196,181,253,0.42)',
+    ramp: ['rgba(45,212,191,0.14)', 'rgba(45,212,191,0.24)', 'rgba(19,78,74,0.36)'],
+    rampRail: 'rgba(153,246,228,0.8)', rampLight: 'rgba(94,234,212,0.8)', rampMouth: '#5eead4',
+    wall: { parede: '#8b5cf6', guia: '#2dd4bf', divisoria: '#e879f9', trilho: '#a78bfa', placa: '#94a3b8' },
+    gate: '#f0abfc', post: '#8b5cf6', postCore: '#4c1d95',
+    saucerRing: 'rgba(167,139,250,0.7)', saucerLabel: 'rgba(221,214,254,0.6)', coreRgb: '167,139,250',
+    cardBg: 'rgba(18,8,40,0.85)', cardBorder: 'rgba(167,139,250,0.55)', cardText: 'rgba(237,233,254,0.8)',
+    chase: ['#8b5cf6', '#2dd4bf', '#e879f9'],
+    bumpers: ['#8b5cf6', '#2dd4bf', '#e879f9'],
+    mini: '#facc15', drop: '#2dd4bf', spinner: '#e879f9', lane: '#facc15',
+    rolloverLit: '#a78bfa', rolloverText: '#2e1065',
+    targetLit: '#2dd4bf', targetOff: '#581c87', targetEdge: '#e879f9',
+    sling: ['rgba(139,92,246,0.55)', 'rgba(19,78,74,0.6)'],
+    slingFlash: ['rgba(232,121,249,0.9)', 'rgba(45,212,191,0.9)'], slingEdge: '#c4b5fd',
+    flipper: ['#5eead4', '#14b8a6', '#8b5cf6'], flipperGlow: '#2dd4bf',
+    accent: '#a78bfa', accent2: '#2dd4bf',
+    messageBorder: 'rgba(167,139,250,0.85)', messageText: '#ddd6fe',
+    ballColors: ['#a78bfa', '#5eead4', '#f0abfc', '#facc15'],
+  },
+  ouro: {
+    pitch: 1.12,
+    swatch: 'linear-gradient(135deg,#171106,#b45309 55%,#facc15)',
+    bg: ['#241a08', '#171106', '#0a0703'],
+    nebula: ['rgba(217,182,109,0.14)', 'rgba(180,83,9,0.16)', 'rgba(250,204,21,0.10)', 'rgba(255,247,237,0.06)'],
+    starA: '#fde68a', starB: '#fff7ed', dot: 'rgba(217,182,109,0.12)',
+    emblem: 'rgba(217,182,109,0.30)', emblemSub: 'rgba(253,230,138,0.38)',
+    laneTint: 'rgba(217,182,109,0.08)', laneArrow: 'rgba(217,182,109,0.45)',
+    ramp: ['rgba(180,83,9,0.18)', 'rgba(217,182,109,0.24)', 'rgba(69,26,3,0.4)'],
+    rampRail: 'rgba(253,230,138,0.8)', rampLight: 'rgba(251,191,36,0.8)', rampMouth: '#fcd34d',
+    wall: { parede: '#d9b66d', guia: '#b45309', divisoria: '#f59e0b', trilho: '#facc15', placa: '#a8a29e' },
+    gate: '#fcd34d', post: '#facc15', postCore: '#713f12',
+    saucerRing: 'rgba(217,182,109,0.75)', saucerLabel: 'rgba(253,230,138,0.6)', coreRgb: '250,204,21',
+    cardBg: 'rgba(20,14,4,0.88)', cardBorder: 'rgba(217,182,109,0.65)', cardText: 'rgba(254,243,199,0.82)',
+    chase: ['#facc15', '#d97706', '#fff7ed'],
+    bumpers: ['#f59e0b', '#facc15', '#b45309'],
+    mini: '#fff7ed', drop: '#facc15', spinner: '#f59e0b', lane: '#fde68a',
+    rolloverLit: '#facc15', rolloverText: '#422006',
+    targetLit: '#f59e0b', targetOff: '#451a03', targetEdge: '#fcd34d',
+    sling: ['rgba(180,83,9,0.6)', 'rgba(69,26,3,0.65)'],
+    slingFlash: ['rgba(250,204,21,0.95)', 'rgba(249,115,22,0.9)'], slingEdge: '#fcd34d',
+    flipper: ['#fcd34d', '#f59e0b', '#b45309'], flipperGlow: '#f59e0b',
+    accent: '#facc15', accent2: '#d97706',
+    messageBorder: 'rgba(217,182,109,0.9)', messageText: '#fde68a',
+    ballColors: ['#facc15', '#f59e0b', '#fff7ed', '#fb923c'],
+  },
+};
 
 function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   ctx.beginPath();
@@ -45,6 +153,7 @@ class PinballSound {
   private master: GainNode | null = null;
   private noiseBuffer: AudioBuffer | null = null;
   muted = false;
+  pitch = 1; // tom da mesa atual (Galáxia grave, Ouro agudo)
 
   ensure() {
     if (this.ctx) {
@@ -75,8 +184,8 @@ class PinballSound {
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
     osc.type = type;
-    osc.frequency.setValueAtTime(freq, t0);
-    if (freqEnd) osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), t0 + dur);
+    osc.frequency.setValueAtTime(freq * this.pitch, t0);
+    if (freqEnd) osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd * this.pitch), t0 + dur);
     gain.gain.setValueAtTime(vol, t0);
     gain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
     osc.connect(gain).connect(this.master);
@@ -118,6 +227,27 @@ class PinballSound {
       case 'bumper':
         this.tone({ freq: 520 * comboPitch, freqEnd: 980 * comboPitch, dur: 0.12, type: 'square', vol: 0.14 });
         this.noise(0.06, 0.1, 2600);
+        break;
+      case 'minibumper':
+        this.tone({ freq: 760 * comboPitch, freqEnd: 1280 * comboPitch, dur: 0.1, type: 'square', vol: 0.11 });
+        this.noise(0.05, 0.08, 3400);
+        break;
+      case 'drop':
+        this.noise(0.07, 0.18, 1100);
+        this.tone({ freq: 392, freqEnd: 196, dur: 0.12, type: 'triangle', vol: 0.2 });
+        this.tone({ freq: 1175 * comboPitch, dur: 0.14, vol: 0.12, delay: 0.03 });
+        break;
+      case 'drops': this.arp([587, 740, 880, 1175, 1479], 0.07); break;
+      case 'spinner': {
+        const spins = Math.max(1, event.amount);
+        for (let i = 0; i < spins; i++) {
+          this.tone({ freq: 1568 + i * 140, dur: 0.05, type: 'square', vol: 0.07, delay: i * 0.045 });
+        }
+        break;
+      }
+      case 'lane':
+        this.tone({ freq: event.amount === 2 ? 1319 : event.amount ? 988 : 740, dur: 0.15, type: 'triangle', vol: 0.18 });
+        if (event.amount === 2) this.arp([988, 1175, 1568], 0.07);
         break;
       case 'alvo':
         this.tone({ freq: 880 * comboPitch, dur: 0.16, type: 'triangle', vol: 0.22 });
@@ -190,7 +320,7 @@ interface Particle {
   rot: number; vr: number;
 }
 
-function spawnParticles(list: Particle[], event: PinballEvent, s: PinballState, reduced: boolean) {
+function spawnParticles(list: Particle[], event: PinballEvent, s: PinballState, reduced: boolean, theme: TableTheme) {
   if (reduced && event.type !== 'multiball' && event.type !== 'jackpot') return;
   const burst = (
     count: number, colors: string[], speed: number,
@@ -223,27 +353,38 @@ function spawnParticles(list: Particle[], event: PinballEvent, s: PinballState, 
   switch (event.type) {
     case 'bumper': {
       const i = s.bumpers.findIndex(b => Math.abs(b.x - event.x) < 2 && Math.abs(b.y - event.y) < 2);
-      const color = BUMPER_COLORS[Math.max(0, i) % BUMPER_COLORS.length];
+      const color = theme.bumpers[Math.max(0, i) % theme.bumpers.length];
       burst(16, [color, '#ffffff'], 300); ring(color, 44);
       break;
     }
-    case 'alvo': burst(12, ['#4ade80', '#bbf7d0'], 260); ring('#4ade80', 30); break;
-    case 'alvos': burst(38, ['#4ade80', '#facc15', '#ffffff'], 380, { shape: 'confetti', life: 0.9, up: 130 }); break;
-    case 'rollover': burst(9, ['#facc15', '#fde68a'], 170, { grav: -160, life: 0.6 }); break;
-    case 'neon':
-      burst(52, ['#facc15', '#ff2e88', '#22d3ee', '#ffffff'], 420, { shape: 'confetti', life: 1, up: 160 });
-      ring('#facc15', 90);
+    case 'minibumper': burst(10, [theme.mini, '#ffffff'], 260); ring(theme.mini, 30); break;
+    case 'drop': burst(14, [theme.drop, '#ffffff'], 280, { up: 60 }); ring(theme.drop, 32); break;
+    case 'drops':
+      burst(44, [theme.drop, theme.accent, '#ffffff'], 400, { shape: 'confetti', life: 0.95, up: 150 });
+      ring(theme.drop, 72);
       break;
-    case 'sling': burst(11, ['#a78bfa', '#ff2e88'], 280); break;
-    case 'rampa': burst(20, ['#a78bfa', '#22d3ee', '#ffffff'], 320, { up: 90 }); ring('#a78bfa', 40); break;
-    case 'captura': burst(26, ['#22d3ee', '#a5f3fc', '#ffffff'], 190, { inward: true, grav: 0, life: 0.5 }); ring('#22d3ee', 52); break;
-    case 'ejecao': burst(16, ['#22d3ee', '#ffffff'], 300, { up: 160 }); break;
+    case 'spinner': burst(8 + event.amount * 2, [theme.spinner, '#ffffff'], 230, { grav: -120, life: 0.5 }); break;
+    case 'lane':
+      burst(event.amount === 2 ? 36 : 10, [theme.lane, '#ffffff'], 300, { up: 110 });
+      if (event.amount === 2) ring(theme.lane, 66);
+      break;
+    case 'alvo': burst(12, [theme.targetLit, '#ffffff'], 260); ring(theme.targetLit, 30); break;
+    case 'alvos': burst(38, [theme.targetLit, theme.accent, '#ffffff'], 380, { shape: 'confetti', life: 0.9, up: 130 }); break;
+    case 'rollover': burst(9, [theme.rolloverLit, '#ffffff'], 170, { grav: -160, life: 0.6 }); break;
+    case 'neon':
+      burst(52, [...theme.chase, '#ffffff'], 420, { shape: 'confetti', life: 1, up: 160 });
+      ring(theme.rolloverLit, 90);
+      break;
+    case 'sling': burst(11, [theme.slingEdge, theme.accent2], 280); break;
+    case 'rampa': burst(20, [theme.rampMouth, theme.accent, '#ffffff'], 320, { up: 90 }); ring(theme.rampMouth, 40); break;
+    case 'captura': burst(26, [theme.accent, '#ffffff'], 190, { inward: true, grav: 0, life: 0.5 }); ring(theme.accent, 52); break;
+    case 'ejecao': burst(16, [theme.accent, '#ffffff'], 300, { up: 160 }); break;
     case 'lancamento': burst(9, ['#ffffff', '#f9a8d4'], 160, { up: 220, grav: 200 }); break;
-    case 'skillshot': burst(42, ['#facc15', '#ffffff', '#ff2e88'], 400, { shape: 'confetti', life: 0.95, up: 150 }); ring('#facc15', 64); break;
-    case 'missao': burst(56, ['#facc15', '#22d3ee', '#ff2e88', '#ffffff'], 440, { shape: 'confetti', life: 1.05, up: 180 }); break;
+    case 'skillshot': burst(42, ['#facc15', '#ffffff', theme.accent2], 400, { shape: 'confetti', life: 0.95, up: 150 }); ring('#facc15', 64); break;
+    case 'missao': burst(56, ['#facc15', ...theme.chase, '#ffffff'], 440, { shape: 'confetti', life: 1.05, up: 180 }); break;
     case 'multiball':
-      burst(90, ['#ff2e88', '#22d3ee', '#facc15', '#4ade80', '#ffffff'], 520, { shape: 'confetti', life: 1.25, up: 240 });
-      ring('#ff2e88', 110); ring('#22d3ee', 76);
+      burst(90, [...theme.chase, theme.mini, '#ffffff'], 520, { shape: 'confetti', life: 1.25, up: 240 });
+      ring(theme.accent2, 110); ring(theme.accent, 76);
       break;
     case 'jackpot': burst(64, ['#facc15', '#fde68a', '#ffffff'], 460, { shape: 'coin', life: 1.1, up: 260 }); ring('#facc15', 96); break;
     case 'extra': burst(48, ['#4ade80', '#facc15', '#ffffff'], 420, { shape: 'confetti', life: 1, up: 190 }); break;
@@ -273,11 +414,11 @@ function stepParticles(list: Particle[], dt: number) {
 /* -------------------------------------------------------- arte da mesa -- */
 // Camada estática pré-desenhada uma vez (fundo, arte, rampa, paredes):
 // o quadro dinâmico só pinta luzes, peças e efeitos por cima.
-function paintStaticTable(ctx: CanvasRenderingContext2D) {
+function paintStaticTable(ctx: CanvasRenderingContext2D, theme: TableTheme, table: PinballTableDef) {
   const bg = ctx.createLinearGradient(0, 0, 0, PIN_H);
-  bg.addColorStop(0, '#1b1440');
-  bg.addColorStop(0.45, '#111a42');
-  bg.addColorStop(1, '#090e28');
+  bg.addColorStop(0, theme.bg[0]);
+  bg.addColorStop(0.45, theme.bg[1]);
+  bg.addColorStop(1, theme.bg[2]);
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, PIN_W, PIN_H);
 
@@ -289,17 +430,17 @@ function paintStaticTable(ctx: CanvasRenderingContext2D) {
     ctx.fillStyle = g;
     ctx.fillRect(x - r, y - r, r * 2, r * 2);
   };
-  nebula(120, 210, 210, 'rgba(255,46,136,0.16)');
-  nebula(300, 330, 230, 'rgba(34,211,238,0.13)');
-  nebula(194, 560, 250, 'rgba(124,58,237,0.20)');
-  nebula(194, 90, 180, 'rgba(250,204,21,0.07)');
+  nebula(120, 210, 210, theme.nebula[0]);
+  nebula(300, 330, 230, theme.nebula[1]);
+  nebula(194, 560, 250, theme.nebula[2]);
+  nebula(194, 90, 180, theme.nebula[3]);
 
   // estrelas
   for (let i = 0; i < 110; i++) {
     const x = 22 + seeded(i) * 344;
     const y = 30 + seeded(i + 500) * 630;
     ctx.globalAlpha = 0.14 + seeded(i + 900) * 0.5;
-    ctx.fillStyle = seeded(i + 1300) > 0.7 ? '#f9a8d4' : '#bae6fd';
+    ctx.fillStyle = seeded(i + 1300) > 0.7 ? theme.starA : theme.starB;
     ctx.beginPath();
     ctx.arc(x, y, 0.7 + seeded(i + 1700) * 1.3, 0, Math.PI * 2);
     ctx.fill();
@@ -307,7 +448,7 @@ function paintStaticTable(ctx: CanvasRenderingContext2D) {
   ctx.globalAlpha = 1;
 
   // grade de pontinhos
-  ctx.fillStyle = 'rgba(125,211,252,0.10)';
+  ctx.fillStyle = theme.dot;
   for (let x = 36; x < LANE_X; x += 36) {
     for (let y = 176; y < 640; y += 36) {
       ctx.beginPath();
@@ -319,26 +460,26 @@ function paintStaticTable(ctx: CanvasRenderingContext2D) {
   // emblema central em volta do Núcleo
   ctx.save();
   ctx.translate(SAUCER.x, SAUCER.y);
-  for (const [r, color] of [[36, 'rgba(34,211,238,0.30)'], [54, 'rgba(255,46,136,0.22)'], [74, 'rgba(167,139,250,0.16)']] as const) {
+  for (const [r, color] of [[36, theme.emblem], [54, theme.emblemSub], [74, theme.dot]] as const) {
     ctx.strokeStyle = color;
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.arc(0, 0, r, 0, Math.PI * 2);
     ctx.stroke();
   }
-  ctx.fillStyle = 'rgba(34,211,238,0.20)';
-  ctx.font = '900 25px Oxanium, sans-serif';
+  ctx.fillStyle = theme.emblem;
+  ctx.font = `900 ${table.name.length > 5 ? 20 : 25}px Oxanium, sans-serif`;
   ctx.textAlign = 'center';
-  ctx.fillText('NEON', 0, -58);
+  ctx.fillText(table.name.toUpperCase(), 0, -58);
   ctx.font = '700 11px Oxanium, sans-serif';
-  ctx.fillStyle = 'rgba(249,168,212,0.30)';
+  ctx.fillStyle = theme.emblemSub;
   ctx.fillText('P I N B A L L', 0, -42);
   ctx.restore();
 
   // canal do lançador + setas de subida
-  ctx.fillStyle = 'rgba(255,46,136,0.08)';
+  ctx.fillStyle = theme.laneTint;
   ctx.fillRect(LANE_X, 140, PIN_W - LANE_X, PIN_H - 140);
-  ctx.strokeStyle = 'rgba(249,168,212,0.35)';
+  ctx.strokeStyle = theme.laneArrow;
   ctx.lineWidth = 2.5;
   ctx.lineCap = 'round';
   for (let y = 250; y < 620; y += 62) {
@@ -370,13 +511,13 @@ function paintStaticTable(ctx: CanvasRenderingContext2D) {
       if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
     }
   };
-  for (const [width, color] of [[30, 'rgba(124,58,237,0.16)'], [21, 'rgba(124,58,237,0.26)'], [15, 'rgba(76,29,149,0.34)']] as const) {
+  for (const [width, color] of [[30, theme.ramp[0]], [21, theme.ramp[1]], [15, theme.ramp[2]]] as const) {
     ctx.strokeStyle = color;
     ctx.lineWidth = width;
     rampPath();
     ctx.stroke();
   }
-  ctx.strokeStyle = 'rgba(196,181,253,0.8)';
+  ctx.strokeStyle = theme.rampRail;
   ctx.lineWidth = 2.5;
   for (const off of [-11.5, 11.5]) {
     ctx.beginPath();
@@ -393,7 +534,7 @@ function paintStaticTable(ctx: CanvasRenderingContext2D) {
     ctx.stroke();
   }
   // suportes da rampa
-  ctx.strokeStyle = 'rgba(167,139,250,0.4)';
+  ctx.strokeStyle = theme.rampRail;
   ctx.lineWidth = 3;
   for (const t of [0.32, 0.58, 0.84]) {
     const p = rampPoint(t);
@@ -401,7 +542,7 @@ function paintStaticTable(ctx: CanvasRenderingContext2D) {
     ctx.moveTo(p.x, p.y + 12);
     ctx.lineTo(p.x, p.y + 34);
     ctx.stroke();
-    ctx.fillStyle = 'rgba(196,181,253,0.55)';
+    ctx.fillStyle = theme.rampRail;
     ctx.beginPath();
     ctx.arc(p.x, p.y + 36, 3.4, 0, Math.PI * 2);
     ctx.fill();
@@ -411,9 +552,7 @@ function paintStaticTable(ctx: CanvasRenderingContext2D) {
   // paredes e guias neon (halo + núcleo)
   ctx.save();
   ctx.lineCap = 'round';
-  const wallColor = (kind: string) => (
-    kind === 'divisoria' ? '#ff2e88' : kind === 'trilho' ? '#a78bfa' : kind === 'placa' ? '#94a3b8' : '#22d3ee'
-  );
+  const wallColor = (kind: WallKind) => theme.wall[kind];
   for (const pass of [0, 1, 2]) {
     for (const w of WALLS) {
       ctx.strokeStyle = pass === 0 ? `${wallColor(w.kind)}26` : pass === 1 ? `${wallColor(w.kind)}55` : wallColor(w.kind);
@@ -429,13 +568,13 @@ function paintStaticTable(ctx: CanvasRenderingContext2D) {
   // portão de mão única do canal (a bola do orbit cai pra mesa, não pro lançador)
   ctx.save();
   ctx.lineCap = 'round';
-  ctx.strokeStyle = 'rgba(249,168,212,0.35)';
+  ctx.strokeStyle = theme.laneArrow;
   ctx.lineWidth = 8;
   ctx.beginPath();
   ctx.moveTo(LANE_GATE.x1, LANE_GATE.y1);
   ctx.lineTo(LANE_GATE.x2, LANE_GATE.y2);
   ctx.stroke();
-  ctx.strokeStyle = '#f9a8d4';
+  ctx.strokeStyle = theme.gate;
   ctx.lineWidth = 3;
   ctx.beginPath();
   ctx.moveTo(LANE_GATE.x1, LANE_GATE.y1);
@@ -450,13 +589,13 @@ function paintStaticTable(ctx: CanvasRenderingContext2D) {
   // postes
   for (const p of POSTS) {
     ctx.fillStyle = '#f8fafc';
-    ctx.shadowColor = '#22d3ee';
+    ctx.shadowColor = theme.post;
     ctx.shadowBlur = 9;
     ctx.beginPath();
     ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
     ctx.fill();
     ctx.shadowBlur = 0;
-    ctx.fillStyle = '#0e7490';
+    ctx.fillStyle = theme.postCore;
     ctx.beginPath();
     ctx.arc(p.x, p.y, 2, 0, Math.PI * 2);
     ctx.fill();
@@ -467,31 +606,88 @@ function paintStaticTable(ctx: CanvasRenderingContext2D) {
   ctx.arc(SAUCER.x, SAUCER.y, SAUCER.r + 5, 0, Math.PI * 2);
   ctx.fillStyle = '#0b1026';
   ctx.fill();
-  ctx.strokeStyle = 'rgba(34,211,238,0.65)';
+  ctx.strokeStyle = theme.saucerRing;
   ctx.lineWidth = 2.5;
   ctx.stroke();
   const hole = ctx.createRadialGradient(SAUCER.x, SAUCER.y, 2, SAUCER.x, SAUCER.y, SAUCER.r);
   hole.addColorStop(0, '#020617');
   hole.addColorStop(0.75, '#0f172a');
-  hole.addColorStop(1, '#164e63');
+  hole.addColorStop(1, theme.bg[0]);
   ctx.beginPath();
   ctx.arc(SAUCER.x, SAUCER.y, SAUCER.r, 0, Math.PI * 2);
   ctx.fillStyle = hole;
   ctx.fill();
-  ctx.fillStyle = 'rgba(165,243,252,0.55)';
+  ctx.fillStyle = theme.saucerLabel;
   ctx.font = '800 9.5px Oxanium, sans-serif';
   ctx.textAlign = 'center';
   ctx.fillText('N Ú C L E O', SAUCER.x, SAUCER.y + SAUCER.r + 15);
 
+  // base do banco de drop targets (a placa de cada alvo é dinâmica)
+  ctx.save();
+  ctx.strokeStyle = theme.drop;
+  ctx.globalAlpha = 0.35;
+  ctx.lineWidth = 2;
+  ctx.setLineDash([5, 5]);
+  ctx.beginPath();
+  table.drops.forEach((d, i) => {
+    if (i === 0) ctx.moveTo(d.x, d.y + 16); else ctx.lineTo(d.x, d.y + 16);
+  });
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.globalAlpha = 0.55;
+  ctx.fillStyle = theme.drop;
+  ctx.font = '800 9.5px Oxanium, sans-serif';
+  ctx.textAlign = 'center';
+  const bankMidX = table.drops.reduce((sum, d) => sum + d.x, 0) / table.drops.length;
+  const bankTopY = Math.min(...table.drops.map(d => d.y));
+  ctx.fillText('B A N C O', bankMidX, bankTopY - 22);
+  ctx.restore();
+
+  // suporte do spinner na saída da pista orbital
+  ctx.save();
+  ctx.strokeStyle = theme.spinner;
+  ctx.globalAlpha = 0.7;
+  ctx.lineWidth = 3;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(table.spinner.x - 17, table.spinner.y - 20);
+  ctx.lineTo(table.spinner.x - 17, table.spinner.y + 20);
+  ctx.moveTo(table.spinner.x + 17, table.spinner.y - 20);
+  ctx.lineTo(table.spinner.x + 17, table.spinner.y + 20);
+  ctx.stroke();
+  ctx.globalAlpha = 0.6;
+  ctx.fillStyle = theme.spinner;
+  ctx.font = '800 8.5px Oxanium, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('SPINNER', table.spinner.x, table.spinner.y - 27);
+  ctx.restore();
+
+  // setas das pistas laterais
+  ctx.save();
+  ctx.strokeStyle = theme.lane;
+  ctx.globalAlpha = 0.5;
+  ctx.lineWidth = 2.5;
+  ctx.lineCap = 'round';
+  for (const lane of table.lanes) {
+    for (const dy of [-46, -30]) {
+      ctx.beginPath();
+      ctx.moveTo(lane.x - 7, lane.y + dy);
+      ctx.lineTo(lane.x, lane.y + dy + 8);
+      ctx.lineTo(lane.x + 7, lane.y + dy);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+
   // cartões de instrução do avental (como nos fliperamas de verdade)
   const card = (x: number, lines: string[]) => {
-    ctx.fillStyle = 'rgba(9,12,32,0.82)';
+    ctx.fillStyle = theme.cardBg;
     roundRect(ctx, x, 674, 98, 36, 6);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(217,182,109,0.5)';
+    ctx.strokeStyle = theme.cardBorder;
     ctx.lineWidth = 1.2;
     ctx.stroke();
-    ctx.fillStyle = 'rgba(224,242,254,0.78)';
+    ctx.fillStyle = theme.cardText;
     ctx.font = '700 8.6px Oxanium, sans-serif';
     ctx.textAlign = 'center';
     lines.forEach((line, i) => ctx.fillText(line, x + 49, 688 + i * 12));
@@ -506,10 +702,11 @@ interface DrawOpts {
   reduced: boolean;
   trails: Map<Ball, { x: number; y: number }[]>;
   particles: Particle[];
+  theme: TableTheme;
 }
 
 function draw(ctx: CanvasRenderingContext2D, s: PinballState, table: HTMLCanvasElement, opts: DrawOpts) {
-  const { visualT: t, reduced, trails, particles } = opts;
+  const { visualT: t, reduced, trails, particles, theme } = opts;
   ctx.fillStyle = '#05071a';
   ctx.fillRect(0, 0, PIN_W, PIN_H);
   ctx.save();
@@ -526,7 +723,7 @@ function draw(ctx: CanvasRenderingContext2D, s: PinballState, table: HTMLCanvasE
     const x = 210 + 182 * Math.cos(a);
     const y = 150 - 122 * Math.sin(a);
     const on = reduced || ((i + Math.floor(t * chaseSpeed)) % 3 === 0);
-    const color = ['#22d3ee', '#ff2e88', '#facc15'][i % 3];
+    const color = theme.chase[i % 3];
     ctx.globalAlpha = on ? 0.95 : 0.22;
     ctx.fillStyle = color;
     ctx.shadowColor = color;
@@ -541,7 +738,7 @@ function draw(ctx: CanvasRenderingContext2D, s: PinballState, table: HTMLCanvasE
   // luz correndo pela rampa
   ctx.save();
   ctx.lineCap = 'round';
-  ctx.strokeStyle = s.multiball ? 'rgba(250,204,21,0.9)' : 'rgba(165,243,252,0.75)';
+  ctx.strokeStyle = s.multiball ? 'rgba(250,204,21,0.9)' : theme.rampLight;
   ctx.lineWidth = 3;
   ctx.setLineDash([10, 16]);
   ctx.lineDashOffset = reduced ? 0 : -t * 90;
@@ -554,7 +751,7 @@ function draw(ctx: CanvasRenderingContext2D, s: PinballState, table: HTMLCanvasE
   ctx.setLineDash([]);
   // boca da rampa
   const mouthPulse = reduced ? 0.7 : 0.55 + 0.45 * Math.sin(t * 4);
-  ctx.strokeStyle = s.multiball ? '#facc15' : '#c4b5fd';
+  ctx.strokeStyle = s.multiball ? '#facc15' : theme.rampMouth;
   ctx.shadowColor = ctx.strokeStyle;
   ctx.shadowBlur = 8 + mouthPulse * 10;
   ctx.lineWidth = 3;
@@ -614,9 +811,9 @@ function draw(ctx: CanvasRenderingContext2D, s: PinballState, table: HTMLCanvasE
   ctx.translate(SAUCER.x, SAUCER.y);
   for (let i = 0; i < 3; i++) {
     const start = (reduced ? 0 : t * (0.9 + i * 0.35)) + i * ((Math.PI * 2) / 3);
-    ctx.strokeStyle = s.saucerCooldown > 0 ? 'rgba(100,116,139,0.6)' : `rgba(34,211,238,${0.35 + charge * 0.55})`;
+    ctx.strokeStyle = s.saucerCooldown > 0 ? 'rgba(100,116,139,0.6)' : `rgba(${theme.coreRgb},${0.35 + charge * 0.55})`;
     ctx.lineWidth = 3;
-    ctx.shadowColor = '#22d3ee';
+    ctx.shadowColor = theme.accent;
     ctx.shadowBlur = s.saucerCooldown > 0 ? 0 : 6 + charge * 12;
     ctx.beginPath();
     ctx.arc(0, 0, SAUCER.r + 8 + i * 1.5, start, start + 1.5);
@@ -625,7 +822,7 @@ function draw(ctx: CanvasRenderingContext2D, s: PinballState, table: HTMLCanvasE
   ctx.shadowBlur = 0;
   const core = ctx.createRadialGradient(0, 0, 1, 0, 0, 11);
   core.addColorStop(0, `rgba(255,255,255,${0.35 + charge * 0.6 * corePulse})`);
-  core.addColorStop(0.5, `rgba(34,211,238,${0.18 + charge * 0.55 * corePulse})`);
+  core.addColorStop(0.5, `rgba(${theme.coreRgb},${0.18 + charge * 0.55 * corePulse})`);
   core.addColorStop(1, 'rgba(8,47,73,0)');
   ctx.fillStyle = core;
   ctx.beginPath();
@@ -635,8 +832,8 @@ function draw(ctx: CanvasRenderingContext2D, s: PinballState, table: HTMLCanvasE
   for (let i = 0; i < LOCKS_FOR_MULTIBALL; i++) {
     const a = -Math.PI / 2 + i * ((Math.PI * 2) / LOCKS_FOR_MULTIBALL);
     const lit = i < s.locks;
-    ctx.fillStyle = lit ? '#22d3ee' : 'rgba(100,116,139,0.55)';
-    ctx.shadowColor = '#22d3ee';
+    ctx.fillStyle = lit ? theme.accent : 'rgba(100,116,139,0.55)';
+    ctx.shadowColor = theme.accent;
     ctx.shadowBlur = lit ? 9 : 0;
     ctx.beginPath();
     ctx.arc(Math.cos(a) * (SAUCER.r + 17), Math.sin(a) * (SAUCER.r + 17), 3.6, 0, Math.PI * 2);
@@ -651,19 +848,21 @@ function draw(ctx: CanvasRenderingContext2D, s: PinballState, table: HTMLCanvasE
     ctx.beginPath();
     ctx.arc(r.x, r.y, 17 + pulse * 1.6, 0, Math.PI * 2);
     if (r.lit) {
-      ctx.fillStyle = '#facc15';
-      ctx.shadowColor = '#facc15';
+      ctx.fillStyle = theme.rolloverLit;
+      ctx.shadowColor = theme.rolloverLit;
       ctx.shadowBlur = 16 + pulse * 12;
       ctx.fill();
       ctx.shadowBlur = 0;
-      ctx.fillStyle = '#422006';
+      ctx.fillStyle = theme.rolloverText;
     } else {
-      ctx.fillStyle = 'rgba(250,204,21,0.10)';
+      ctx.fillStyle = 'rgba(255,255,255,0.06)';
       ctx.fill();
-      ctx.strokeStyle = 'rgba(250,204,21,0.75)';
+      ctx.strokeStyle = theme.rolloverLit;
+      ctx.globalAlpha = 0.75;
       ctx.lineWidth = 2;
       ctx.stroke();
-      ctx.fillStyle = '#fde68a';
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = theme.rolloverLit;
     }
     ctx.font = '900 17px Oxanium, sans-serif';
     ctx.fillText(r.letter, r.x, r.y + 6);
@@ -695,27 +894,86 @@ function draw(ctx: CanvasRenderingContext2D, s: PinballState, table: HTMLCanvasE
     const pulse = lit && !reduced ? 0.5 + 0.5 * Math.sin(t * 5 + target.y) : 0;
     ctx.beginPath();
     ctx.arc(target.x, target.y, target.r + target.flash * 2.5, 0, Math.PI * 2);
-    ctx.fillStyle = lit ? '#22c55e' : '#7f1d2d';
-    ctx.shadowColor = lit ? '#4ade80' : 'transparent';
+    ctx.fillStyle = lit ? theme.targetLit : theme.targetOff;
+    ctx.shadowColor = lit ? theme.targetLit : 'transparent';
     ctx.shadowBlur = lit ? 13 + pulse * 9 : 0;
     ctx.fill();
     ctx.shadowBlur = 0;
-    ctx.strokeStyle = lit ? '#bbf7d0' : '#f87171';
+    ctx.strokeStyle = lit ? '#ffffff' : theme.targetEdge;
     ctx.lineWidth = 2.5;
     ctx.stroke();
     ctx.save();
     ctx.translate(target.x, target.y);
     ctx.rotate(Math.PI / 4);
-    ctx.fillStyle = lit ? '#ecfcc5' : '#fecaca';
+    ctx.fillStyle = lit ? '#ffffff' : theme.targetEdge;
     ctx.fillRect(-3.6, -3.6, 7.2, 7.2);
     ctx.restore();
+  }
+
+  // pistas laterais: lâmpada que acende ao passar (as duas = bônus)
+  for (const lane of s.lanes) {
+    const pulse = lane.lit && !reduced ? 0.5 + 0.5 * Math.sin(t * 6) : 0;
+    ctx.beginPath();
+    ctx.arc(lane.x, lane.y, 12 + lane.flash * 3 + pulse * 1.2, 0, Math.PI * 2);
+    if (lane.lit) {
+      ctx.fillStyle = theme.lane;
+      ctx.shadowColor = theme.lane;
+      ctx.shadowBlur = 14 + pulse * 10;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    } else {
+      ctx.fillStyle = 'rgba(255,255,255,0.05)';
+      ctx.fill();
+      ctx.strokeStyle = theme.lane;
+      ctx.globalAlpha = 0.65;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+    ctx.fillStyle = lane.lit ? '#422006' : theme.lane;
+    ctx.font = '900 11px Oxanium, sans-serif';
+    ctx.fillText('★', lane.x, lane.y + 4);
+  }
+
+  // banco de drop targets guardando o Núcleo: placa de pé ou fenda no chão
+  for (const drop of s.dropTargets) {
+    if (drop.down) {
+      ctx.fillStyle = 'rgba(2,6,23,0.75)';
+      roundRect(ctx, drop.x - 13, drop.y + 6, 26, 7, 3);
+      ctx.fill();
+      ctx.strokeStyle = theme.drop;
+      ctx.globalAlpha = 0.4 + drop.flash * 0.6;
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    } else {
+      const lift = drop.flash * 2;
+      ctx.save();
+      ctx.shadowColor = theme.drop;
+      ctx.shadowBlur = 8 + drop.flash * 16;
+      const grad = ctx.createLinearGradient(drop.x, drop.y - 15, drop.x, drop.y + 13);
+      grad.addColorStop(0, '#ffffff');
+      grad.addColorStop(0.3, theme.drop);
+      grad.addColorStop(1, theme.bg[2]);
+      ctx.fillStyle = grad;
+      roundRect(ctx, drop.x - 11, drop.y - 15 - lift, 22, 28, 5);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(2,6,23,0.75)';
+      ctx.font = '900 13px Oxanium, sans-serif';
+      ctx.fillText('▼', drop.x, drop.y + 5 - lift);
+      ctx.restore();
+    }
   }
 
   // slingshots com raio
   for (const sl of s.slings) {
     const grad = ctx.createLinearGradient(sl.ax, sl.ay, sl.cx, sl.cy);
-    grad.addColorStop(0, sl.flash > 0.3 ? 'rgba(255,46,136,0.9)' : 'rgba(124,58,237,0.55)');
-    grad.addColorStop(1, sl.flash > 0.3 ? 'rgba(249,115,22,0.85)' : 'rgba(76,29,149,0.55)');
+    grad.addColorStop(0, sl.flash > 0.3 ? theme.slingFlash[0] : theme.sling[0]);
+    grad.addColorStop(1, sl.flash > 0.3 ? theme.slingFlash[1] : theme.sling[1]);
     ctx.beginPath();
     ctx.moveTo(sl.ax, sl.ay);
     ctx.lineTo(sl.bx, sl.by);
@@ -723,8 +981,8 @@ function draw(ctx: CanvasRenderingContext2D, s: PinballState, table: HTMLCanvasE
     ctx.closePath();
     ctx.fillStyle = grad;
     ctx.fill();
-    ctx.strokeStyle = sl.flash > 0.3 ? '#ffd7ea' : '#c4b5fd';
-    ctx.shadowColor = '#a78bfa';
+    ctx.strokeStyle = sl.flash > 0.3 ? '#ffffff' : theme.slingEdge;
+    ctx.shadowColor = theme.slingEdge;
     ctx.shadowBlur = sl.flash > 0.3 ? 16 : 5;
     ctx.lineWidth = 3;
     ctx.beginPath();
@@ -748,7 +1006,7 @@ function draw(ctx: CanvasRenderingContext2D, s: PinballState, table: HTMLCanvasE
 
   // bumpers
   s.bumpers.forEach((b, i) => {
-    const color = BUMPER_COLORS[i % BUMPER_COLORS.length];
+    const color = theme.bumpers[i % theme.bumpers.length];
     const grow = b.flash * 4;
     const halo = reduced ? 0.16 : 0.13 + 0.07 * Math.sin(t * 3 + i * 2.1);
     ctx.beginPath();
@@ -799,6 +1057,62 @@ function draw(ctx: CanvasRenderingContext2D, s: PinballState, table: HTMLCanvasE
     ctx.restore();
   });
 
+  // mini-bumpers: menores, chute mais seco
+  for (const mini of s.miniBumpers) {
+    const grow = mini.flash * 3;
+    ctx.beginPath();
+    ctx.arc(mini.x, mini.y, mini.r + 7 + grow, 0, Math.PI * 2);
+    ctx.fillStyle = theme.mini;
+    ctx.globalAlpha = 0.14 + mini.flash * 0.3;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.beginPath();
+    ctx.arc(mini.x, mini.y, mini.r + grow, 0, Math.PI * 2);
+    const grad = ctx.createRadialGradient(mini.x - 5, mini.y - 6, 2, mini.x, mini.y, mini.r + grow);
+    grad.addColorStop(0, '#ffffff');
+    grad.addColorStop(0.4, theme.mini);
+    grad.addColorStop(1, theme.bg[2]);
+    ctx.fillStyle = grad;
+    ctx.shadowColor = theme.mini;
+    ctx.shadowBlur = 10 + mini.flash * 24;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = '#f8fafc';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = mini.flash > 0.3 ? '#ffffff' : 'rgba(255,255,255,0.9)';
+    ctx.beginPath();
+    ctx.arc(mini.x, mini.y, 3.6 + grow * 0.4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // spinner: lâmina girando no suporte da pista orbital
+  {
+    const sp = s.spinner;
+    ctx.save();
+    ctx.translate(sp.x, sp.y);
+    ctx.rotate(sp.angle);
+    ctx.shadowColor = theme.spinner;
+    ctx.shadowBlur = 6 + sp.flash * 18;
+    for (const dir of [0, Math.PI]) {
+      ctx.save();
+      ctx.rotate(dir);
+      const grad = ctx.createLinearGradient(0, 0, 0, -19);
+      grad.addColorStop(0, theme.spinner);
+      grad.addColorStop(1, '#ffffff');
+      ctx.fillStyle = grad;
+      roundRect(ctx, -8, -19, 16, 19, 4);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.arc(0, 0, 3.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
   // lâmpada do ball save entre as palhetas
   if (s.ballSaveT > 0) {
     const blink = reduced || Math.sin(t * 9) > -0.3;
@@ -830,12 +1144,12 @@ function draw(ctx: CanvasRenderingContext2D, s: PinballState, table: HTMLCanvasE
     const baseHalf = 8.6;
     const tipHalf = 5.4;
     ctx.save();
-    ctx.shadowColor = '#f97316';
+    ctx.shadowColor = theme.flipperGlow;
     ctx.shadowBlur = f.pressed ? 18 : 9;
     const grad = ctx.createLinearGradient(f.pivotX, f.pivotY, tip.x, tip.y);
-    grad.addColorStop(0, '#fb923c');
-    grad.addColorStop(0.55, '#f97316');
-    grad.addColorStop(1, '#ef4444');
+    grad.addColorStop(0, theme.flipper[0]);
+    grad.addColorStop(0.55, theme.flipper[1]);
+    grad.addColorStop(1, theme.flipper[2]);
     ctx.fillStyle = grad;
     ctx.beginPath();
     ctx.moveTo(f.pivotX + nx * baseHalf, f.pivotY + ny * baseHalf);
@@ -858,7 +1172,7 @@ function draw(ctx: CanvasRenderingContext2D, s: PinballState, table: HTMLCanvasE
     ctx.beginPath();
     ctx.arc(f.pivotX, f.pivotY, 5.6, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#7c2d12';
+    ctx.fillStyle = theme.flipper[2];
     ctx.beginPath();
     ctx.arc(f.pivotX, f.pivotY, 2.2, 0, Math.PI * 2);
     ctx.fill();
@@ -867,7 +1181,7 @@ function draw(ctx: CanvasRenderingContext2D, s: PinballState, table: HTMLCanvasE
 
   // rastros e bolas cromadas
   s.balls.forEach((ball, bi) => {
-    const color = BALL_COLORS[bi % BALL_COLORS.length];
+    const color = theme.ballColors[bi % theme.ballColors.length];
     const trail = trails.get(ball) ?? [];
     trail.forEach((p, i) => {
       const f = i / Math.max(1, trail.length);
@@ -966,7 +1280,7 @@ function draw(ctx: CanvasRenderingContext2D, s: PinballState, table: HTMLCanvasE
 
   // moldura luminosa do multiball
   if (s.multiball) {
-    const colors = ['#ff2e88', '#22d3ee', '#facc15', '#4ade80'];
+    const colors = [...theme.chase, theme.mini];
     const color = colors[Math.floor(t * 5) % colors.length];
     ctx.strokeStyle = color;
     ctx.globalAlpha = reduced ? 0.5 : 0.4 + 0.3 * Math.sin(t * 8);
@@ -1017,13 +1331,13 @@ function draw(ctx: CanvasRenderingContext2D, s: PinballState, table: HTMLCanvasE
     ctx.fillStyle = 'rgba(9,12,32,0.86)';
     roundRect(ctx, CENTER_X - w / 2, 356, w, 40, 20);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(250,204,21,0.8)';
-    ctx.shadowColor = '#ff2e88';
+    ctx.strokeStyle = theme.messageBorder;
+    ctx.shadowColor = theme.accent2;
     ctx.shadowBlur = 13;
     ctx.lineWidth = 1.8;
     ctx.stroke();
     ctx.shadowBlur = 0;
-    ctx.fillStyle = '#fde68a';
+    ctx.fillStyle = theme.messageText;
     ctx.fillText(s.message.toUpperCase(), CENTER_X, 382);
     ctx.restore();
   }
@@ -1047,7 +1361,7 @@ interface HudState {
   missionTitle: string; missionProgress: number; missionGoal: number;
   missionReward: number; missionLevel: number;
   locks: number; multiball: boolean; ballSave: number; tilt: number; tilted: boolean;
-  stats: { missions: number; maxCombo: number; ramps: number; captures: number; jackpots: number; skillShots: number };
+  stats: { missions: number; maxCombo: number; ramps: number; captures: number; jackpots: number; skillShots: number; dropBanks: number; spinnerSpins: number; laneBonuses: number };
 }
 
 function hudFrom(s: PinballState): HudState {
@@ -1078,14 +1392,31 @@ function hudFrom(s: PinballState): HudState {
       captures: s.stats.captures,
       jackpots: s.stats.jackpots,
       skillShots: s.stats.skillShots,
+      dropBanks: s.stats.dropBanks,
+      spinnerSpins: s.stats.spinnerSpins,
+      laneBonuses: s.stats.laneBonuses,
     },
   };
 }
 
+function loadTableId(): PinballTableId {
+  try { return pinballTable(window.localStorage.getItem(TABLE_KEY)).id; } catch { return 'neon'; }
+}
+function loadRecord(tableId: PinballTableId): number {
+  try {
+    const own = Number(window.localStorage.getItem(`${RECORD_KEY}-${tableId}`)) || 0;
+    // recorde antigo (antes das mesas) vale como recorde da Neon
+    if (own === 0 && tableId === 'neon') return Number(window.localStorage.getItem(RECORD_KEY)) || 0;
+    return own;
+  } catch { return 0; }
+}
+
 export default function Pinball({ onBack }: { onBack: () => void }) {
+  const [tableId, setTableId] = useState<PinballTableId>(loadTableId);
+  const theme = THEMES[tableId];
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const tableRef = useRef<HTMLCanvasElement | null>(null);
-  const simRef = useRef<PinballState>(createPinball());
+  const tableRef = useRef<{ canvas: HTMLCanvasElement; key: string } | null>(null);
+  const simRef = useRef<PinballState>(createPinball(tableId));
   const keysRef = useRef({ left: false, right: false, launch: false });
   const touchRef = useRef({ left: new Set<number>(), right: new Set<number>(), launch: false });
   const pointersRef = useRef(new Map<number, { x: number; y: number; nudged: boolean }>());
@@ -1104,9 +1435,7 @@ export default function Pinball({ onBack }: { onBack: () => void }) {
   const [running, setRunning] = useState(false);
   const [started, setStarted] = useState(false);
   const [hud, setHud] = useState<HudState>(() => hudFrom(simRef.current));
-  const [record, setRecord] = useState(() => {
-    try { return Number(window.localStorage.getItem(RECORD_KEY)) || 0; } catch { return 0; }
-  });
+  const [record, setRecord] = useState(() => loadRecord(tableId));
   const [newRecord, setNewRecord] = useState(false);
   const [muted, setMuted] = useState(() => {
     try { return window.localStorage.getItem(SOUND_KEY) === '0'; } catch { return false; }
@@ -1132,37 +1461,39 @@ export default function Pinball({ onBack }: { onBack: () => void }) {
     if (!canvas || !ctx) return;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     if (canvas.width !== PIN_W * dpr) { canvas.width = PIN_W * dpr; canvas.height = PIN_H * dpr; }
-    if (!tableRef.current || tableRef.current.width !== PIN_W * dpr) {
+    const cacheKey = `${tableId}:${dpr}`;
+    if (!tableRef.current || tableRef.current.key !== cacheKey) {
       const table = document.createElement('canvas');
       table.width = PIN_W * dpr;
       table.height = PIN_H * dpr;
       const tctx = table.getContext('2d');
       if (tctx) {
         tctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        paintStaticTable(tctx);
+        paintStaticTable(tctx, theme, simRef.current.table);
       }
-      tableRef.current = table;
+      tableRef.current = { canvas: table, key: cacheKey };
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    draw(ctx, simRef.current, tableRef.current, {
+    draw(ctx, simRef.current, tableRef.current.canvas, {
       visualT: performance.now() / 1000,
       reduced: reducedRef.current,
       trails: trailsRef.current,
       particles: particlesRef.current,
+      theme,
     });
-  }, []);
+  }, [tableId, theme]);
 
   const setRunningBoth = useCallback((value: boolean) => {
     runningRef.current = value;
     setRunning(value);
   }, []);
 
-  const resetGame = useCallback(() => {
+  const resetGame = useCallback((id: PinballTableId = tableId) => {
     keysRef.current = { left: false, right: false, launch: false };
     touchRef.current = { left: new Set(), right: new Set(), launch: false };
     pointersRef.current.clear();
     nudgeRef.current = { left: false, right: false, up: false };
-    simRef.current = createPinball();
+    simRef.current = createPinball(id);
     trailsRef.current.clear();
     particlesRef.current = [];
     recordedRef.current = false;
@@ -1170,7 +1501,7 @@ export default function Pinball({ onBack }: { onBack: () => void }) {
     setNewRecord(false);
     syncHud();
     paint();
-  }, [paint, syncHud]);
+  }, [paint, syncHud, tableId]);
 
   const start = useCallback(() => {
     soundRef.current!.ensure();
@@ -1185,6 +1516,20 @@ export default function Pinball({ onBack }: { onBack: () => void }) {
     setStarted(true);
     setRunningBoth(true);
   }, [resetGame, setRunningBoth]);
+
+  // Trocar de mesa salva a escolha no aparelho e monta a mesa nova. Na tela
+  // inicial só troca o cenário; no meio do jogo (pausa/fim) já começa a
+  // partida nova na mesa escolhida.
+  const selectTable = useCallback((id: PinballTableId) => {
+    soundRef.current!.ensure();
+    setTableId(id);
+    try { window.localStorage.setItem(TABLE_KEY, id); } catch { /* sem armazenamento */ }
+    setRecord(loadRecord(id));
+    resetGame(id);
+    if (started) {
+      setRunningBoth(true);
+    }
+  }, [resetGame, setRunningBoth, started]);
 
   // laço principal: física quando rodando, luzes/partículas sempre (attract)
   useEffect(() => {
@@ -1205,9 +1550,10 @@ export default function Pinball({ onBack }: { onBack: () => void }) {
           nudgeUp: nudge.up,
         }, dt);
         nudgeRef.current = { left: false, right: false, up: false };
+        soundRef.current!.pitch = theme.pitch;
         for (const event of s.events) {
           soundRef.current!.play(event);
-          spawnParticles(particlesRef.current, event, s, reducedRef.current);
+          spawnParticles(particlesRef.current, event, s, reducedRef.current, theme);
         }
         s.events.length = 0;
         // rastros por bola
@@ -1233,7 +1579,7 @@ export default function Pinball({ onBack }: { onBack: () => void }) {
           setRecord(prev => {
             const best = Math.max(prev, s.score);
             setNewRecord(s.score > prev && prev > 0);
-            try { window.localStorage.setItem(RECORD_KEY, String(best)); } catch { /* sem armazenamento */ }
+            try { window.localStorage.setItem(`${RECORD_KEY}-${tableId}`, String(best)); } catch { /* sem armazenamento */ }
             return best;
           });
         }
@@ -1244,7 +1590,7 @@ export default function Pinball({ onBack }: { onBack: () => void }) {
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [paint, setRunningBoth, syncHud]);
+  }, [paint, setRunningBoth, syncHud, tableId, theme]);
 
   useEffect(() => {
     const isLeft = (e: KeyboardEvent) => e.key === 'ArrowLeft' || e.key === 'z' || e.key === 'Z' || e.key === 'a' || e.key === 'A';
@@ -1327,6 +1673,25 @@ export default function Pinball({ onBack }: { onBack: () => void }) {
     pointersRef.current.delete(e.pointerId);
   };
 
+  const tableSelector = (
+    <div className="pinball-tables" role="group" aria-label="Escolher a mesa">
+      {PINBALL_TABLES.map(table => (
+        <button
+          key={table.id}
+          type="button"
+          className={`pinball-table-btn${table.id === tableId ? ' pinball-table-btn--on' : ''}`}
+          aria-pressed={table.id === tableId}
+          title={table.tagline}
+          onClick={() => selectTable(table.id)}
+        >
+          <i style={{ background: THEMES[table.id].swatch }} aria-hidden />
+          <span>{table.name}</span>
+          <small>{table.letters}</small>
+        </button>
+      ))}
+    </div>
+  );
+
   const launchLabel = hud.phase === 'lancador'
     ? (hud.power > 0 ? `FORÇA ${Math.round(hud.power * 100)}%` : 'SEGURE PRA LANÇAR')
     : 'LANÇAR';
@@ -1341,6 +1706,12 @@ export default function Pinball({ onBack }: { onBack: () => void }) {
           {hud.multiplier > 1 && <> · <b className="pinball-mult">{hud.multiplier}x</b></>}
           {record > 0 && <> · recorde {Math.max(record, hud.score).toLocaleString('pt-BR')}</>}
         </span>
+        <button type="button" className="hud-btn pinball-hud-table"
+          onClick={() => { if (started && running) setRunningBoth(false); }}
+          aria-label={`Mesa ${pinballTable(tableId).name}. Trocar de mesa`}
+          title="Trocar de mesa (pausa o jogo)">
+          <Layers size={16} aria-hidden /><span>{pinballTable(tableId).name}</span>
+        </button>
         <button type="button" className="hud-btn" onClick={() => setMuted(m => !m)}
           aria-label={muted ? 'Ligar o som' : 'Desligar o som'} title={muted ? 'Ligar o som (M)' : 'Desligar o som (M)'}>
           {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
@@ -1353,7 +1724,7 @@ export default function Pinball({ onBack }: { onBack: () => void }) {
           <RotateCcw size={18} />
         </button>
       </GameHud>
-      <div className={`pinball-table${hud.multiball ? ' pinball-table--multi' : ''}`}>
+      <div className={`pinball-table pinball-table--${tableId}${hud.multiball ? ' pinball-table--multi' : ''}`}>
         <div className="pinball-bar" aria-live="off">
           <span className="pinball-mission">
             <Target size={14} aria-hidden />
@@ -1403,7 +1774,7 @@ export default function Pinball({ onBack }: { onBack: () => void }) {
           className="pinball-canvas"
           width={PIN_W}
           height={PIN_H}
-          aria-label="Mesa do Neon Pinball. Toque nos lados para as palhetas, deslize para empurrar a mesa."
+          aria-label={`Mesa ${pinballTable(tableId).name} do Neon Pinball. Toque nos lados para as palhetas, deslize para empurrar a mesa.`}
           onPointerDown={canvasPointerDown}
           onPointerMove={canvasPointerMove}
           onPointerUp={canvasPointerUp}
@@ -1413,24 +1784,28 @@ export default function Pinball({ onBack }: { onBack: () => void }) {
         {!started && (
           <div className="pinball-over pinball-over--start">
             <b>Neon Pinball</b>
-            <span>Complete missões, acenda N·E·O·N pra multiplicar e capture o Núcleo 3 vezes pra soltar o <strong>MULTIBALL</strong> com jackpot.</span>
+            <span>Três mesas pra escolher. Complete missões, acenda as letras pra multiplicar, derrube o banco que guarda o Núcleo e capture 3 vezes pra soltar o <strong>MULTIBALL</strong> com jackpot.</span>
+            {tableSelector}
+            <small className="pinball-table-tag">{pinballTable(tableId).tagline}</small>
             <ul className="pinball-how">
               <li><kbd>◀</kbd><kbd>▶</kbd> ou toque nos lados — palhetas (segure pra segurar a bola)</li>
               <li><kbd>ESPAÇO</kbd> segure e solte na <em>zona dourada</em> — skill shot</li>
               <li><kbd>Q</kbd>/<kbd>E</kbd>/<kbd>W</kbd> ou deslize — empurrão (exagerou, é TILT!)</li>
+              <li>Banco de alvos, spinner e pistas laterais também pontuam e viram missão</li>
               <li>3 bolas · ball save no lançamento · bola extra aos 75.000</li>
             </ul>
             <button type="button" className="primary" onClick={start}>
               <Play size={18} fill="currentColor" /> Jogar
             </button>
-            {record > 0 && <small>Recorde: {record.toLocaleString('pt-BR')} pontos</small>}
+            {record > 0 && <small>Recorde na mesa {pinballTable(tableId).name}: {record.toLocaleString('pt-BR')} pontos</small>}
           </div>
         )}
         {started && !running && !hud.over && (
           <div className="pinball-over">
             <b>Pausado</b>
             <button type="button" className="primary" onClick={start}>Continuar</button>
-            <small>P pausa · M som</small>
+            {tableSelector}
+            <small>Trocar de mesa começa uma partida nova · P pausa · M som</small>
           </div>
         )}
         {hud.over && (
@@ -1447,7 +1822,11 @@ export default function Pinball({ onBack }: { onBack: () => void }) {
               <div><dt>Núcleo</dt><dd>{hud.stats.captures}</dd></div>
               <div><dt>Jackpots</dt><dd>{hud.stats.jackpots}</dd></div>
               <div><dt>Skill shots</dt><dd>{hud.stats.skillShots}</dd></div>
+              <div><dt>Bancos</dt><dd>{hud.stats.dropBanks}</dd></div>
+              <div><dt>Spinner</dt><dd>{hud.stats.spinnerSpins}</dd></div>
+              <div><dt>Pistas</dt><dd>{hud.stats.laneBonuses}</dd></div>
             </dl>
+            {tableSelector}
             <button type="button" className="primary" onClick={restart}>Jogar de novo</button>
           </div>
         )}

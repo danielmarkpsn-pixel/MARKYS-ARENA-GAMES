@@ -68,7 +68,7 @@ test('perfil: equipar avatar/moldura grátis persiste e volta no /me', async () 
   }), env);
   assert.equal((await clear.json()).user.frameId, null);
   assert.equal(FREE_AVATARS.length, 9);
-  assert.deepEqual(FREE_FRAMES, ['azul', 'verde', 'rosa']);
+  assert.deepEqual(FREE_FRAMES, ['azul', 'verde', 'rosa', 'vermelho', 'amarelo', 'roxo', 'branco']);
   // Id antigo de moldura grátis é aceito e gravado já no id novo.
   const legacy = await handlePerfil(req('/api/perfil', {
     method: 'PATCH', cookie, body: { frameId: 'classica' },

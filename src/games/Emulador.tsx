@@ -10,7 +10,7 @@ import {
   buildEmulatorHtml, checkBiosFile, checkRomFile, coreForFile,
   defaultControlMapping, defaultGamepadMapping, displayNameOf, emulatorKeyName,
   extensionsLabel, favoriteKeyForLibrary, favoriteKeyForLocal, formatBytes,
-  gameIdFor, gamepadButtonName, libraryFolder, matchesSearch, pickAutoBios,
+  gameIdFor, gamepadButtonName, libraryFolder, matchesSearch, parentSetFor, pickAutoBios,
   sanitizeControlMapping, sanitizeFavorites, sanitizeGamepadMapping, systemById,
   toggleFavorite,
   type ControlMapping, type EmulatorSystemId, type GamepadMapping, type LibraryKind,
@@ -55,10 +55,12 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
   const [core, setCore] = useState(system.cores[0].id);
   const [rom, setRom] = useState<{ name: string; fileName: string; size: number; file: File; favKey: string } | null>(null);
   const [bios, setBios] = useState<{ name: string; file: File; auto: boolean } | null>(null);
+  const [parent, setParent] = useState<{ name: string; file: File } | null>(null);
   const [error, setError] = useState('');
   const [warning, setWarning] = useState('');
   const [notice, setNotice] = useState('');
   const [loadError, setLoadError] = useState(false);
+  const [loadDiag, setLoadDiag] = useState('');
   const [session, setSession] = useState(0);
   const [library, setLibrary] = useState<Library | null>(null);
   const [libraryError, setLibraryError] = useState('');
@@ -83,6 +85,7 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
   // chega fora do ciclo de render e precisa do File mais recente).
   const romFileRef = useRef<File | null>(null);
   const biosFileRef = useRef<File | null>(null);
+  const parentFileRef = useRef<File | null>(null);
   const coreRef = useRef(core);
   coreRef.current = core;
   const coverUrlsRef = useRef<string[]>([]);
@@ -100,13 +103,26 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
       // Iframe do player pronto: entrega o File da ROM (e da BIOS) com
       // nome+extensão exatos. Sem isso o core recebe conteúdo sem nome.
       if (data?.type === EMULATOR_READY_MESSAGE && romFileRef.current) {
-        frameRef.current?.contentWindow?.postMessage({
-          type: EMULATOR_FILE_MESSAGE,
-          gameFile: romFileRef.current,
-          biosFile: biosFileRef.current ?? undefined,
-        }, window.location.origin);
+        // ArrayBuffer, nunca File: File quebra o EmulatorJS (split em
+        // downloadGameFile). O iframe cria o blob e o nome exato vai no
+        // EJS_gameName/EJS_externalFiles do HTML gerado.
+        const rom = romFileRef.current;
+        const biosFile = biosFileRef.current;
+        const parentFile = parentFileRef.current;
+        void (async () => {
+          const gameData = await rom.arrayBuffer();
+          const biosData = biosFile ? await biosFile.arrayBuffer() : undefined;
+          const parentData = parentFile ? await parentFile.arrayBuffer() : undefined;
+          frameRef.current?.contentWindow?.postMessage({
+            type: EMULATOR_FILE_MESSAGE, gameData, biosData, parentData,
+          }, window.location.origin);
+        })();
       }
-      if (data?.type === 'arena-emulador-erro') setLoadError(true);
+      if (data?.type === 'arena-emulador-erro') {
+        const d = data as { message?: string; stage?: string; diag?: string };
+        setLoadDiag([d.diag, d.stage ? 'etapa: ' + d.stage : '', d.message].filter(Boolean).join(' · '));
+        setLoadError(true);
+      }
       if (data?.type === 'arena-emulador-state-ok') {
         setNotice(data.action === 'arena-emulador-save' ? 'Estado salvo neste aparelho.' : 'Estado carregado.');
       }
@@ -233,6 +249,23 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
       if (auto) {
         try { setBiosFile(auto.name, await fetchLibraryFile(auto), true); }
         catch { setNotice('Não consegui carregar a BIOS automática da pasta — o jogo abre sem ela.'); }
+      }
+    }
+    // Clone split (ex.: kf2k2mp2) precisa da ROM pai ao lado: busca
+    // automática na biblioteca; sem pai, avisa em vez de cair no menu
+    // do RetroArch sem explicação.
+    parentFileRef.current = null; setParent(null);
+    const parentSet = system.id === 'arcade' ? parentSetFor(fileName) : null;
+    if (parentSet) {
+      const entry = libraryRef.current?.roms.find(r => r.name.toLowerCase() === parentSet + '.zip');
+      if (entry) {
+        try {
+          const parentFile = asNamedFile(entry.name, await fetchLibraryFile(entry));
+          parentFileRef.current = parentFile;
+          setParent({ name: entry.name, file: parentFile });
+        } catch { setNotice('Não consegui carregar a ROM pai ' + parentSet + '.zip — este clone não abre sem ela.'); }
+      } else {
+        setNotice('Este jogo é clone e precisa da ROM pai ' + parentSet + '.zip na pasta MAME/ROMS pra abrir.');
       }
     }
     const file = asNamedFile(fileName, blob);
@@ -676,7 +709,7 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
   };
 
   return (
-    <div className="game-screen emulador-screen">
+    <div className={'game-screen emulador-screen' + (rom ? ' playing' : '')}>
       <GameHud title={system.name} onBack={onBack}>
         {rom && (
           <>
@@ -772,6 +805,7 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
                     <TriangleAlert size={40} />
                     <h3>Não foi possível carregar o emulador</h3>
                     <p>O carregador do EmulatorJS (CDN oficial) não respondeu, ou o core não abriu este jogo. Confira conexão e formato e tente de novo.</p>
+                    {loadDiag && <p className="emulador-note">Diagnóstico: {loadDiag}</p>}
                     <button type="button" className="primary emulador-pick"
                       onClick={() => { setLoadError(false); setSession(s => s + 1); }}>
                       <RotateCcw size={17} /> Tentar de novo
@@ -779,7 +813,7 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
                   </div>
                 ) : (
                   <iframe
-                    key={session + ':' + core + ':' + rom.fileName + ':' + rom.size + ':' + (bios?.name ?? '')}
+                    key={session + ':' + core + ':' + rom.fileName + ':' + rom.size + ':' + (bios?.name ?? '') + ':' + (parent?.name ?? '')}
                     ref={frameRef}
                     className="emulador-frame"
                     title={`${system.name} — ${rom.name}`}
@@ -790,6 +824,7 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
                       core,
                       systemId: system.id,
                       biosFileName: bios?.name,
+                      parentFileName: parent?.name,
                       controls,
                       gamepadControls,
                     })}
@@ -799,7 +834,7 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
                 )}
               </div>
               <p className="emulador-note">
-                {displayNameOf(rom.fileName)} · {coreLabel}{bios ? ` · BIOS ${bios.name}${bios.auto ? ' (automática)' : ''}` : ''}
+                {displayNameOf(rom.fileName)} · {coreLabel}{bios ? ` · BIOS ${bios.name}${bios.auto ? ' (automática)' : ''}` : ''}{parent ? ` · pai ${parent.name} (automática)` : ''}
               </p>
             </div>
           )}

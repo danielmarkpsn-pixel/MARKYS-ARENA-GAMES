@@ -1,13 +1,15 @@
 // Testes do motor do Neon Pinball: lançador com força e skill shot,
-// gravidade, paredes, palhetas com impulso e segurada, bumpers/alvos/
+// gravidade, paredes, palhetas com impulso e segurada, bumpers e
+// mini-bumpers, alvos, banco de drop targets, spinner, pistas laterais,
 // rollovers/slingshots/rampa, captura do Núcleo e multiball com jackpot,
 // missões, combo com patamar, empurrão/TILT, ball save, multiplicador,
-// dreno/3 bolas/fim de jogo e simulação longa com piloto.
+// as três mesas (Neon/Galáxia/Ouro), dreno/3 bolas/fim de jogo e
+// simulação longa com piloto.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  LOCKS_FOR_MULTIBALL, PIN_H, PIN_W, SAUCER,
-  createPinball, missionInfo, stepPinball,
+  LOCKS_FOR_MULTIBALL, MISSIONS, PINBALL_TABLES, PIN_H, PIN_W, SAUCER,
+  createPinball, missionInfo, pinballTable, stepPinball,
 } from '../src/games/pinballEngine.ts';
 
 const idle = { left: false, right: false, launch: false };
@@ -39,6 +41,12 @@ test('começo: 3 bolas, bola no lançador, multiplicador 1x', () => {
   assert.equal(s.multiplier, 1);
   assert.ok(s.ball.x > 372, 'bola no canal do lançador');
   assert.equal(s.bumpers.length, 3);
+  assert.equal(s.miniBumpers.length, 2);
+  assert.equal(s.dropTargets.length, 3);
+  assert.ok(s.dropTargets.every(d => !d.down), 'banco de pé');
+  assert.equal(s.lanes.length, 2);
+  assert.ok(s.spinner.x > 330, 'spinner na saída da pista orbital');
+  assert.equal(s.table.id, 'neon');
   assert.equal(s.rollovers.map(r => r.letter).join(''), 'NEON');
 });
 
@@ -119,7 +127,8 @@ test('palheta rebate com impulso: bola rolando pelo funil volta pra mesa', () =>
     let minVy = Infinity;
     for (let t = 0; t < 2.5; t += DT) {
       if (flipAt === null && s.ball.y > 630 && s.ball.x > 100) flipAt = t + delay;
-      const press = flipAt !== null && t >= flipAt && t < flipAt + 0.25;
+      const press = (flipAt !== null && t >= flipAt && t < flipAt + 0.25)
+        || (flipAt !== null && t > flipAt + 0.3 && s.ball.y > 605 && s.ball.vy > 80 && s.ball.x < 205);
       stepPinball(s, { left: press, right: false, launch: false }, DT);
       if (flipAt !== null && t >= flipAt) {
         minVy = Math.min(minVy, s.ball.vy);
@@ -218,7 +227,12 @@ test('combo: acertos seguidos somam bônus e o combo expira', () => {
   hitBumper();
   assert.equal(s.combo, 2);
   assert.equal(s.score, 100 + 125, 'segundo acerto com bônus de combo');
-  run(s, 3); // sem acertos: combo expira (bola pode drenar, combo zera igual)
+  // estaciona a bola no lançador: com a mesa cheia ela seguiria acertando
+  // itens e renovando o combo; sem acertos, o combo tem que expirar
+  s.phase = 'lancador';
+  s.ball.mode = 'lancador';
+  s.ball.x = 388; s.ball.y = 667; s.ball.vx = 0; s.ball.vy = 0;
+  run(s, 3);
   assert.equal(s.combo, 0);
 });
 
@@ -282,7 +296,7 @@ test('simulação longa com piloto automático: sem travar, sem sair da mesa, po
 
 test('Núcleo captura bola devagar, segura, pontua e ejeta pra cima', () => {
   const s = createPinball();
-  inPlay(s, SAUCER.x, SAUCER.y - 70, 0, 300);
+  inPlay(s, SAUCER.x, SAUCER.y - 40, 0, 260);
   let sawCapture = false;
   let heldStill = false;
   for (let t = 0; t < 2.2; t += DT) {
@@ -304,9 +318,9 @@ test('Núcleo captura bola devagar, segura, pontua e ejeta pra cima', () => {
 
 test('bola rápida passa por cima do Núcleo sem ser capturada', () => {
   const s = createPinball();
-  inPlay(s, SAUCER.x, SAUCER.y - 90, 0, 1250);
+  inPlay(s, SAUCER.x - 90, SAUCER.y, 1250, 0);
   let captured = false;
-  for (let t = 0; t < 0.4; t += DT) {
+  for (let t = 0; t < 0.3; t += DT) {
     stepPinball(s, idle, DT);
     if (s.ball.mode === 'captura') captured = true;
   }
@@ -317,7 +331,7 @@ test('bola rápida passa por cima do Núcleo sem ser capturada', () => {
 test('terceira captura do Núcleo solta o multiball com 3 bolas', () => {
   const s = createPinball();
   s.locks = LOCKS_FOR_MULTIBALL - 1;
-  inPlay(s, SAUCER.x, SAUCER.y - 70, 0, 300);
+  inPlay(s, SAUCER.x, SAUCER.y - 40, 0, 260);
   for (let t = 0; t < 3 && !s.multiball; t += DT) stepPinball(s, idle, DT);
   assert.ok(s.multiball, 'multiball começou');
   assert.equal(s.balls.length, 3, 'bola ejetada + 2 novas');
@@ -329,7 +343,7 @@ test('terceira captura do Núcleo solta o multiball com 3 bolas', () => {
 test('multiball: drenar uma bola não perde a vez; rampa paga jackpot', () => {
   const s = createPinball();
   s.locks = LOCKS_FOR_MULTIBALL - 1;
-  inPlay(s, SAUCER.x, SAUCER.y - 70, 0, 300);
+  inPlay(s, SAUCER.x, SAUCER.y - 40, 0, 260);
   for (let t = 0; t < 3 && !s.multiball; t += DT) stepPinball(s, idle, DT);
   s.ballSaveT = 0;
   // estaciona duas bolas no alto e drena a terceira
@@ -351,7 +365,7 @@ test('multiball: drenar uma bola não perde a vez; rampa paga jackpot', () => {
 test('bolas do multiball colidem entre si sem se atravessar', () => {
   const s = createPinball();
   s.locks = LOCKS_FOR_MULTIBALL - 1;
-  inPlay(s, SAUCER.x, SAUCER.y - 70, 0, 300);
+  inPlay(s, SAUCER.x, SAUCER.y - 40, 0, 260);
   for (let t = 0; t < 3 && !s.multiball; t += DT) stepPinball(s, idle, DT);
   Object.assign(s.balls[0], { x: 150, y: 250, vx: 420, vy: 0 });
   Object.assign(s.balls[1], { x: 230, y: 250, vx: -420, vy: 0 });
@@ -503,7 +517,9 @@ test('portão do canal: orbit desvia pra mesa em vez de voltar pro lançador', (
   const s = createPinball();
   inPlay(s, 388, 140, 0, 320); // caindo pelo canal, como num orbit
   let enteredTable = false;
-  for (let t = 0; t < 2.5; t += DT) {
+  // janela curta: depois disso a bola pode drenar e a próxima é servida
+  // no lançador, o que não tem nada a ver com o portão
+  for (let t = 0; t < 1.5; t += DT) {
     stepPinball(s, idle, DT);
     if (s.ball.x < 360 && s.ball.y > 200) enteredTable = true;
   }
@@ -539,4 +555,182 @@ test('letras NEON e travas do Núcleo persistem entre bolas', () => {
   assert.ok(s.rollovers[0].lit && s.rollovers[1].lit, 'letras mantidas');
   assert.equal(s.locks, 2, 'travas mantidas rumo ao multiball');
   assert.equal(s.multiplier, 1, 'multiplicador zera a cada bola');
+});
+
+test('mini-bumper pontua 75, chuta a bola e conta pra missão dos bumpers', () => {
+  const s = createPinball();
+  const mini = s.miniBumpers[0];
+  inPlay(s, mini.x, mini.y - 48, 0, 460);
+  for (let t = 0; t < 0.5 && s.score === 0; t += DT) stepPinball(s, idle, DT);
+  assert.equal(s.score, 75);
+  assert.equal(s.stats.miniHits, 1);
+  assert.equal(s.stats.bumperHits, 1);
+  assert.ok(Math.hypot(s.ball.vx, s.ball.vy) > 280, 'saiu chutada');
+  assert.ok(s.events.some(e => e.type === 'minibumper'));
+});
+
+test('banco de drops: derrubar os 3 paga bônus, completa a missão e levanta de novo', () => {
+  const s = createPinball();
+  s.missionIndex = MISSIONS.findIndex(m => m.id === 'drops');
+  for (const drop of s.dropTargets) {
+    inPlay(s, drop.x, drop.y - 40, 0, 420);
+    run(s, 0.25);
+    assert.ok(drop.down, 'alvo caiu');
+  }
+  assert.equal(s.stats.dropHits, 3);
+  assert.equal(s.stats.dropBanks, 1);
+  // 3x200 dos alvos + 1000 do banco (+ bônus de combo no caminho)
+  assert.ok(s.score >= 1600, `banco pagou: ${s.score}`);
+  assert.equal(s.stats.missionsCompleted, 1, 'missão do banco completa');
+  assert.ok(s.events.some(e => e.type === 'drops'));
+  // estaciona a bola e espera o banco levantar sozinho
+  s.phase = 'lancador';
+  s.ball.mode = 'lancador';
+  s.ball.x = 388; s.ball.y = 667; s.ball.vx = 0; s.ball.vy = 0;
+  run(s, 1.8);
+  assert.ok(s.dropTargets.every(d => !d.down), 'banco levantou de novo');
+  assert.equal(s.ballsLeft, 3, 'sem perder bola no caminho');
+});
+
+test('drop derrubado deixa a bola passar por cima rumo ao Núcleo', () => {
+  const s = createPinball();
+  const center = s.dropTargets[1];
+  center.down = true;
+  inPlay(s, center.x, center.y - 46, 0, 300);
+  let captured = false;
+  for (let t = 0; t < 1.6; t += DT) {
+    stepPinball(s, idle, DT);
+    if (s.ball.mode === 'captura') captured = true;
+  }
+  assert.ok(captured, 'passou pelo vão do banco e caiu no Núcleo');
+  assert.equal(s.locks, 1);
+});
+
+test('banco derrubado no multiball paga jackpot', () => {
+  const s = createPinball();
+  s.locks = LOCKS_FOR_MULTIBALL - 1;
+  inPlay(s, SAUCER.x, SAUCER.y - 40, 0, 260);
+  for (let t = 0; t < 3 && !s.multiball; t += DT) stepPinball(s, idle, DT);
+  assert.ok(s.multiball);
+  s.dropTargets[0].down = true;
+  s.dropTargets[2].down = true;
+  const before = s.score;
+  const center = s.dropTargets[1];
+  inPlay(s, center.x, center.y - 40, 0, 420);
+  run(s, 0.3);
+  assert.equal(s.stats.jackpots, 1, 'banco no multiball é jackpot');
+  assert.ok(s.score - before >= 2500, `jackpot entrou: ${s.score - before}`);
+});
+
+test('spinner: passagem rápida gira várias vezes e pontua por giro', () => {
+  const s = createPinball();
+  inPlay(s, s.spinner.x, s.spinner.y - 44, 0, 900);
+  run(s, 0.3);
+  assert.ok(s.stats.spinnerSpins >= 4, `giros: ${s.stats.spinnerSpins}`);
+  assert.ok(s.score >= 25 * s.stats.spinnerSpins, `pontos por giro: ${s.score}`);
+  assert.ok(Math.abs(s.spinner.angVel) > 1, 'lâmina girando');
+  assert.ok(s.events.some(e => e.type === 'spinner'));
+});
+
+test('spinner não dispara com a bola subindo pelo canal do lançador', () => {
+  const s = createPinball();
+  launch(s, 1.3);
+  run(s, 0.8);
+  assert.equal(s.stats.spinnerSpins, 0, 'canal fica fora do spinner');
+});
+
+test('missão do spinner completa com giros acumulados', () => {
+  const s = createPinball();
+  s.missionIndex = MISSIONS.findIndex(m => m.id === 'spinner');
+  s.missionBase = { ramp: 0, captures: 0, bumpers: 0, drops: 0, spins: 0 };
+  for (let i = 0; i < 5 && s.stats.missionsCompleted === 0; i++) {
+    s.spinner.cooldown = 0;
+    inPlay(s, s.spinner.x, s.spinner.y - 44, 0, 1080);
+    run(s, 0.25);
+  }
+  assert.ok(s.stats.spinnerSpins >= 15, `giros acumulados: ${s.stats.spinnerSpins}`);
+  assert.equal(s.stats.missionsCompleted, 1);
+});
+
+test('pistas laterais: acender as duas paga bônus e apaga as lâmpadas', () => {
+  const s = createPinball();
+  for (const lane of s.lanes) {
+    inPlay(s, lane.x, lane.y - 60, 0, 420);
+    run(s, 0.3);
+  }
+  assert.equal(s.stats.laneHits, 2);
+  assert.equal(s.stats.laneBonuses, 1);
+  assert.ok(s.lanes.every(l => !l.lit), 'lâmpadas apagaram pro próximo ciclo');
+  // 100 + 125 (combo) + 500 do bônus, no mínimo
+  assert.ok(s.score >= 700, `pistas pagaram: ${s.score}`);
+  assert.ok(s.events.some(e => e.type === 'lane'));
+});
+
+test('mesas: Galáxia e Ouro têm letras e layout próprios; inválida cai na Neon', () => {
+  assert.deepEqual(PINBALL_TABLES.map(t => t.id), ['neon', 'galaxia', 'ouro']);
+  const galaxia = createPinball('galaxia');
+  assert.equal(galaxia.table.id, 'galaxia');
+  assert.equal(galaxia.rollovers.map(r => r.letter).join(''), 'STAR');
+  assert.equal(missionInfo(galaxia).def.title, 'Acenda S·T·A·R');
+  const ouro = createPinball('ouro');
+  assert.equal(ouro.rollovers.map(r => r.letter).join(''), 'OURO');
+  const neon = createPinball();
+  assert.notDeepEqual(
+    galaxia.bumpers.map(b => [b.x, b.y]),
+    neon.bumpers.map(b => [b.x, b.y]),
+    'bumpers mudam de lugar na Galáxia',
+  );
+  assert.notDeepEqual(
+    ouro.dropTargets.map(d => [d.x, d.y]),
+    neon.dropTargets.map(d => [d.x, d.y]),
+    'banco muda de desenho no Ouro',
+  );
+  assert.equal(createPinball('inexistente').table.id, 'neon');
+  assert.equal(createPinball(null).table.id, 'neon');
+  assert.equal(pinballTable(undefined).id, 'neon');
+  for (const table of PINBALL_TABLES) {
+    const s = createPinball(table.id);
+    assert.equal(s.miniBumpers.length, 2, `${table.id}: mini-bumpers`);
+    assert.equal(s.dropTargets.length, 3, `${table.id}: banco`);
+    assert.equal(s.lanes.length, 2, `${table.id}: pistas`);
+    assert.equal(s.rollovers.length, 4, `${table.id}: letras`);
+  }
+});
+
+test('Galáxia: acender S·T·A·R sobe o multiplicador igual à Neon', () => {
+  const s = createPinball('galaxia');
+  for (const r of s.rollovers) {
+    inPlay(s, r.x, r.y - 26, 0, 320);
+    run(s, 0.25);
+  }
+  assert.equal(s.multiplier, 2);
+  assert.equal(s.stats.missionsCompleted, 1, 'missão das letras completa');
+});
+
+test('simulação com piloto na Galáxia e no Ouro: sem travar nem sair da mesa', () => {
+  for (const id of ['galaxia', 'ouro']) {
+    const s = createPinball(id);
+    let charge = 0;
+    for (let t = 0; t < 90 && !s.over; t += DT) {
+      let input = idle;
+      if (s.phase === 'lancador') {
+        charge += DT;
+        input = { left: false, right: false, launch: charge < 1.0 };
+        if (charge >= 1.0) charge = 0;
+      } else {
+        charge = 0;
+        const near = s.ball.y > 600 && s.ball.vy > 60;
+        input = {
+          left: near && s.ball.x < 200,
+          right: near && s.ball.x >= 188,
+          launch: false,
+        };
+      }
+      stepPinball(s, input, DT);
+      assert.ok(Number.isFinite(s.ball.x) && Number.isFinite(s.ball.y), `${id}: física finita`);
+      assert.ok(s.ball.x > -16 && s.ball.x < PIN_W + 16, `${id}: x na mesa ${s.ball.x}`);
+      assert.ok(s.ball.y > -16 && s.ball.y < PIN_H + 40, `${id}: y na mesa ${s.ball.y}`);
+    }
+    assert.ok(s.score > 0, `${id}: piloto pontuou ${s.score}`);
+  }
 });
