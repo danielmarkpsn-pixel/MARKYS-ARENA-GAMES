@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Flag, LogOut, RotateCcw, Swords } from 'lucide-react';
 import GameHud from './games/GameHud';
 import { Avatar } from './Perfil';
+import Chat from './Chat';
 import {
   ONLINE_GAME_NAMES, onlineApi, presenceLabel,
   type MatchDetail, type OnlinePlayer,
@@ -129,7 +130,7 @@ export default function OnlineRoom({ matchId, onBack, notify }: Props) {
     return (
       <div className={`online-player${isTurn ? ' turn' : ''}${isWinner ? ' winner' : ''}`}>
         <span className="amigo-avatar">
-          <Avatar nickname={player.nickname} avatarId={player.avatarId} size="md" />
+          <Avatar nickname={player.nickname} avatarId={player.avatarId} size="md" userId={player.id} avatarCustom={player.avatarCustom} avatarVersion={player.avatarVersion} />
           <i className={player.online ? 'presence-dot on' : 'presence-dot'} aria-hidden="true" />
         </span>
         <div className="online-player-id">
@@ -225,6 +226,8 @@ export default function OnlineRoom({ matchId, onBack, notify }: Props) {
             <ArrowLeft size={16} /> Voltar
           </button>
         </div>
+        <Chat endpoint={`/api/chat/sala/${matchId}`}
+          title={`Chat da sala com ${opponent.nickname}`} notify={notify} />
         {!over && (
           <p className="online-note">
             Voltar não encerra a partida: ela fica em Amigos, em partidas ativas, pra você reconectar.

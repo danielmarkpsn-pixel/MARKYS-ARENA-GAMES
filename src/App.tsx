@@ -9,7 +9,6 @@ import Snake from './games/Snake';
 import Tetris from './games/Tetris';
 import BatalhaNaval from './games/BatalhaNaval';
 import Galaga from './games/Galaga';
-import Pinball from './games/Pinball';
 import Emulador from './games/Emulador';
 import { RETRO_CATALOG_SYSTEMS, extensionsLabel, type EmulatorSystemId } from './games/emuladorConfig';
 import { GameCover } from './games/covers';
@@ -24,8 +23,8 @@ import Apoie from './Apoie';
 import { ONLINE_GAME_NAMES, onlineApi, type MatchSummary } from './online';
 import { LayoutGrid, Swords, Trophy, Users, CircleUserRound, Search, Bell, Menu, X, Sparkles, Play, Heart, ArrowRight, LogOut, LayoutDashboard } from 'lucide-react';
 
-type Section = 'inicio' | 'sala-online' | 'damas' | 'domino' | 'xadrez' | 'velha' | 'vinteum' | 'sinuca' | 'snake' | 'tetris' | 'naval' | 'galaga' | 'pinball' | 'emulador' | 'emu-psx' | 'emu-snes' | 'emu-megadrive' | 'emu-n64' | 'emu-mastersystem' | 'emu-gameboy' | 'emu-nes' | 'classicos' | 'fliperama' | 'retro' | 'online' | 'ranking' | 'amigos' | 'apoie' | 'perfil' | 'painel';
-type Category = 'Jogos Clássicos' | 'Fliperama' | 'Retrô';
+type Section = 'inicio' | 'sala-online' | 'damas' | 'domino' | 'xadrez' | 'velha' | 'vinteum' | 'sinuca' | 'snake' | 'tetris' | 'naval' | 'galaga' | 'emulador' | 'emu-psx' | 'emu-snes' | 'emu-megadrive' | 'emu-n64' | 'emu-mastersystem' | 'emu-gameboy' | 'emu-nes' | 'classicos' | 'retro' | 'online' | 'ranking' | 'amigos' | 'apoie' | 'perfil' | 'painel';
+type Category = 'Jogos Clássicos' | 'Retrô';
 type Game = { id: string; name: string; category: Category; subtitle: string; players: string; color: string };
 const games: Game[] = [
   {id:'chess',name:'Xadrez Real',category:'Jogos Clássicos',subtitle:'Xeque-mate contra a CPU ou amigo online',players:'1–2 jogadores · CPU + online',color:'#6d52b7'},
@@ -35,8 +34,7 @@ const games: Game[] = [
   {id:'blackjack',name:'21',category:'Jogos Clássicos',subtitle:'Blackjack com fichas fictícias, mesa com amigo',players:'1–2 jogadores · online',color:'#1d7a5f'},
   {id:'galaga',name:'Galaga',category:'Jogos Clássicos',subtitle:'Enxames mergulhando do espaço',players:'1–2 jogadores · duelo online',color:'#8a6d2f'},
   {id:'sinuca',name:'Sinuca',category:'Jogos Clássicos',subtitle:'Bola 8 na mesa verde clássica',players:'1–2 jogadores · CPU + online',color:'#0e5c3c'},
-  {id:'emulador',name:'Emulador Arcade',category:'Fliperama',subtitle:'MAME: traga sua ROM e jogue no navegador',players:'1 jogador · sua ROM',color:'#8a6d2f'},
-  {id:'pinball',name:'Neon Pinball',category:'Fliperama',subtitle:'Bumpers, rampa e letras NEON',players:'1 jogador · recorde local',color:'#a34fa8'},
+  {id:'emulador',name:'Emulador Arcade',category:'Retrô',subtitle:'MAME: traga sua ROM e jogue no navegador',players:'1 jogador · sua ROM',color:'#8a6d2f'},
   {id:'snake',name:'Snake',category:'Jogos Clássicos',subtitle:'Serpente, maçãs e recorde',players:'1–2 jogadores · duelo online',color:'#308a72'},
   {id:'naval',name:'Batalha Naval',category:'Jogos Clássicos',subtitle:'Afunde a frota inimiga',players:'1–2 jogadores · CPU + online',color:'#0e4d64'},
   {id:'tetris',name:'Tetris',category:'Jogos Clássicos',subtitle:'Encaixe e complete linhas',players:'1–2 jogadores · duelo online',color:'#5688b5'},
@@ -50,8 +48,7 @@ const games: Game[] = [
 ];
 // Ícones dourados gerados da casa (public/icones), um por área do menu.
 const nav: {id: Section; label: string; icon?: string}[] = [
-  {id:'inicio',label:'Início',icon:'/icones/inicio.webp'},{id:'classicos',label:'Jogos Clássicos',icon:'/icones/classicos.webp'},{id:'fliperama',label:'Fliperama',icon:'/icones/fliperama.webp'},
-  {id:'retro',label:'Jogos retrô',icon:'/icones/retro.webp'},{id:'online',label:'Arena Online',icon:'/icones/online.webp'},
+  {id:'inicio',label:'Início',icon:'/icones/inicio.webp'},{id:'classicos',label:'Jogos Clássicos',icon:'/icones/classicos.webp'},{id:'retro',label:'Jogos retrô',icon:'/icones/retro.webp'},{id:'online',label:'Arena Online',icon:'/icones/online.webp'},
   {id:'ranking',label:'Ranking',icon:'/icones/ranking.webp'},{id:'amigos',label:'Amigos',icon:'/icones/amigos.webp'},
   {id:'apoie',label:'Apoie o projeto',icon:'/icones/loja.webp'},
   {id:'perfil',label:'Meu perfil',icon:'/icones/perfil.webp'},
@@ -100,10 +97,6 @@ const gameDetails: Record<string, GameDetails> = {
     how:['Posicione a frota: arraste o navio até o tabuleiro ou selecione e toque na casa. O botão Girar (ou a tecla R) alterna horizontal/vertical; verde cabe, vermelho não. Toque num navio já posicionado para reposicionar, ou use Aleatório.','Na batalha, toque numa casa do tabuleiro inimigo para atirar. Água passa a vez; acerto joga de novo.'],
     rules:['Frota clássica em tabuleiro 10×10: Porta-aviões (5), Encouraçado (4), Cruzador (3), Submarino (3) e Destruidor (2).','Navios podem encostar um no outro, mas nunca se sobrepor.','Contra a CPU em 3 níveis: no Fácil ela atira mais ao acaso; no Médio persegue os acertos; no Difícil caça em padrão eficiente e segue a linha até afundar — sem enxergar sua frota.'] },
 
-  pinball: { section:'pinball',
-    objective:'Manter a bola viva com as palhetas e somar o máximo: bumpers, alvos, rampa e as letras N·E·O·N.',
-    how:['Palhetas: setas, Z e / ou A/D; no celular, toque nos lados da mesa ou nos botões.','Lançador: segure espaço (ou o botão) pra carregar a força e solte pra disparar.','P pausa.'],
-    rules:['3 bolas, com bola extra aos 25.000 pontos. Dreno só pelo vão central.','Bumper 100, alvo aceso 250, rollover 150, rampa 750. Acender N·E·O·N sobe o multiplicador até 5x.','Recorde salvo neste aparelho.'] },
   emulador: { section:'emulador',
     objective:'Jogar seus clássicos de arcade (MAME) direto no navegador, com a ROM que você já tem no seu aparelho.',
     how:['Toque em Jogar, escolha o core (MAME é o padrão; FBNeo é a alternativa) e coloque o jogo do seu aparelho em ROMS (recomendado .zip, sem limitador).','Controles: teclado (setas + teclas de ação, remapeável no botão CONTROLES), controle USB/Bluetooth e botões de toque na tela no celular. Tela cheia no botão do topo.','Estado salvo e save do jogo ficam neste aparelho, separados por ROM.'],
@@ -130,9 +123,9 @@ const gameDetails: Record<string, GameDetails> = {
     ],
   } as GameDetails])),
 };
-const gameSections: Section[] = ['damas','domino','xadrez','velha','vinteum','sinuca','snake','tetris','naval','galaga','pinball','emulador','emu-psx','emu-snes','emu-megadrive','emu-n64','emu-mastersystem','emu-gameboy','emu-nes'];
-const categorySections: Record<string, Category> = {classicos:'Jogos Clássicos',fliperama:'Fliperama',retro:'Retrô'};
-const sectionTitle: Record<Section,string> = {'sala-online':'Sala online',damas:'Damas Arena',domino:'Dominó',xadrez:'Xadrez Real',velha:'Jogo da Velha',vinteum:'21',sinuca:'Sinuca',snake:'Snake',tetris:'Tetris',naval:'Batalha Naval',galaga:'Galaga',pinball:'Neon Pinball',emulador:'Emulador Arcade','emu-psx':'PlayStation','emu-snes':'Super Nintendo','emu-megadrive':'Mega Drive','emu-n64':'Nintendo 64','emu-mastersystem':'Master System','emu-gameboy':'Game Boy Advance / Color','emu-nes':'Nintendo (NES)',inicio:'Sua arena começa aqui',classicos:'Jogos Clássicos',fliperama:'Fliperama',retro:'Jogos retrô',online:'Arena Online',ranking:'Ranking',amigos:'Amigos',apoie:'APOIE O PROJETO',perfil:'Meu perfil',painel:'Painel'};
+const gameSections: Section[] = ['damas','domino','xadrez','velha','vinteum','sinuca','snake','tetris','naval','galaga','emulador','emu-psx','emu-snes','emu-megadrive','emu-n64','emu-mastersystem','emu-gameboy','emu-nes'];
+const categorySections: Record<string, Category> = {classicos:'Jogos Clássicos',retro:'Retrô'};
+const sectionTitle: Record<Section,string> = {'sala-online':'Sala online',damas:'Damas Arena',domino:'Dominó',xadrez:'Xadrez Real',velha:'Jogo da Velha',vinteum:'21',sinuca:'Sinuca',snake:'Snake',tetris:'Tetris',naval:'Batalha Naval',galaga:'Galaga',emulador:'Emulador Arcade','emu-psx':'PlayStation','emu-snes':'Super Nintendo','emu-megadrive':'Mega Drive','emu-n64':'Nintendo 64','emu-mastersystem':'Master System','emu-gameboy':'Game Boy Advance / Color','emu-nes':'Nintendo (NES)',inicio:'Sua arena começa aqui',classicos:'Jogos Clássicos',retro:'Jogos retrô',online:'Arena Online',ranking:'Ranking',amigos:'Amigos',apoie:'APOIE O PROJETO',perfil:'Meu perfil',painel:'Painel'};
 const FAVORITES_KEY='markys-arena-favoritos';
 function loadFavorites():string[]{ try{ const raw=window.localStorage.getItem(FAVORITES_KEY); const parsed:unknown=raw?JSON.parse(raw):[]; return Array.isArray(parsed)?parsed.filter((id):id is string=>typeof id==='string'&&games.some(g=>g.id===id)):[]; }catch{ return []; } }
 export default function App(){
@@ -147,8 +140,12 @@ export default function App(){
   useEffect(()=>()=>window.clearTimeout(toastTimer.current),[]);
   useEffect(()=>{ if(!user){ setAmigosBadge(0); return; } let alive=true;
     const beat=()=>{ fetch('/api/amigos/presenca',{method:'POST',headers:{'content-type':'application/json'},body:'{}'})
-      .then(r=>r.ok?r.json():null).then(d=>{ if(alive&&d?.counts) setAmigosBadge(d.counts.total); }).catch(()=>{}); };
-    beat(); const timer=window.setInterval(beat,60000);
+      .then(r=>r.ok?r.json():null).then(d=>{ if(!alive||!d) return;
+        if(d.counts) setAmigosBadge(d.counts.total);
+        // Alguém entrou na sua sala (ou outra notificação): toast na hora.
+        for(const n of (d.notifications??[])) showToast(n.message);
+      }).catch(()=>{}); };
+    beat(); const timer=window.setInterval(beat,15000);
     return ()=>{ alive=false; window.clearInterval(timer); };
   },[user]);
   useEffect(()=>{ let alive=true;
@@ -192,14 +189,14 @@ export default function App(){
       <div className="sidebar-bottom"><small>© 2026 MARKYS ARENA GAMES</small></div>
     </aside>
     {mobileOpen&&<button className="overlay" onClick={()=>setMobileOpen(false)} aria-label="Fechar menu"/>}
-    <div className="main"><header className="topbar"><button className="menu-toggle" onClick={()=>setMobileOpen(true)} aria-label="Abrir menu"><Menu/></button><div className="search"><Search size={19}/><input value={query} onChange={e=>search(e.target.value)} placeholder="Buscar jogos..." aria-label="Buscar jogos" /></div><div className="top-actions"><button className="icon-btn bell-btn" onClick={()=>change('amigos')} aria-label="Pedidos e convites"><Bell size={20}/>{amigosBadge>0&&<i className="nav-badge bell-badge">{amigosBadge}</i>}</button>{user?<><button className="login user-chip" onClick={()=>change('perfil')} title="Meu perfil"><Avatar nickname={user.nickname} avatarId={user.avatarId} size="sm"/> {user.nickname}</button><button className="icon-btn" onClick={logout} aria-label="Sair" title="Sair"><LogOut size={19}/></button></>:<button className="login" onClick={()=>setAuthOpen(true)}><CircleUserRound size={20}/> Entrar</button>}</div></header>
+    <div className="main"><header className="topbar"><button className="menu-toggle" onClick={()=>setMobileOpen(true)} aria-label="Abrir menu"><Menu/></button><div className="search"><Search size={19}/><input value={query} onChange={e=>search(e.target.value)} placeholder="Buscar jogos..." aria-label="Buscar jogos" /></div><div className="top-actions"><button className="icon-btn bell-btn" onClick={()=>change('amigos')} aria-label="Pedidos e convites"><Bell size={20}/>{amigosBadge>0&&<i className="nav-badge bell-badge">{amigosBadge}</i>}</button>{user?<><button className="login user-chip" onClick={()=>change('perfil')} title="Meu perfil"><Avatar nickname={user.nickname} avatarId={user.avatarId} size="sm" userId={user.id} avatarCustom={user.avatarCustom} avatarVersion={user.avatarVersion}/> {user.nickname}</button><button className="icon-btn" onClick={logout} aria-label="Sair" title="Sair"><LogOut size={19}/></button></>:<button className="login" onClick={()=>setAuthOpen(true)}><CircleUserRound size={20}/> Entrar</button>}</div></header>
     <main className={inGame?'content game-content':section==='inicio'?'content home-content':'content'}>
     {section==='inicio'&&<div className="home-top"><section className="pergaminho"><div className="pergaminho-inner"><h1>ESSA É SUA ARENA DE DIVERSÃO, APROVEITE!</h1><p>“Não deixamos de brincar porque envelhecemos, envelhecemos porque deixamos de brincar.”</p><p className="pergaminho-autor">— DanMarkys</p></div></section>
     <aside className="destaques"><h2><Trophy size={18}/> Destaques</h2><h3>3 mais jogados</h3>
     {maisJogados===null?<p className="destaques-empty">Carregando…</p>:maisJogados.length===0?<p className="destaques-empty">Ainda sem partidas online registradas. Jogue contra um amigo e o destaque aparece aqui.</p>:
     <ol className="destaques-list">{maisJogados.map((d,i)=>{const g=games.find(x=>x.id===(ONLINE_TO_CATALOG[d.game]??d.game));return <li key={d.game}><span className="destaques-pos">{i+1}º</span>{g&&<span className="destaques-cover"><GameCover id={g.id} name={g.name}/></span>}<span className="destaques-name">{ONLINE_GAME_NAMES[d.game]??d.game}<small>{d.matches} {d.matches===1?'partida online':'partidas online'}</small></span>{g&&<button className="text-link" onClick={()=>setSelected(g)}>Detalhes</button>}</li>;})}</ol>}
     </aside></div>}
-    {section==="inicio"&&<section className="platform-section"><h2>Escolha sua plataforma</h2><div className="platform-grid">{([{id:"classicos",name:"Jogos Clássicos",desc:"Xadrez, cartas, sinuca e os clássicos de sempre",art:"tabuleiro"},{id:"fliperama",name:"Fliperama",desc:"Ação e desafios",art:"fliperama"},{id:"retro",name:"Retrô",desc:"Nostalgia e diversão",art:"retro"}] as const).map(p=><button key={p.id} className="platform-card" onClick={()=>change(p.id)}><img src={"/artes/"+p.art+".webp"} alt="" loading="lazy"/><div><h3>{p.name}</h3><p>{p.desc}</p><span className="platform-count">{games.filter(g=>g.category===p.name).length} {games.filter(g=>g.category===p.name).length===1?'jogo':'jogos'}</span></div></button>)}</div></section>}
+    {section==="inicio"&&<section className="platform-section"><h2>Escolha sua plataforma</h2><div className="platform-grid">{([{id:"classicos",name:"Jogos Clássicos",desc:"Xadrez, cartas, sinuca e os clássicos de sempre",art:"tabuleiro"},{id:"retro",name:"Retrô",desc:"Nostalgia e diversão",art:"retro"}] as const).map(p=><button key={p.id} className="platform-card" onClick={()=>change(p.id)}><img src={"/artes/"+p.art+".webp"} alt="" loading="lazy"/><div><h3>{p.name}</h3><p>{p.desc}</p><span className="platform-count">{games.filter(g=>g.category===p.name).length} {games.filter(g=>g.category===p.name).length===1?'jogo':'jogos'}</span></div></button>)}</div></section>}
     {section==='damas'&&<Damas onBack={()=>change('classicos')}/>}
     {section==='domino'&&<Domino onBack={()=>change('classicos')}/>}
     {section==='xadrez'&&<Xadrez onBack={()=>change('classicos')}/>}
@@ -210,11 +207,10 @@ export default function App(){
     {section==='tetris'&&<Tetris onBack={()=>change('classicos')}/>}
     {section==='naval'&&<BatalhaNaval onBack={()=>change('classicos')}/>}
     {section==='galaga'&&<Galaga onBack={()=>change('classicos')}/>}
-    {section==='pinball'&&<Pinball onBack={()=>change('fliperama')}/>}
-    {section==='emulador'&&<Emulador onBack={()=>change('fliperama')} isAdmin={!!user?.isAdmin}/>}
+    {section==='emulador'&&<Emulador onBack={()=>change('retro')} isAdmin={!!user?.isAdmin}/>}
     {section.startsWith('emu-')&&<Emulador systemId={section.slice(4) as EmulatorSystemId} onBack={()=>change('retro')} isAdmin={!!user?.isAdmin}/>}
     {section==='sala-online'&&(user&&onlineMatchId?<OnlineRoom matchId={onlineMatchId} onBack={()=>change('online')} notify={showToast}/>:<div className="state-card"><Swords size={55}/><h3>Sala online</h3><button className="primary" onClick={()=>change('online')}>Arena Online</button></div>)}
-    {section!=='inicio'&&section!=='sala-online'&&section!=='damas'&&section!=='domino'&&section!=='xadrez'&&section!=='velha'&&section!=='vinteum'&&section!=='sinuca'&&section!=='snake'&&section!=='tetris'&&section!=='naval'&&section!=='galaga'&&section!=='pinball'&&section!=='emulador'&&!section.startsWith('emu-')&&<div className="heading-row"><div><span className="eyebrow subdued">{'MARKYS ARENA GAMES'}</span><h2>{sectionTitle[section]}</h2></div>{inCatalog&&<button className={onlyFavorites?'fav-filter active':'fav-filter'} aria-pressed={onlyFavorites} onClick={()=>setOnlyFavorites(v=>!v)}><Heart size={16} fill={onlyFavorites?'#d9b66d':'none'}/> Só favoritos{favorites.length>0?' ('+favorites.length+')':''}</button>}</div>}
+    {section!=='inicio'&&section!=='sala-online'&&section!=='damas'&&section!=='domino'&&section!=='xadrez'&&section!=='velha'&&section!=='vinteum'&&section!=='sinuca'&&section!=='snake'&&section!=='tetris'&&section!=='naval'&&section!=='galaga'&&section!=='emulador'&&!section.startsWith('emu-')&&<div className="heading-row"><div><span className="eyebrow subdued">{'MARKYS ARENA GAMES'}</span><h2>{sectionTitle[section]}</h2></div>{inCatalog&&<button className={onlyFavorites?'fav-filter active':'fav-filter'} aria-pressed={onlyFavorites} onClick={()=>setOnlyFavorites(v=>!v)}><Heart size={16} fill={onlyFavorites?'#d9b66d':'none'}/> Só favoritos{favorites.length>0?' ('+favorites.length+')':''}</button>}</div>}
     {(section in categorySections)&&<div className="games-grid">{filtered.map(renderGame)}{filtered.length===0&&<p className="empty">{onlyFavorites&&favorites.length===0?'Você ainda não tem favoritos. Toque no coração de um jogo para ele aparecer aqui.':onlyFavorites?'Nenhum favorito encontrado nesta lista.':'Nenhum jogo encontrado para a busca.'}</p>}</div>}
     {section==='apoie'&&<Apoie notify={showToast}/>}
     {section==='online'&&(user?<ArenaOnline notify={showToast} onOpenMatch={openMatch}/>:<div className="state-card"><Swords size={55}/><h3>Arena Online</h3><button className="primary" onClick={()=>setAuthOpen(true)}>Entrar</button></div>)}

@@ -15,7 +15,7 @@ type AdminUsuario = {
   apelido: string;
   email: string;
   criadoEm: string;
-  avatarId: string;
+  avatarId: string; avatarCustom?: boolean; avatarVersion?: string | null;
   isAdmin: boolean;
   ultimaSessao: string | null;
 };
@@ -129,7 +129,7 @@ export default function AdminPanel() {
                 <td><b>{u.apelido}</b></td>
                 <td>{u.email}</td>
                 <td>{formatDate(u.criadoEm)}</td>
-                <td><span className="admin-avatar"><Avatar nickname={u.apelido} avatarId={u.avatarId} size="sm" /> {u.avatarId}</span></td>
+                <td><span className="admin-avatar"><Avatar nickname={u.apelido} avatarId={u.avatarId} size="sm" userId={u.id} avatarCustom={u.avatarCustom} avatarVersion={u.avatarVersion} /> {u.avatarId}</span></td>
                 <td>{formatDate(u.ultimaSessao)}</td>
                 <td>{u.isAdmin ? 'Sim' : '—'}</td>
               </tr>

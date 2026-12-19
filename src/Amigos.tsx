@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Ban, Check, Gamepad2, Search, Swords, UserPlus, Users, X } from 'lucide-react';
+import { Ban, Check, Gamepad2, MessageCircle, Search, Swords, UserPlus, Users, X } from 'lucide-react';
+import Chat from './Chat';
 import type { ArenaUser } from './AuthModal';
 import { Avatar } from './Perfil';
 import { matchStatusLabel, type MatchSummary } from './online';
@@ -24,7 +25,7 @@ export const INVITE_GAMES = [
 const gameName = (id: string) => INVITE_GAMES.find((g) => g.id === id)?.name ?? id;
 
 type Player = {
-  id: string; nickname: string; avatarId: string;
+  id: string; nickname: string; avatarId: string; avatarCustom?: boolean; avatarVersion?: string | null;
   bio: string; online: boolean; lastSeenAt: string | null; relation?: string;
 };
 type Invite = { id: string; gameId: string; expiresAt: string; from?: Player; to?: Player };
@@ -71,6 +72,7 @@ export default function Amigos({ notify, onPlay, onOpenMatch, onCounts }: Props)
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<Player[] | null>(null);
   const [gameByFriend, setGameByFriend] = useState<Record<string, string>>({});
+  const [chatWith, setChatWith] = useState<Player | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -119,7 +121,7 @@ export default function Amigos({ notify, onPlay, onOpenMatch, onCounts }: Props)
   const playerRow = (player: Player, actions: React.ReactNode, showPresence = true) => (
     <div className="amigo-row" key={player.id}>
       <span className="amigo-avatar">
-        <Avatar nickname={player.nickname} avatarId={player.avatarId} size="md" />
+        <Avatar nickname={player.nickname} avatarId={player.avatarId} size="md" userId={player.id} avatarCustom={player.avatarCustom} avatarVersion={player.avatarVersion} />
         {showPresence && <i className={player.online ? 'presence-dot on' : 'presence-dot'} aria-hidden="true" />}
       </span>
       <div className="amigo-id">
@@ -161,7 +163,7 @@ export default function Amigos({ notify, onPlay, onOpenMatch, onCounts }: Props)
           {data.activeMatches.map((match) => (
             <div className="amigo-row" key={match.id}>
               <span className="amigo-avatar">
-                <Avatar nickname={match.opponent.nickname} avatarId={match.opponent.avatarId} size="md" />
+                <Avatar nickname={match.opponent.nickname} avatarId={match.opponent.avatarId} size="md" userId={match.opponent.id} avatarCustom={match.opponent.avatarCustom} avatarVersion={match.opponent.avatarVersion} />
                 <i className={match.opponent.online ? 'presence-dot on' : 'presence-dot'} aria-hidden="true" />
               </span>
               <div className="amigo-id">
@@ -187,7 +189,7 @@ export default function Amigos({ notify, onPlay, onOpenMatch, onCounts }: Props)
           <h3><Gamepad2 size={20} /> Convites pra jogar</h3>
           {data.invites.map((invite) => invite.from && (
             <div className="amigo-row" key={invite.id}>
-              <Avatar nickname={invite.from.nickname} avatarId={invite.from.avatarId} size="md" />
+              <Avatar nickname={invite.from.nickname} avatarId={invite.from.avatarId} size="md" userId={invite.from.id} avatarCustom={invite.from.avatarCustom} avatarVersion={invite.from.avatarVersion} />
               <div className="amigo-id">
                 <b>{invite.from.nickname}</b>
                 <small>chamou você pra <b>{gameName(invite.gameId)}</b></small>
@@ -231,6 +233,9 @@ export default function Amigos({ notify, onPlay, onOpenMatch, onCounts }: Props)
           <p>Nenhum amigo ainda.</p>
         )}
         {data.friends.map((player) => playerRow(player, <>
+          <button className="secondary" onClick={() => setChatWith(chatWith?.id === player.id ? null : player)}>
+            <MessageCircle size={16} /> Chat
+          </button>
           <select
             aria-label={`Jogo para convidar ${player.nickname}`}
             value={gameByFriend[player.id] ?? 'galaga'}
@@ -260,6 +265,13 @@ export default function Amigos({ notify, onPlay, onOpenMatch, onCounts }: Props)
             `${i.to?.nickname} (${gameName(i.gameId)})`).join(', ')}</p>
         )}
       </section>
+
+      {chatWith && (
+        <section className="perfil-block">
+          <Chat endpoint={`/api/chat/amigo/${chatWith.id}`}
+            title={`Chat com ${chatWith.nickname}`} notify={notify} />
+        </section>
+      )}
 
       <section className="perfil-block">
         <h3><Search size={20} /> Buscar jogador</h3>

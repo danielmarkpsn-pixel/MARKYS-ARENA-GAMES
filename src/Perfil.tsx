@@ -1,8 +1,8 @@
-import { useState } from 'react';
-import { Check, LogOut, Swords } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { Camera, Check, LogOut, Swords, Trash2 } from 'lucide-react';
 import type { ArenaUser } from './AuthModal';
 
-// Avatares grátis pra todo mundo, sem moldura e sem compra. A lista
+// Avatares grátis pra todo mundo, na moldura dourada da casa, sem compra. A lista
 // espelha a validação do servidor (worker/auth.js FREE_AVATARS) — id
 // fora dela é recusado lá. Arte em public/avatares/<id>.webp.
 export const AVATARS = [
@@ -41,18 +41,44 @@ export const normalizeAvatarId = (avatarId: string | null | undefined): string =
       ? (avatarId as string)
       : 'leao';
 
-export function Avatar({ nickname, avatarId, size = 'md' }: {
+// Avatar sempre inteiro (object-fit: contain, quadrado) dentro da
+// moldura dourada da casa — a moldura é só a borda, nunca corta a imagem.
+export function Avatar({ nickname, avatarId, size = 'md', userId, avatarCustom, avatarVersion }: {
   nickname: string; avatarId: string; size?: 'sm' | 'md' | 'lg';
+  userId?: string; avatarCustom?: boolean; avatarVersion?: string | null;
 }) {
   const id = normalizeAvatarId(avatarId);
-  const [failedId, setFailedId] = useState<string | null>(null);
+  const src = avatarCustom && userId
+    ? `/api/avatar/${encodeURIComponent(userId)}?v=${encodeURIComponent(avatarVersion ?? '')}`
+    : `/avatares/${id}.webp`;
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
   return (
     <span className={`avatar-box avatar-${size}`} aria-hidden="true">
-      {failedId === id
+      {failedSrc === src
         ? <span className="avatar-initial-fill">{nickname.trim().charAt(0).toUpperCase()}</span>
-        : <img src={`/avatares/${id}.webp`} alt="" loading="lazy" onError={() => setFailedId(id)} />}
+        : <img src={src} alt="" loading="lazy" onError={() => setFailedSrc(src)} />}
     </span>
   );
+}
+
+// Redimensiona no aparelho pra 256px (quadrado, imagem inteira dentro,
+// sem cortar) e devolve data URL leve pro servidor validar e guardar.
+async function resizeAvatarImage(file: File): Promise<string> {
+  const bitmap = await createImageBitmap(file);
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size; canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('sem canvas');
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, size, size);
+  const scale = Math.min(size / bitmap.width, size / bitmap.height);
+  const w = Math.round(bitmap.width * scale);
+  const h = Math.round(bitmap.height * scale);
+  ctx.drawImage(bitmap, Math.round((size - w) / 2), Math.round((size - h) / 2), w, h);
+  bitmap.close();
+  const webp = canvas.toDataURL('image/webp', 0.85);
+  return webp.startsWith('data:image/webp') ? webp : canvas.toDataURL('image/jpeg', 0.85);
 }
 
 function AvatarOption({ id, name, selected, disabled, onPick }: {
@@ -93,6 +119,7 @@ export default function Perfil({ user, onUserChange, onLogout, notify }: Props) 
   const [bio, setBio] = useState(user.bio ?? '');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
 
   const save = async (patch: Record<string, unknown>, success: string) => {
     setBusy(true);
@@ -128,7 +155,8 @@ export default function Perfil({ user, onUserChange, onLogout, notify }: Props) 
   return (
     <div className="perfil">
       <section className="perfil-head">
-        <Avatar nickname={user.nickname} avatarId={user.avatarId} size="lg" />
+        <Avatar nickname={user.nickname} avatarId={user.avatarId} size="lg"
+          userId={user.id} avatarCustom={user.avatarCustom} avatarVersion={user.avatarVersion} />
         <div className="perfil-id">
           <h3>{user.nickname}</h3>
           <p className="perfil-title"><Swords size={15} /> Lutador</p>
@@ -141,7 +169,39 @@ export default function Perfil({ user, onUserChange, onLogout, notify }: Props) 
 
       <section className="perfil-block">
         <h3>Seu avatar</h3>
-        <p>Toque num avatar pra usar. Todos grátis, sem moldura.</p>
+        <p>Suba sua própria imagem ou toque num avatar da lista. Todos grátis, na moldura dourada da Arena.</p>
+        <div className="avatar-upload">
+          <input
+            ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp"
+            aria-label="Subir sua imagem de avatar" hidden
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = '';
+              if (!file) return;
+              if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+                setError('Use uma imagem JPG, PNG ou WebP.');
+                return;
+              }
+              if (file.size > 8 * 1024 * 1024) {
+                setError('Imagem grande demais (máximo 8 MB).');
+                return;
+              }
+              void resizeAvatarImage(file)
+                .then((image) => save({ avatarImage: image }, 'Sua imagem virou seu avatar!'))
+                .catch(() => setError('Não foi possível ler essa imagem. Tente outra.'));
+            }}
+          />
+          <button type="button" className="primary" disabled={busy}
+            onClick={() => fileRef.current?.click()}>
+            <Camera size={16} /> Subir minha imagem
+          </button>
+          {user.avatarCustom && (
+            <button type="button" className="secondary" disabled={busy}
+              onClick={() => void save({ avatarImage: null }, 'Imagem removida. Voltou pros avatares da lista.')}>
+              <Trash2 size={16} /> Remover minha imagem
+            </button>
+          )}
+        </div>
         {error && <p className="auth-error" role="alert">{error}</p>}
         <div className="avatar-grid">
           {AVATARS.map((avatar) => (
@@ -149,7 +209,7 @@ export default function Perfil({ user, onUserChange, onLogout, notify }: Props) 
               key={avatar.id}
               id={avatar.id}
               name={avatar.name}
-              selected={currentAvatar === avatar.id}
+              selected={!user.avatarCustom && currentAvatar === avatar.id}
               disabled={busy}
               onPick={(id) => { void save({ avatarId: id }, 'Avatar salvo!'); }}
             />
