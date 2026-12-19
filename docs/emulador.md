@@ -1,6 +1,6 @@
-# Emulador Arcade (MAME/FBNeo) no Fliperama
+# Emulador Arcade (MAME/FBNeo) nos Jogos Retrô
 
-O Fliperama ganhou o **Emulador Arcade**: o jogador carrega a **própria ROM**
+Os Jogos Retrô ganharam o **Emulador Arcade**: o jogador carrega a **própria ROM**
 (`.zip`) do aparelho e joga no navegador. Login pra jogar, como os outros
 jogos; navegar no catálogo continua livre.
 
@@ -37,7 +37,7 @@ baixa nada dela; pra ele o emulador segue "traga sua ROM" local.
    `kof98.zip`, `sf2.zip`. Nome renomeado = core não reconhece o jogo.
 5. Jogos **Neo Geo** pedem a BIOS junto: suba também o **`neogeo.zip`**
    (ele fica na biblioteca marcado como BIOS).
-6. Volte à Arena logado como DanMarkys → Fliperama → Emulador Arcade: a
+6. Volte à Arena logado como DanMarkys → Jogos retrô → Emulador Arcade: a
    ROM aparece em "Minha biblioteca privada". Toque em **Jogar**.
 
 Pra tirar uma ROM da biblioteca, apague o arquivo no mesmo bucket pelo
@@ -83,7 +83,7 @@ painel. Jogadores comuns nunca enxergam essa lista.
 - `src/games/emuladorConfig.ts` — validação, cores, ID de save, HTML do iframe.
 - `worker/emulador.js` — API da biblioteca privada (só admin, R2 `ROMS`).
 - `wrangler.jsonc` — binding R2 `ROMS` → `markys-arena-roms` (prod + previews).
-- `src/App.tsx` — card no Fliperama (primeiro da seção), Detalhes, rota
+- `src/App.tsx` — card nos Jogos Retrô (primeiro da seção), Detalhes, rota
   `emulador` atrás de login como os demais jogos.
 - `public/capas/emulador.webp` — capa gerada 640×640.
 - `tests/emulador.test.mjs` — validação, ID, montagem e recusas da config.

@@ -100,6 +100,6 @@ antes do reset.
 - Loja encerrada por ordem de dan (2026-12-18): sem compras, coins,
   molduras, temas ou inventário; rotas `/api/loja*` respondem 410. No
   lugar, **APOIE O PROJETO** com Pix voluntário (ver `docs/perfil.md`)
-  e 24 avatares grátis sem moldura.
+  e 24 avatares grátis na moldura dourada.
 - Migração `0006_salas_ranking_loja.sql` precisa ser aplicada no D1
   remoto antes do deploy deste passo.
