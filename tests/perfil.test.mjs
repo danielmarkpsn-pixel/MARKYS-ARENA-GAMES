@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { handleAuth, handlePerfil, normalizeBio, FREE_AVATARS, FREE_FRAMES } from '../worker/auth.js';
+import { handleAuth, handlePerfil, normalizeBio, normalizeAvatarId, FREE_AVATARS } from '../worker/auth.js';
 
 function makeEnv() {
   const sqlite = new DatabaseSync(':memory:');
@@ -49,48 +49,76 @@ test('bio: até 80, espaços colapsados, controle removido', () => {
   assert.equal(normalizeBio(42), null);
 });
 
-test('perfil: equipar avatar/moldura grátis persiste e volta no /me', async () => {
+test('perfil: 24 avatares grátis, escolher persiste e volta no /me', async () => {
+  assert.deepEqual(FREE_AVATARS, [
+    'leao', 'lobo', 'aguia', 'dragao', 'raposa', 'coruja', 'tigre', 'touro',
+    'panda', 'gato', 'cachorro', 'coelho', 'sapo', 'pinguim', 'tubarao', 'polvo',
+    'robo', 'alien', 'dinossauro', 'unicornio', 'pirata', 'ninja', 'astronauta', 'cavaleiro',
+  ]);
   const env = makeEnv();
   const cookie = await register(env);
-  const res = await handlePerfil(req('/api/perfil', {
-    method: 'PATCH', cookie, body: { avatarId: 'leao', frameId: 'verde' },
-  }), env);
-  assert.equal(res.status, 200);
-  const { user } = await res.json();
-  assert.equal(user.avatarId, 'leao');
-  assert.equal(user.frameId, 'verde');
-  assert.ok(user.createdAt);
+  // Conta nova já nasce com avatar válido da lista, sem coins/moldura/tema.
+  const me0 = (await (await handleAuth(req('/api/auth/me', { cookie }), env)).json()).user;
+  assert.ok(FREE_AVATARS.includes(me0.avatarId));
+  assert.equal(me0.frameId, undefined);
+  assert.equal(me0.coins, undefined);
+  assert.equal(me0.themeId, undefined);
+  for (const avatarId of FREE_AVATARS) {
+    const res = await handlePerfil(req('/api/perfil', {
+      method: 'PATCH', cookie, body: { avatarId },
+    }), env);
+    assert.equal(res.status, 200, avatarId);
+    assert.equal((await res.json()).user.avatarId, avatarId);
+  }
   const me = await handleAuth(req('/api/auth/me', { cookie }), env);
-  assert.equal((await me.json()).user.avatarId, 'leao');
-  // Sem moldura volta para null; avatar padrão também é equipável.
-  const clear = await handlePerfil(req('/api/perfil', {
-    method: 'PATCH', cookie, body: { avatarId: 'padrao', frameId: null },
-  }), env);
-  assert.equal((await clear.json()).user.frameId, null);
-  assert.equal(FREE_AVATARS.length, 9);
-  assert.deepEqual(FREE_FRAMES, ['azul', 'verde', 'rosa', 'vermelho', 'amarelo', 'roxo', 'branco']);
-  // Id antigo de moldura grátis é aceito e gravado já no id novo.
-  const legacy = await handlePerfil(req('/api/perfil', {
-    method: 'PATCH', cookie, body: { frameId: 'classica' },
-  }), env);
-  assert.equal((await legacy.json()).user.frameId, 'azul');
+  assert.equal((await me.json()).user.avatarId, 'cavaleiro');
 });
 
-test('perfil: id pago/desconhecido é recusado sem mudar nada', async () => {
+test('perfil: avatar fora da lista é recusado sem mudar nada', async () => {
   const env = makeEnv();
   const cookie = await register(env);
   for (const body of [
-    { avatarId: 'dragao-dourado-premium' },
-    { frameId: 'moldura-neon-paga' },
+    { avatarId: 'dragao-real' },
+    { avatarId: 'galaga' },
+    { avatarId: 'padrao' },
+    { avatarId: 'inexistente' },
     { avatarId: 123 },
-    { frameId: 'azul', avatarId: 'inexistente' },
+    { avatarId: null },
   ]) {
     const res = await handlePerfil(req('/api/perfil', { method: 'PATCH', cookie, body }), env);
-    assert.equal(res.status, 400);
+    assert.equal(res.status, 400, JSON.stringify(body));
   }
-  const row = env.sqlite.prepare('SELECT avatar_id, frame_id FROM users').get();
-  assert.equal(row.avatar_id, 'padrao');
-  assert.equal(row.frame_id, null);
+  const row = env.sqlite.prepare('SELECT avatar_id FROM users').get();
+  assert.ok(FREE_AVATARS.includes(row.avatar_id));
+});
+
+test('perfil: conta antiga normaliza avatar e ignora campos da loja', async () => {
+  const env = makeEnv();
+  const cookie = await register(env);
+  // Avatar premium da loja encerrada / padrão antigo: leitura normaliza.
+  assert.equal(normalizeAvatarId('dragao-real'), 'dragao');
+  assert.equal(normalizeAvatarId('galaga'), 'leao');
+  assert.equal(normalizeAvatarId('padrao'), 'leao');
+  assert.equal(normalizeAvatarId(null), 'leao');
+  assert.equal(normalizeAvatarId('ninja'), 'ninja');
+  env.sqlite.prepare("UPDATE users SET avatar_id = 'dragao-real', frame_id = 'ouro'").run();
+  const me = (await (await handleAuth(req('/api/auth/me', { cookie }), env)).json()).user;
+  assert.equal(me.avatarId, 'dragao');
+  assert.equal(me.frameId, undefined);
+  // frameId/themeId/coins de cliente antigo: ignorados, sem erro, sem gravar.
+  const res = await handlePerfil(req('/api/perfil', {
+    method: 'PATCH', cookie, body: { frameId: 'neon', themeId: 'galaxia', coins: 9999 },
+  }), env);
+  assert.equal(res.status, 200);
+  const row = env.sqlite.prepare('SELECT frame_id, coins_balance FROM users').get();
+  assert.equal(row.frame_id, 'ouro'); // intocado no banco, só não aparece mais
+  assert.equal(row.coins_balance, 0);
+  // Ignorado junto de campo válido: o válido salva normalmente.
+  const mixed = await handlePerfil(req('/api/perfil', {
+    method: 'PATCH', cookie, body: { avatarId: 'panda', frameId: 'azul' },
+  }), env);
+  assert.equal(mixed.status, 200);
+  assert.equal((await mixed.json()).user.avatarId, 'panda');
 });
 
 test('perfil: sem sessão 401, outra origem 403, vazio 400', async () => {

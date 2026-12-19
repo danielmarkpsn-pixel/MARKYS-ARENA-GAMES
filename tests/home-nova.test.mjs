@@ -11,10 +11,15 @@ test('home: pergaminho com texto exato do dan, sem hero antigo', () => {
     assert.ok(!app.includes(gone), gone);
 });
 test('home: ícones dourados do menu existem e destaques honestos', () => {
-  for (const n of ['inicio','classicos','fliperama','retro','online','amigos','ranking','loja','inventario','perfil','painel']) {
+  // Loja/inventário fora do menu; Apoie o projeto no lugar (ícone reusado).
+  for (const n of ['inicio','classicos','fliperama','retro','online','amigos','ranking','loja','perfil','painel']) {
     assert.ok(existsSync(new URL('../public/icones/'+n+'.webp', import.meta.url)), n);
     assert.ok(app.includes('/icones/'+n+'.webp'), n);
   }
+  assert.ok(app.includes("label:'Apoie o projeto'"));
+  assert.ok(app.includes('APOIE O PROJETO'));
+  for (const gone of ['Markys Store','MARKYS STORE','Inventário','inventario','MARKYS COINS'])
+    assert.ok(!app.includes(gone), gone);
   assert.ok(app.includes('3 mais jogados') && app.includes('/api/destaques'));
   assert.ok(css.includes('.home-content') && css.includes('overflow: hidden'));
 });

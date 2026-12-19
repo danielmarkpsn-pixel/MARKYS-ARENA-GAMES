@@ -64,7 +64,10 @@ test('cadastro, sessão, /me, logout', async () => {
   assert.match(setCookie, /SameSite=Lax/);
   const { user } = await register.json();
   assert.equal(user.nickname, 'Gladiador');
-  assert.equal(user.coins, 0);
+  assert.ok(user.avatarId);
+  assert.equal(user.coins, undefined); // loja encerrada: sem saldo
+  assert.equal(user.frameId, undefined);
+  assert.equal(user.themeId, undefined);
   assert.equal(user.password_hash, undefined);
 
   // No banco só o hash do token, nunca o token puro.
@@ -183,7 +186,7 @@ test('painel admin: 401 sem sessão, 403 sem admin, admin ok sem vazar hash', as
   }
 
   // Promoção só direto no banco (como em produção).
-  env.sqlite.prepare('UPDATE users SET is_admin = 1, coins_balance = 150 WHERE email = ?')
+  env.sqlite.prepare('UPDATE users SET is_admin = 1 WHERE email = ?')
     .run('dan@exemplo.com');
   const me = await handleAuth(req('/api/auth/me', { cookie: cookieOf(dan) }), env);
   assert.equal((await me.json()).user.isAdmin, true);
@@ -196,7 +199,7 @@ test('painel admin: 401 sem sessão, 403 sem admin, admin ok sem vazar hash', as
   assert.equal(resumo.cadastros7Dias, 2);
   assert.equal(resumo.cadastros30Dias, 2);
   assert.equal(resumo.sessoesAtivas, 2);
-  assert.equal(resumo.coinsEmCirculacao, 150);
+  assert.equal(resumo.coinsEmCirculacao, undefined);
 
   const listaRes = await handleAdmin(req('/api/admin/usuarios', { cookie: cookieOf(dan) }), env);
   assert.equal(listaRes.status, 200);
@@ -210,7 +213,9 @@ test('painel admin: 401 sem sessão, 403 sem admin, admin ok sem vazar hash', as
   const danRow = lista.usuarios.find((u) => u.email === 'dan@exemplo.com');
   assert.equal(danRow.apelido, 'DanAdmin');
   assert.equal(danRow.isAdmin, true);
-  assert.equal(danRow.coins, 150);
+  assert.equal(danRow.coins, undefined);
+  assert.equal(danRow.frameId, undefined);
+  assert.ok(danRow.avatarId);
   assert.ok(danRow.criadoEm);
   assert.ok(danRow.ultimaSessao);
 });
