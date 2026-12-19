@@ -1,4 +1,5 @@
-// Salas públicas (sem amizade), ranking por resultados e loja/inventário.
+// Salas públicas (sem amizade), ranking por resultados, loja encerrada
+// (410) e tela APOIE O PROJETO no lugar.
 // Migrations reais 0001–0006 + SQLite em memória (D1).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -6,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { handleAuth } from '../worker/auth.js';
 import { handleOnline } from '../worker/online.js';
-import { handleLoja, handleRanking } from '../worker/loja.js';
+import { handleRanking } from '../worker/ranking.js';
 
 function makeEnv() {
   const sqlite = new DatabaseSync(':memory:');
@@ -48,8 +49,6 @@ async function register(env, nickname, email) {
 }
 const online = (env, who, path, body) =>
   handleOnline(req(path, { method: body === undefined ? 'GET' : 'POST', cookie: who?.cookie, body }), env);
-const loja = (env, who, path, body) =>
-  handleLoja(req(path, { method: body === undefined ? 'GET' : 'POST', cookie: who?.cookie, body }), env);
 
 test('sala pública: cria, lista, não-amigo entra e joga; dono fecha', async () => {
   const env = makeEnv();
@@ -114,46 +113,54 @@ test('ranking: resultado registrado, revanche não apaga, filtro por jogo e posi
   assert.equal(outro.me, null);
 });
 
-test('loja: compra com coins debita uma vez, inventário equipa, sem saldo recusa', async () => {
+test('loja encerrada: /api/loja e /api/inventario respondem 410, resto intacto', async () => {
   const env = makeEnv();
-  const a = await register(env, 'Comprador', 'a@exemplo.com');
-  env.sqlite.prepare('UPDATE users SET coins_balance = 2000 WHERE id = ?').run(a.user.id);
-  const catalog = await (await loja(env, a, '/api/loja')).json();
-  assert.ok(catalog.items.some((i) => i.type === 'coins'));
-  assert.equal(catalog.coins, 2000);
-  const buy = await loja(env, a, '/api/loja/comprar', { itemId: 'frame-ouro' });
-  assert.equal(buy.status, 200);
-  assert.equal((await buy.json()).coins, 400); // ouro épico: 1600
-  // Duplicada: 409 e saldo intacto.
-  assert.equal((await loja(env, a, '/api/loja/comprar', { itemId: 'frame-ouro' })).status, 409);
-  // Sem saldo pro épico diamante (2000): 402.
-  assert.equal((await loja(env, a, '/api/loja/comprar', { itemId: 'frame-diamante' })).status, 402);
-  // Pacote de coins: honesto, sem fingir compra.
-  assert.equal((await loja(env, a, '/api/loja/comprar', { itemId: 'coins-500' })).status, 501);
-  // Equipar comprado; equipar não comprado recusa.
-  const equip = await loja(env, a, '/api/loja/equipar', { itemId: 'frame-ouro' });
-  assert.equal((await equip.json()).equipped.frameId, 'ouro');
-  assert.equal((await loja(env, a, '/api/loja/equipar', { itemId: 'tema-neon' })).status, 403);
-  // Tema comprado equipa e volta no /me.
-  env.sqlite.prepare('UPDATE users SET coins_balance = 2000 WHERE id = ?').run(a.user.id);
-  await loja(env, a, '/api/loja/comprar', { itemId: 'tema-neon' });
-  const themed = await loja(env, a, '/api/loja/equipar', { itemId: 'tema-neon' });
-  assert.equal((await themed.json()).equipped.themeId, 'neon');
-  const me = await (await handleAuth(req('/api/auth/me', { cookie: a.cookie }), env)).json();
-  assert.equal(me.user.themeId, 'neon');
-  assert.equal(me.user.frameId, 'ouro');
+  const a = await register(env, 'Jogador', 'a@exemplo.com');
+  const worker = (await import('../worker/index.js')).default;
+  for (const [path, method] of [
+    ['/api/loja', 'GET'], ['/api/loja/comprar', 'POST'],
+    ['/api/loja/equipar', 'POST'], ['/api/inventario', 'GET'],
+  ]) {
+    const res = await worker.fetch(req(path, {
+      method, cookie: a.cookie, body: method === 'POST' ? { itemId: 'frame-ouro' } : undefined,
+    }), env);
+    assert.equal(res.status, 410, path);
+    assert.ok((await res.json()).error);
+  }
+  // Login/perfil/ranking/salas seguem de pé depois do 410.
+  const me = await worker.fetch(req('/api/auth/me', { cookie: a.cookie }), env);
+  assert.equal(me.status, 200);
+  assert.equal((await me.json()).user.nickname, 'Jogador');
+  const ranking = await worker.fetch(req('/api/ranking', { cookie: a.cookie }), env);
+  assert.equal(ranking.status, 200);
+  const salas = await worker.fetch(req('/api/online/salas', { cookie: a.cookie }), env);
+  assert.equal(salas.status, 200);
 });
 
-test('loja: classes especial/raro/épico em tudo, preço coerente com a classe', async () => {
-  const { CATALOG, RARITY_ORDER } = await import('../worker/catalogo.js');
-  assert.deepEqual(Object.keys(RARITY_ORDER), ['especial', 'raro', 'epico']);
-  for (const type of ['avatar', 'moldura', 'tema', 'coins']) {
-    const items = CATALOG.filter((i) => i.type === type);
-    assert.deepEqual([...new Set(items.map((i) => i.rarity))].sort(),
-      ['epico', 'especial', 'raro'], type + ' tem as 3 classes');
-    const price = (i) => i.priceCoins ?? i.priceBrl;
-    const byClass = (r) => items.filter((i) => i.rarity === r).map(price);
-    assert.ok(Math.max(...byClass('especial')) < Math.min(...byClass('raro')), type + ': especial mais barato');
-    assert.ok(Math.max(...byClass('raro')) < Math.min(...byClass('epico')), type + ': épico mais caro');
-  }
+test('apoie: tela com Pix de telefone, copiar chave, sem loja no menu', () => {
+  const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
+  const apoie = readFileSync(new URL('../src/Apoie.tsx', import.meta.url), 'utf8');
+  assert.ok(app.includes("label:'Apoie o projeto'") && app.includes('APOIE O PROJETO'));
+  for (const gone of ['Markys Store', 'Inventário', "from './Loja'"])
+    assert.ok(!app.includes(gone), gone);
+  assert.ok(apoie.includes("'92984749921'"));
+  assert.ok(apoie.includes('Copiar chave Pix') && apoie.includes('Chave copiada'));
+  assert.ok(apoie.includes('clipboard'));
+  // Sem valor fixo e sem QR inventado.
+  assert.ok(!/R\$\s*\d/.test(apoie));
+  assert.ok(!/qrcode|qr-code|qr code/i.test(apoie));
+});
+
+test('avatares: lista de 24 ids espelhada na tela, arte em /avatares/<id>.webp', () => {
+  const perfil = readFileSync(new URL('../src/Perfil.tsx', import.meta.url), 'utf8');
+  const ids = [
+    'leao', 'lobo', 'aguia', 'dragao', 'raposa', 'coruja', 'tigre', 'touro',
+    'panda', 'gato', 'cachorro', 'coelho', 'sapo', 'pinguim', 'tubarao', 'polvo',
+    'robo', 'alien', 'dinossauro', 'unicornio', 'pirata', 'ninja', 'astronauta', 'cavaleiro',
+  ];
+  for (const id of ids) assert.ok(perfil.includes(`id: '${id}'`), id);
+  assert.ok(perfil.includes('/avatares/${id}.webp'));
+  assert.ok(perfil.includes('avatar-grid'));
+  // Sem moldura na tela do perfil.
+  assert.ok(!perfil.includes('frameId') && !perfil.includes('FRAMES'));
 });

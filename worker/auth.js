@@ -1,5 +1,5 @@
 // MARKYS ARENA GAMES — autenticação (passo 1)
-// E-mail/senha + Google OAuth sobre D1. Sem dependências: só WebCrypto,
+// E-mail/senha sobre D1. Sem dependências: só WebCrypto,
 // disponível no Cloudflare Workers e no Node >= 20 (testes).
 //
 // Segurança:
@@ -8,8 +8,6 @@
 // - mensagens genéricas (anti-enumeração) e verificação dummy p/ timing;
 // - rate limit por IP e por e-mail na tabela auth_attempts;
 // - mutações exigem mesma origem (Origin/Sec-Fetch-Site) — CSRF;
-// - Google: authorization code + PKCE (S256) + state + nonce, id_token
-//   validado contra o JWKS do Google (assinatura, iss, aud, exp, nonce).
 
 export const SESSION_COOKIE = 'arena_session';
 const SESSION_DAYS = 30;
@@ -19,7 +17,6 @@ const RATE_LIMIT_IP = 20;
 const RATE_LIMIT_EMAIL = 8;
 
 const enc = new TextEncoder();
-const dec = new TextDecoder();
 
 function b64url(bytes) {
   let bin = '';
@@ -93,15 +90,19 @@ export function nicknameKey(nickname) {
 }
 
 // ---------- perfil ----------
-// Itens grátis que todo jogador possui. Id fora da lista (futuro item
-// pago da loja) é recusado: equipar só o que a conta realmente tem.
-export const FREE_AVATARS = ['padrao', 'leao', 'lobo', 'aguia', 'dragao', 'raposa', 'coruja', 'tigre', 'touro'];
-// Molduras comuns (grátis): somente cores, formato quadrado.
-export const FREE_FRAMES = ['azul', 'verde', 'rosa', 'vermelho', 'amarelo', 'roxo', 'branco'];
-// Ids antigos das molduras grátis (antes da correção: grátis é infantil
-// e colorido, dourado é premium). Aceitos e gravados já no id novo.
-const LEGACY_FRAMES = { classica: 'azul', dupla: 'verde', prata: 'rosa' };
-export const normalizeFrameId = (frameId) => (frameId ? (LEGACY_FRAMES[frameId] ?? frameId) : null);
+// 24 avatares grátis pra todo mundo, sem moldura e sem compra (loja
+// encerrada por ordem de dan; no lugar, APOIE O PROJETO via Pix).
+// Id fora da lista é recusado ao salvar; conta antiga com avatar fora
+// da lista (premium da loja, 'padrao') normaliza pra um válido na
+// leitura, sem migração e sem quebrar a conta.
+export const FREE_AVATARS = [
+  'leao', 'lobo', 'aguia', 'dragao', 'raposa', 'coruja', 'tigre', 'touro',
+  'panda', 'gato', 'cachorro', 'coelho', 'sapo', 'pinguim', 'tubarao', 'polvo',
+  'robo', 'alien', 'dinossauro', 'unicornio', 'pirata', 'ninja', 'astronauta', 'cavaleiro',
+];
+export const normalizeAvatarId = (avatarId) =>
+  avatarId === 'dragao-real' ? 'dragao'
+    : FREE_AVATARS.includes(avatarId) ? avatarId : 'leao';
 export function normalizeBio(value) {
   if (typeof value !== 'string') return null;
   const bio = value.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().replace(/\s+/g, ' ');
@@ -125,12 +126,9 @@ function publicUser(row) {
     id: row.id,
     email: row.email,
     nickname: row.nickname,
-    avatarId: row.avatar_id,
-    frameId: normalizeFrameId(row.frame_id),
+    avatarId: normalizeAvatarId(row.avatar_id),
     bio: row.bio ?? '',
     createdAt: row.created_at ?? null,
-    coins: row.coins_balance,
-    themeId: row.theme_id ?? null,
     isAdmin: row.is_admin === 1,
   };
 }
@@ -216,24 +214,13 @@ export async function userFromSession(db, request) {
   return row || null;
 }
 
-async function uniqueNickname(db, base) {
-  const clean = normalizeNickname(base) || 'Jogador';
-  let candidate = clean;
-  for (let i = 0; i < 20; i++) {
-    const taken = await db.prepare('SELECT id FROM users WHERE nickname_key = ?')
-      .bind(nicknameKey(candidate)).first();
-    if (!taken) return candidate;
-    candidate = `${clean.slice(0, 15)} ${Math.floor(100 + Math.random() * 900)}`;
-  }
-  return `${clean.slice(0, 12)} ${randomToken(4)}`;
-}
 
 async function insertUser(db, { email, passwordHash, nickname }) {
   const now = new Date().toISOString();
   const user = {
     id: crypto.randomUUID(), email, password_hash: passwordHash,
     nickname, nickname_key: nicknameKey(nickname),
-    avatar_id: 'padrao', frame_id: null, bio: null, coins_balance: 0, is_admin: 0,
+    avatar_id: 'leao', frame_id: null, bio: null, coins_balance: 0, is_admin: 0,
     created_at: now,
   };
   await db.prepare(
@@ -242,134 +229,6 @@ async function insertUser(db, { email, passwordHash, nickname }) {
   ).bind(user.id, user.email, user.password_hash, user.nickname, user.nickname_key,
     user.avatar_id, user.frame_id, user.coins_balance, now, now).run();
   return user;
-}
-
-// ---------- Google OAuth ----------
-function googleConfigured(env) {
-  return Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
-}
-function safeRedirect(value) {
-  if (typeof value !== 'string') return '/';
-  return value.startsWith('/') && !value.startsWith('//') ? value.slice(0, 200) : '/';
-}
-
-async function googleStart(request, env) {
-  if (!googleConfigured(env)) {
-    return json(503, { error: 'Login com Google em configuração.' });
-  }
-  const url = new URL(request.url);
-  const state = randomToken(32);
-  const nonce = randomToken(32);
-  const verifier = randomToken(48);
-  const challenge = b64url(new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(verifier))));
-  const now = new Date();
-  await env.DB.prepare(
-    'INSERT INTO oauth_states (state_hash, code_verifier, nonce, redirect_to, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)',
-  ).bind(await sha256Hex(state), verifier, nonce, safeRedirect(url.searchParams.get('next')),
-    now.toISOString(), new Date(now.getTime() + 10 * 60 * 1000).toISOString()).run();
-  await env.DB.prepare('DELETE FROM oauth_states WHERE expires_at < ?').bind(now.toISOString()).run();
-
-  const authUrl = new URL('https://accounts.google.com/o/oauth2/v2/auth');
-  authUrl.searchParams.set('client_id', env.GOOGLE_CLIENT_ID);
-  authUrl.searchParams.set('redirect_uri', `${url.origin}/api/auth/google/callback`);
-  authUrl.searchParams.set('response_type', 'code');
-  authUrl.searchParams.set('scope', 'openid email profile');
-  authUrl.searchParams.set('state', state);
-  authUrl.searchParams.set('nonce', nonce);
-  authUrl.searchParams.set('code_challenge', challenge);
-  authUrl.searchParams.set('code_challenge_method', 'S256');
-  authUrl.searchParams.set('prompt', 'select_account');
-  return Response.redirect(authUrl.toString(), 302);
-}
-
-async function verifyGoogleIdToken(idToken, env, expectedNonce) {
-  const [headB64, payloadB64, signatureB64] = idToken.split('.');
-  if (!headB64 || !payloadB64 || !signatureB64) throw new Error('id_token inválido');
-  const header = JSON.parse(dec.decode(b64urlDecode(headB64)));
-  const payload = JSON.parse(dec.decode(b64urlDecode(payloadB64)));
-  if (header.alg !== 'RS256' || !header.kid) throw new Error('id_token alg');
-  const jwksResponse = await fetch('https://www.googleapis.com/oauth2/v3/certs');
-  if (!jwksResponse.ok) throw new Error('jwks');
-  const { keys } = await jwksResponse.json();
-  const jwk = keys.find((k) => k.kid === header.kid);
-  if (!jwk) throw new Error('kid desconhecido');
-  const key = await crypto.subtle.importKey('jwk', jwk,
-    { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
-  const valid = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key,
-    b64urlDecode(signatureB64), enc.encode(`${headB64}.${payloadB64}`));
-  if (!valid) throw new Error('assinatura');
-  const nowSeconds = Math.floor(Date.now() / 1000);
-  if (!['https://accounts.google.com', 'accounts.google.com'].includes(payload.iss)) throw new Error('iss');
-  if (payload.aud !== env.GOOGLE_CLIENT_ID) throw new Error('aud');
-  if (!payload.exp || payload.exp < nowSeconds) throw new Error('exp');
-  if (payload.nonce !== expectedNonce) throw new Error('nonce');
-  if (!payload.sub || !payload.email || payload.email_verified !== true) throw new Error('email não verificado');
-  return payload;
-}
-
-async function googleCallback(request, env) {
-  const url = new URL(request.url);
-  const fail = () => Response.redirect(`${url.origin}/?auth=erro`, 302);
-  if (!googleConfigured(env)) return fail();
-  const code = url.searchParams.get('code');
-  const state = url.searchParams.get('state');
-  if (!code || !state) return fail();
-  const stateHash = await sha256Hex(state);
-  const stored = await env.DB.prepare(
-    'SELECT * FROM oauth_states WHERE state_hash = ? AND expires_at > ?',
-  ).bind(stateHash, new Date().toISOString()).first();
-  if (!stored) return fail();
-  await env.DB.prepare('DELETE FROM oauth_states WHERE state_hash = ?').bind(stateHash).run();
-
-  const tokenResponse = await fetch('https://oauth2.googleapis.com/token', {
-    method: 'POST',
-    headers: { 'content-type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({
-      code,
-      client_id: env.GOOGLE_CLIENT_ID,
-      client_secret: env.GOOGLE_CLIENT_SECRET,
-      redirect_uri: `${url.origin}/api/auth/google/callback`,
-      grant_type: 'authorization_code',
-      code_verifier: stored.code_verifier,
-    }),
-  });
-  if (!tokenResponse.ok) return fail();
-  const tokens = await tokenResponse.json();
-  if (!tokens.id_token) return fail();
-
-  let profile;
-  try {
-    profile = await verifyGoogleIdToken(tokens.id_token, env, stored.nonce);
-  } catch {
-    return fail();
-  }
-  const email = normalizeEmail(profile.email);
-  if (!email) return fail();
-
-  // 1) já vinculado; 2) mesmo e-mail verificado vincula sem duplicar; 3) cria.
-  let user = await env.DB.prepare(
-    `SELECT u.* FROM oauth_accounts o JOIN users u ON u.id = o.user_id
-     WHERE o.provider = 'google' AND o.provider_user_id = ?`,
-  ).bind(profile.sub).first();
-  if (!user) {
-    user = await env.DB.prepare('SELECT * FROM users WHERE email = ? COLLATE NOCASE').bind(email).first();
-    if (!user) {
-      const nickname = await uniqueNickname(env.DB, profile.name || email.split('@')[0]);
-      user = await insertUser(env.DB, { email, passwordHash: null, nickname });
-    }
-    await env.DB.prepare(
-      'INSERT OR IGNORE INTO oauth_accounts (provider, provider_user_id, user_id, email, created_at) VALUES (?, ?, ?, ?, ?)',
-    ).bind('google', profile.sub, user.id, email, new Date().toISOString()).run();
-  }
-  const token = await createSession(env.DB, user.id, request);
-  return new Response(null, {
-    status: 302,
-    headers: {
-      location: `${url.origin}${safeRedirect(stored.redirect_to)}`,
-      'set-cookie': sessionCookie(token, SESSION_DAYS * 24 * 60 * 60),
-      'cache-control': 'no-store',
-    },
-  });
 }
 
 // ---------- painel admin ----------
@@ -396,8 +255,7 @@ async function adminResumo(env) {
        COUNT(*) AS total,
        COALESCE(SUM(created_at >= ?), 0) AS hoje,
        COALESCE(SUM(created_at >= ?), 0) AS ultimos7,
-       COALESCE(SUM(created_at >= ?), 0) AS ultimos30,
-       COALESCE(SUM(coins_balance), 0) AS coins
+       COALESCE(SUM(created_at >= ?), 0) AS ultimos30
      FROM users`,
   ).bind(
     startOfTodayManaus(now).toISOString(),
@@ -414,7 +272,6 @@ async function adminResumo(env) {
       cadastros7Dias: row?.ultimos7 ?? 0,
       cadastros30Dias: row?.ultimos30 ?? 0,
       sessoesAtivas: sessions?.total ?? 0,
-      coinsEmCirculacao: row?.coins ?? 0,
     },
   });
 }
@@ -437,8 +294,8 @@ async function adminUsuarios(request, env) {
   const totalRow = await env.DB.prepare(`SELECT COUNT(*) AS total FROM users ${where}`)
     .bind(...params).first();
   const { results } = await env.DB.prepare(
-    `SELECT u.id, u.nickname, u.email, u.created_at, u.coins_balance,
-            u.avatar_id, u.frame_id, u.is_admin,
+    `SELECT u.id, u.nickname, u.email, u.created_at,
+            u.avatar_id, u.is_admin,
             (SELECT MAX(s.created_at) FROM sessions s WHERE s.user_id = u.id) AS ultima_sessao
      FROM users u ${where}
      ORDER BY u.created_at DESC
@@ -450,9 +307,7 @@ async function adminUsuarios(request, env) {
       apelido: row.nickname,
       email: row.email,
       criadoEm: row.created_at,
-      coins: row.coins_balance,
-      avatarId: row.avatar_id,
-      frameId: normalizeFrameId(row.frame_id),
+      avatarId: normalizeAvatarId(row.avatar_id),
       isAdmin: row.is_admin === 1,
       ultimaSessao: row.ultima_sessao ?? null,
     })),
@@ -473,9 +328,11 @@ export async function handleAdmin(request, env) {
   return json(404, { error: 'Não encontrado.' });
 }
 
-// ---------- perfil (avatar, moldura, apelido, bio) ----------
+// ---------- perfil (avatar, apelido, bio) ----------
 // PATCH/POST /api/perfil, autenticado, mesma origem. Atualização parcial:
-// só os campos enviados mudam. Avatar/moldura só da lista grátis.
+// só os campos enviados mudam. Avatar só dos 24 grátis. Campos da loja
+// encerrada (frameId/themeId/coins) são ignorados, sem erro e sem gravar:
+// cliente antigo não quebra e a conta existente fica como está.
 export async function handlePerfil(request, env) {
   if (!env.DB) return json(503, { error: 'Login em configuração.' });
   if (new URL(request.url).pathname !== '/api/perfil') return json(404, { error: 'Não encontrado.' });
@@ -492,13 +349,6 @@ export async function handlePerfil(request, env) {
     if (!FREE_AVATARS.includes(body.avatarId)) return json(400, { error: 'Avatar indisponível.' });
     sets.push('avatar_id = ?'); params.push(body.avatarId);
   }
-  if ('frameId' in body) {
-    const frameId = normalizeFrameId(body.frameId);
-    if (frameId !== null && !FREE_FRAMES.includes(frameId)) {
-      return json(400, { error: 'Moldura indisponível.' });
-    }
-    sets.push('frame_id = ?'); params.push(frameId);
-  }
   if ('nickname' in body) {
     const nickname = normalizeNickname(body.nickname);
     if (!nickname) return json(400, { error: 'Apelido inválido: de 3 a 20 caracteres, letras e números.' });
@@ -512,7 +362,13 @@ export async function handlePerfil(request, env) {
     if (bio === null) return json(400, { error: 'Bio de até 80 caracteres.' });
     sets.push('bio = ?'); params.push(bio || null);
   }
-  if (sets.length === 0) return json(400, { error: 'Nada para salvar.' });
+  if (sets.length === 0) {
+    // Só campos ignorados da loja encerrada: sucesso sem mudar nada.
+    if ('frameId' in body || 'themeId' in body || 'coins' in body) {
+      return json(200, { user: publicUser(user) });
+    }
+    return json(400, { error: 'Nada para salvar.' });
+  }
 
   sets.push('updated_at = ?'); params.push(new Date().toISOString(), user.id);
   try {
@@ -533,15 +389,9 @@ export async function handleAuth(request, env) {
 
   if (path === '/api/auth/me' && request.method === 'GET') {
     const user = await userFromSession(env.DB, request);
-    return json(200, { user: publicUser(user), googleConfigured: googleConfigured(env) });
+    return json(200, { user: publicUser(user) });
   }
 
-  if (path === '/api/auth/google/start' && request.method === 'GET') {
-    return googleStart(request, env);
-  }
-  if (path === '/api/auth/google/callback' && request.method === 'GET') {
-    return googleCallback(request, env);
-  }
 
   if (request.method !== 'POST') return json(404, { error: 'Não encontrado.' });
   if (!sameOrigin(request)) return json(403, { error: 'Origem não permitida.' });

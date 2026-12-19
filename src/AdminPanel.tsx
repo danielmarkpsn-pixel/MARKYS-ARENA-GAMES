@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Coins, Search, ShieldCheck, Users } from 'lucide-react';
+import { Search, ShieldCheck, Users } from 'lucide-react';
 import { Avatar } from './Perfil';
 
 type Resumo = {
@@ -8,7 +8,6 @@ type Resumo = {
   cadastros7Dias: number;
   cadastros30Dias: number;
   sessoesAtivas: number;
-  coinsEmCirculacao: number;
 };
 
 type AdminUsuario = {
@@ -16,9 +15,7 @@ type AdminUsuario = {
   apelido: string;
   email: string;
   criadoEm: string;
-  coins: number;
   avatarId: string;
-  frameId: string | null;
   isAdmin: boolean;
   ultimaSessao: string | null;
 };
@@ -86,7 +83,6 @@ export default function AdminPanel() {
     { label: 'Últimos 7 dias', value: resumo.cadastros7Dias },
     { label: 'Últimos 30 dias', value: resumo.cadastros30Dias },
     { label: 'Sessões ativas', value: resumo.sessoesAtivas },
-    { label: 'Coins em circulação', value: resumo.coinsEmCirculacao },
   ] : [];
 
   return (
@@ -124,7 +120,7 @@ export default function AdminPanel() {
           <thead>
             <tr>
               <th>Apelido</th><th>E-mail</th><th>Cadastro</th>
-              <th>Coins</th><th>Avatar / moldura</th><th>Última sessão</th><th>Admin</th>
+              <th>Avatar</th><th>Última sessão</th><th>Admin</th>
             </tr>
           </thead>
           <tbody>
@@ -133,8 +129,7 @@ export default function AdminPanel() {
                 <td><b>{u.apelido}</b></td>
                 <td>{u.email}</td>
                 <td>{formatDate(u.criadoEm)}</td>
-                <td><Coins size={14} /> {u.coins.toLocaleString('pt-BR')}</td>
-                <td><span className="admin-avatar"><Avatar nickname={u.apelido} avatarId={u.avatarId} frameId={u.frameId} size="sm" /> {u.avatarId}{u.frameId ? ` · ${u.frameId}` : ''}</span></td>
+                <td><span className="admin-avatar"><Avatar nickname={u.apelido} avatarId={u.avatarId} size="sm" /> {u.avatarId}</span></td>
                 <td>{formatDate(u.ultimaSessao)}</td>
                 <td>{u.isAdmin ? 'Sim' : '—'}</td>
               </tr>

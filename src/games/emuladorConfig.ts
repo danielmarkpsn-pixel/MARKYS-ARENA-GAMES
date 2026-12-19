@@ -449,9 +449,9 @@ export function isCoverFileName(name: string): boolean {
   return (COVER_EXTENSIONS as readonly string[]).includes(extensionOf(name));
 }
 
-// Controles remapeáveis (teclado) salvos no aparelho, por sistema.
-// Slots do EmulatorJS (EJS_defaultControls): 0=B 1=Y 2=SELECT 3=START
-// 4..7=direções 8=A 9=X 10=L 11=R 12=L2 13=R2.
+// Teclas padrão do motor (só pra listar no painel CONTROLES; quem
+// remapeia é o menu Control Settings do próprio EmulatorJS).
+// Slots: 0=B 1=Y 2=SELECT 3=START 4..7=direções 8=A 9=X 10=L 11=R.
 export type ControlAction = { slot: number; label: string; defaultKey: string; gamepad: string };
 export const CONTROL_ACTIONS: readonly ControlAction[] = [
   { slot: 4, label: 'Cima', defaultKey: 'up arrow', gamepad: 'DPAD_UP' },
@@ -469,75 +469,10 @@ export const CONTROL_ACTIONS: readonly ControlAction[] = [
   { slot: 2, label: 'Select', defaultKey: 'v', gamepad: 'SELECT' },
   { slot: 3, label: 'Start', defaultKey: 'enter', gamepad: 'START' },
 ];
-export type ControlMapping = Record<number, string>;
-export function defaultControlMapping(): ControlMapping {
-  return Object.fromEntries(CONTROL_ACTIONS.map(a => [a.slot, a.defaultKey]));
-}
-export function sanitizeControlMapping(raw: unknown): ControlMapping {
-  const out = defaultControlMapping();
-  if (raw && typeof raw === 'object') {
-    for (const action of CONTROL_ACTIONS) {
-      const value = (raw as Record<string, unknown>)[String(action.slot)];
-      if (typeof value === 'string' && value.length > 0 && value.length <= 32 && !/[<>"'\\]/.test(value)) {
-        out[action.slot] = value.toLowerCase();
-      }
-    }
-  }
-  return out;
-}
-// event.key -> nome que o EmulatorJS espera.
-export function emulatorKeyName(key: string): string {
-  const map: Record<string, string> = {
-    ArrowUp: 'up arrow', ArrowDown: 'down arrow', ArrowLeft: 'left arrow', ArrowRight: 'right arrow',
-    ' ': 'space', Enter: 'enter', Tab: 'tab', Escape: 'esc', Shift: 'shift', Control: 'ctrl', Alt: 'alt',
-  };
-  return map[key] ?? key.toLowerCase();
-}
-export function buildDefaultControls(
-  mapping: ControlMapping,
-  gamepadMapping?: GamepadMapping,
-): Record<string, Record<string, { value: string; value2: string }>> {
-  const player: Record<string, { value: string; value2: string }> = {};
-  for (const action of CONTROL_ACTIONS) {
-    player[String(action.slot)] = {
-      value: mapping[action.slot] ?? action.defaultKey,
-      value2: gamepadMapping?.[action.slot] ?? action.gamepad,
-    };
-  }
-  // Slots fora do remapeamento (analógicos e funções rápidas) mantêm o
-  // padrão do EmulatorJS — sem eles, substituir o defaultControllers
-  // apagava analógico/quick save do jogador 1.
-  const upstreamExtras: Record<string, { value: string; value2: string }> = {
-    '14': { value: '', value2: 'LEFT_STICK' },
-    '15': { value: '', value2: 'RIGHT_STICK' },
-    '16': { value: 'h', value2: 'LEFT_STICK_X:+1' },
-    '17': { value: 'f', value2: 'LEFT_STICK_X:-1' },
-    '18': { value: 'g', value2: 'LEFT_STICK_Y:+1' },
-    '19': { value: 't', value2: 'LEFT_STICK_Y:-1' },
-    '20': { value: 'l', value2: 'RIGHT_STICK_X:+1' },
-    '21': { value: 'j', value2: 'RIGHT_STICK_X:-1' },
-    '22': { value: 'k', value2: 'RIGHT_STICK_Y:+1' },
-    '23': { value: 'i', value2: 'RIGHT_STICK_Y:-1' },
-  };
-  for (const [slot, def] of Object.entries(upstreamExtras)) player[slot] = def;
-  // CAUSA DO "Script error" (provada reproduzindo o loader/core em jsdom):
-  // o EmulatorJS SUBSTITUI defaultControllers inteiro pelo
-  // EJS_defaultControls e depois acessa os 4 jogadores sem checar
-  // (setupKeys: this.controls[i][j] pra i=0..3; createControlSettingMenu:
-  // delete this.defaultControllers[1..3][i]). Só com o jogador 0, o
-  // construtor lança "Cannot read properties of undefined (reading '0')"
-  // dentro do script cross-origin — o navegador mascara como
-  // "Script error." e nenhum jogo executa, em sistema nenhum.
-  // Jogadores 1-3 vão vazios ({}), como no "Clear" do próprio EmulatorJS.
-  return { '0': player, '1': {}, '2': {}, '3': {} };
-}
-
 // --- Controle USB/Bluetooth (Gamepad API) ---
-// O EmulatorJS espera nomes padrão no value2 (BUTTON_1, DPAD_UP,
-// LEFT_TOP_SHOULDER...). O navegador entrega botões por índice no mapeamento
-// "standard"; esta tabela traduz índice físico -> nome que o core entende.
-// Controle fora do padrão (sem mapping "standard") pode não responder igual
-// no core — declarado na tela de controles.
+// Teste ao vivo do controle no painel: índice físico -> nome padrão
+// (BUTTON_1, DPAD_UP...). Controle fora do mapeamento "standard" pode
+// não responder igual no core — declarado na tela de controles.
 export const GAMEPAD_BUTTON_NAMES: readonly string[] = [
   'BUTTON_1', 'BUTTON_2', 'BUTTON_3', 'BUTTON_4',
   'LEFT_TOP_SHOULDER', 'RIGHT_TOP_SHOULDER',
@@ -549,22 +484,6 @@ export function gamepadButtonName(index: number): string {
   if (!Number.isInteger(index) || index < 0) return '';
   return GAMEPAD_BUTTON_NAMES[index] ?? 'BUTTON_' + (index + 1);
 }
-export type GamepadMapping = Record<number, string>;
-export function defaultGamepadMapping(): GamepadMapping {
-  return Object.fromEntries(CONTROL_ACTIONS.map(a => [a.slot, a.gamepad]));
-}
-const GAMEPAD_NAME_RE = /^[A-Z][A-Z0-9_]{0,31}$/;
-export function sanitizeGamepadMapping(raw: unknown): GamepadMapping {
-  const out = defaultGamepadMapping();
-  if (raw && typeof raw === 'object') {
-    for (const action of CONTROL_ACTIONS) {
-      const value = (raw as Record<string, unknown>)[String(action.slot)];
-      if (typeof value === 'string' && GAMEPAD_NAME_RE.test(value)) out[action.slot] = value;
-    }
-  }
-  return out;
-}
-
 // --- Biblioteca limpa: busca, nome de exibição, favoritos, BIOS automática ---
 export function normalizeSearch(text: string): string {
   return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
@@ -626,32 +545,31 @@ function jsString(value: string): string {
   return JSON.stringify(value).replace(/</g, '\\u003c');
 }
 
-// HTML do iframe do emulador. EmulatorJS não roda direto numa SPA (mexe no
-// DOM global), então vive num iframe próprio, como a doc oficial recomenda.
+// HTML do iframe do emulador — integração PADRÃO documentada do
+// EmulatorJS (que já é o RetroArch compilado pra WebAssembly: trocar de
+// motor não mudaria nada, o problema era nossa camada por cima).
+// Provado em Chrome real com ROM homebrew NES gerada por código:
+// página padrão (div + variáveis EJS_* + loader.js do CDN) abre o jogo
+// e renderiza frames; nossa integração antiga (settings semeados no
+// localStorage, postMessage de ArrayBuffer, controles customizados,
+// botões/painéis escondidos) só criava jeito de quebrar.
 //
-// CAUSA RAIZ (conferida no emulator.js 4.2.3 do CDN estável): passar a ROM
-// ou a BIOS como File QUEBRA o EmulatorJS. Em downloadGameFile (BIOS), o
-// caminho HEAD faz assetUrl.split("/") — File não tem split, lança
-// TypeError, a promise nunca resolve e startGame nunca é chamado: tela
-// preta eterna em todo jogo com BIOS (Neo Geo/Fliperama, PS1). E blob URL
-// puro também quebra: getBaseFileName deriva o nome de EJS_gameName, que
-// ia SEM extensão — arcade recebia "mslug" em vez de "mslug.zip" e o
-// Master System perdia o ".sms".
-//
-// Desenho que o core aceita (provado lendo o fonte do CDN):
-// - ROM: blob URL criada DENTRO do iframe a partir do ArrayBuffer, com
-//   EJS_gameName = nome EXATO do arquivo, com extensão ("mslug.zip",
-//   "Alex Kidd... [!].sms"). downloadFile busca o blob; getBaseFileName
-//   devolve o gameName com extensão; o arquivo entra no FS do core com o
-//   nome certo.
-// - BIOS: NUNCA EJS_biosUrl com File/blob (nome se perde ou quebra).
-//   Vai em EJS_externalFiles com chave "/<nome exato>" e valor blob URL:
-//   o GameManager escreve o arquivo nesse caminho exato, sem descompactar
-//   (neogeo.zip continua zip, como o FBNeo espera; scph1001-us.bin idem).
-// ROM/BIOS hospedada não entra: só ArrayBuffer de arquivo local/pasta
-// privada, core do sistema e o CDN oficial.
-export const EMULATOR_FILE_MESSAGE = 'arena-emulador-arquivo';
-export const EMULATOR_READY_MESSAGE = 'arena-emulador-aguardando-arquivo';
+// Desenho simples, igual à doc:
+// - EJS_gameUrl direto: blob URL criada na tela (mesma origem do
+//   iframe srcDoc) a partir do arquivo local/biblioteca privada.
+// - EJS_gameName = nome exato com extensão: com blob URL é dele que o
+//   EmulatorJS deriva o nome no FS do core (mslug.zip, jogo.sms) —
+//   sem extensão o arcade/Master System recusam o conteúdo.
+// - BIOS e ROM pai (clone split) via EJS_externalFiles com chave
+//   "/<nome exato>" e blob URL: zip inteiro ao lado da ROM, onde
+//   MAME/FBNeo procuram. EJS_biosUrl com File quebra o motor
+//   (downloadGameFile faz assetUrl.split) e EJS_gameParentUrl
+//   descompacta o pai e espalha os arquivos — nenhum dos dois entra.
+// - Controles, menu, settings, save/load: padrão do motor, sem
+//   EJS_defaultControls, sem settings semeados, sem esconder painel.
+// - Único ajuste: MAME com EJS_defaultOptions pra pular
+//   disclaimer/warnings/menu de setup e ir direto ao jogo (opção
+//   documentada do EmulatorJS, nomes reais do core).
 export const EMULATOR_ERROR_MESSAGE = 'arena-emulador-erro';
 export const EMULATOR_STAGE_MESSAGE = 'arena-emulador-etapa';
 
@@ -659,151 +577,76 @@ function validLocalFileName(name: string): boolean {
   return typeof name === 'string' && name.length > 0 && name.length <= 255
     && !/[/\\\u0000-\u001f\u007f]/.test(name) && name.trim().length > 0;
 }
-
-// Nome genérico que o EmulatorJS usa na chave de settings salvos
-// (getCores/getLocalStorageKey do emulator.js 4.2.3 do CDN).
-const GENERIC_CORE_NAME: Record<string, string> = {
-  mame2003_plus: 'mame', arcade: 'arcade', psx: 'psx', snes: 'snes',
-  segaMD: 'segaMD', segaMS: 'segaMS', nes: 'nes', gba: 'gba', gb: 'gb',
-  n64: 'n64',
-};
-export function genericCoreName(core: string): string {
-  return GENERIC_CORE_NAME[core] ?? core;
+function validBlobUrl(url: string): boolean {
+  return typeof url === 'string' && url.startsWith('blob:') && !/["'<>\s]/.test(url);
 }
 
-export function coreDefaultOptions(core: string): Record<string, string> {
-  // Base leve e jogável pra todo sistema (nomes conferidos no
-  // emulator.js do CDN): sem shader/rewind pesando, vsync ligado,
-  // save de bateria gravado a cada 60s, FPS escondido.
-  const base: Record<string, string> = {
-    vsync: 'enabled',
-    shader: 'disabled',
-    rewindEnabled: 'disabled',
-    fps: 'hide',
-    'save-save-interval': '60',
-    'menu-bar-button': 'visible',
-  };
-  // MAME abre tela de configurações/disclaimer pedindo OK: pular direto
-  // ao jogo. Configurações seguem acessíveis pelo menu do EmulatorJS.
-  if (core === 'mame2003_plus') return {
-    ...base,
+export function coreDefaultOptions(core: string): Record<string, string> | null {
+  if (core !== 'mame2003_plus') return null;
+  return {
     'mame2003-plus_skip_disclaimer': 'enabled',
     'mame2003-plus_skip_warnings': 'enabled',
-    // Nome real da opção no core (core_options.c): display_setup, não
-    // display_mame_menu — com o nome errado o menu do MAME abria direto.
     'mame2003-plus_display_setup': 'disabled',
   };
-  return base;
 }
 
 export function buildEmulatorHtml(opts: {
   gameFileName: string;
-  gameName: string;
+  gameUrl: string;
   gameId: number;
   core: string;
   systemId?: EmulatorSystemId;
-  biosFileName?: string;
-  parentFileName?: string;
-  controls?: ControlMapping;
-  gamepadControls?: GamepadMapping;
+  bios?: { name: string; url: string };
+  parent?: { name: string; url: string };
 }): string {
   const system = systemById(opts.systemId ?? 'arcade');
-  if (!validLocalFileName(opts.gameFileName)) {
+  if (!validLocalFileName(opts.gameFileName) || !validBlobUrl(opts.gameUrl)) {
     throw new Error('A ROM só pode vir de arquivo local do aparelho do jogador.');
   }
-  if (opts.biosFileName && !validLocalFileName(opts.biosFileName)) {
-    throw new Error('A BIOS só pode vir de arquivo local do aparelho do jogador.');
-  }
-  if (opts.parentFileName && !validLocalFileName(opts.parentFileName)) {
-    throw new Error('A ROM pai só pode vir da biblioteca do jogador.');
+  for (const extra of [opts.bios, opts.parent]) {
+    if (extra && (!validLocalFileName(extra.name) || !validBlobUrl(extra.url))) {
+      throw new Error('BIOS/ROM pai só podem vir de arquivo do jogador.');
+    }
   }
   if (!system.playable) {
     throw new Error(system.shortName + ' ainda não tem core no EmulatorJS estável.');
   }
   if (!isValidCore(system, opts.core)) throw new Error('Core inválido pro ' + system.shortName + '.');
-  const diag = jsString(opts.core + ' · ' + opts.gameFileName + (opts.biosFileName ? ' · BIOS ' + opts.biosFileName : ''));
+  const diag = opts.core + ' · ' + opts.gameFileName
+    + (opts.bios ? ' · BIOS ' + opts.bios.name : '')
+    + (opts.parent ? ' · pai ' + opts.parent.name : '');
+  const external: Record<string, string> = {};
+  if (opts.bios) external['/' + opts.bios.name] = opts.bios.url;
+  if (opts.parent) external['/' + opts.parent.name] = opts.parent.url;
+  const defaultOptions = coreDefaultOptions(opts.core);
   return [
     '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
-    '<style>html,body{margin:0;padding:0;background:#000;height:100%;overflow:hidden;touch-action:none}',
-    '#game{width:100%;height:100%}',
-    // Nenhum painel de configuração aberto/clicável ao iniciar (celular):
-    // settings e menu de contexto do EmulatorJS ficam fora; configurações
-    // são pelo menu lateral da Arena. Controles de toque continuam.
-    '.ejs_settings_parent,.ejs_context_menu,.ejs_cheat_parent{display:none!important}',
-    '.ejs_start_button{width:96px!important;height:96px!important}',
-    ...(['psx', 'n64'].includes(opts.core) ? [] : ['.ejs_canvas{image-rendering:pixelated}']),
-    '</style></head><body>',
+    '<style>html,body{margin:0;padding:0;background:#000;height:100%;overflow:hidden}',
+    '#game{width:100%;height:100%}</style></head><body>',
     '<div id="game"></div>',
     '<script>',
-    'var arenaDiag = ' + diag + ';',
-    'var arenaStage = "aguardando arquivo";',
-    'function arenaPost(type, message) { parent.postMessage({ type: type, message: message || "", stage: arenaStage, diag: arenaDiag }, "*"); }',
-    'function arenaSetStage(stage) { arenaStage = stage; arenaPost(' + jsString(EMULATOR_STAGE_MESSAGE) + ', stage); }',
-    'function arenaErrText(e) { var parts = []; if (e && e.message) parts.push(String(e.message)); if (e && e.filename) parts.push(e.filename.split("/").pop() + ":" + (e.lineno || 0)); if (e && e.error && e.error.stack) parts.push(String(e.error.stack).split("\\n").slice(0, 3).join(" | ")); return parts.join(" · ") || "erro"; }',
-    'window.addEventListener("error", function (e) { arenaPost(' + jsString(EMULATOR_ERROR_MESSAGE) + ', arenaErrText(e)); });',
-    'window.addEventListener("unhandledrejection", function (e) { var r = e.reason; arenaPost(' + jsString(EMULATOR_ERROR_MESSAGE) + ', String((r && r.stack) || (r && r.message) || r || "erro")); });',
     'EJS_player = "#game";',
     'EJS_core = ' + jsString(opts.core) + ';',
-    // gameName COM extensão e nome exato: é dele que o EmulatorJS deriva o
-    // nome do arquivo no FS do core quando a ROM vem de blob URL.
     'EJS_gameName = ' + jsString(opts.gameFileName) + ';',
     'EJS_gameID = ' + String(Math.trunc(opts.gameId)) + ';',
+    'EJS_gameUrl = ' + jsString(opts.gameUrl) + ';',
     'EJS_pathtodata = ' + jsString(EMULATOR_CDN_DATA) + ';',
     'EJS_language = "pt-BR";',
     'EJS_color = "#d9b66d";',
     'EJS_startOnLoaded = true;',
-    'EJS_volume = 0.8;',
-    'EJS_alignStartButton = "center";',
-    'EJS_backgroundColor = "#000000";',
-    'EJS_defaultOptions = ' + JSON.stringify(coreDefaultOptions(opts.core)).replace(/</g, '\\u003c') + ';',
-    // Semear settings salvos (mesclando, nossos valores vencem) pra
-    // opção valer já na primeira abertura e ajuste antigo não quebrar:
-    // - retroarch_core salvo trocava o core escolhido (MAME/FBNeo);
-    // - virtual-gamepad desligado deixava celular sem controles;
-    // - controlSettings vazio MATAVA teclado/gamepad (loadSettings
-    //   substitui os controles pelo salvo) — semear os controles reais.
-    'try { var arenaKey = "ejs-" + ' + String(Math.trunc(opts.gameId)) + ' + "-" + ' + jsString(genericCoreName(opts.core)) + ' + "-" + ' + jsString(opts.gameFileName) + ' + "-settings"; var arenaSaved = {}; try { arenaSaved = JSON.parse(localStorage.getItem(arenaKey) || "{}") || {}; } catch (e) {} arenaSaved.settings = Object.assign({}, arenaSaved.settings || {}, EJS_defaultOptions); delete arenaSaved.settings.retroarch_core; if (window.matchMedia && matchMedia("(pointer: coarse)").matches) arenaSaved.settings["virtual-gamepad"] = "enabled"; arenaSaved.controlSettings = ' + JSON.stringify(buildDefaultControls(sanitizeControlMapping(opts.controls), sanitizeGamepadMapping(opts.gamepadControls))).replace(/</g, '\\u003c') + '; if (!Array.isArray(arenaSaved.cheats)) arenaSaved.cheats = []; localStorage.setItem(arenaKey, JSON.stringify(arenaSaved)); } catch (e) {}',
-    'EJS_onGameStart = function () { arenaSetStage("jogando"); };',
-    'EJS_ready = function () { arenaSetStage("emulador pronto"); };',
-    ...((opts.controls || opts.gamepadControls) ? ['EJS_defaultControls = ' + JSON.stringify(buildDefaultControls(sanitizeControlMapping(opts.controls), sanitizeGamepadMapping(opts.gamepadControls))).replace(/</g, '\\u003c') + ';'] : []),
-    'EJS_Buttons = { playPause:true, restart:true, mute:true, settings:false, fullscreen:true, saveState:true, loadState:true, screenRecord:false, gamepad:true, cheat:false, volume:true, saveSavFiles:true, loadSavFiles:true, quickSave:true, quickLoad:true, screenshot:false, cacheManager:false, exitEmulation:false };',
-    'var arenaStarted = false;',
-    'var arenaFileTimer = setTimeout(function () { if (!arenaStarted) arenaPost(' + jsString(EMULATOR_ERROR_MESSAGE) + ', "arquivo-nao-chegou"); }, 20000);',
-    // Se o jogo não começar em 90s, avisa com a etapa onde parou (core
-    // baixando, ROM recusada etc.) — nunca tela preta muda.
-    'var arenaStartTimer = setTimeout(function () { if (arenaStage !== "jogando") arenaPost(' + jsString(EMULATOR_ERROR_MESSAGE) + ', "nao-iniciou"); }, 90000);',
-    'window.addEventListener("message", function (e) {',
-    '  if (e.source !== parent || !e.data || e.data.type !== ' + jsString(EMULATOR_FILE_MESSAGE) + ') return;',
-    '  if (arenaStarted || !e.data.gameData) return;',
-    '  arenaStarted = true; clearTimeout(arenaFileTimer);',
-    '  arenaSetStage("carregando core e jogo");',
-    '  EJS_gameUrl = URL.createObjectURL(new Blob([e.data.gameData]));',
-    // BIOS e ROM pai (clone split) via externalFiles: zip inteiro, nome
-    // exato, na raiz ao lado da ROM — onde MAME/FBNeo procuram pai/BIOS.
-    // EJS_gameParentUrl NÃO serve: downloadGameFile descompacta o pai e
-    // espalha os arquivos soltos, sem o zip que o core procura.
-    ...((opts.biosFileName || opts.parentFileName) ? [
-      '  var arenaExternal = {};',
-      ...(opts.biosFileName ? [
-        '  if (e.data.biosData) arenaExternal[' + jsString('/' + opts.biosFileName) + '] = URL.createObjectURL(new Blob([e.data.biosData]));',
-      ] : []),
-      ...(opts.parentFileName ? [
-        '  if (e.data.parentData) arenaExternal[' + jsString('/' + opts.parentFileName) + '] = URL.createObjectURL(new Blob([e.data.parentData]));',
-      ] : []),
-      '  if (Object.keys(arenaExternal).length) EJS_externalFiles = arenaExternal;',
-    ] : []),
-    '  var s = document.createElement("script");',
-    // CDN manda Access-Control-Allow-Origin: * — com crossorigin o
-    // navegador entrega mensagem/stack reais em vez de "Script error."
-    '  s.crossOrigin = "anonymous";',
-    '  s.src = ' + jsString(EMULATOR_LOADER_URL) + ';',
-    '  s.onerror = function () { arenaPost(' + jsString(EMULATOR_ERROR_MESSAGE) + ', "cdn"); };',
-    '  document.body.appendChild(s);',
+    ...(defaultOptions
+      ? ['EJS_defaultOptions = ' + JSON.stringify(defaultOptions).replace(/</g, '\\u003c') + ';'] : []),
+    ...(Object.keys(external).length
+      ? ['EJS_externalFiles = ' + JSON.stringify(external).replace(/</g, '\\u003c') + ';'] : []),
+    'EJS_onGameStart = function () { parent.postMessage({ type: '
+      + jsString(EMULATOR_STAGE_MESSAGE) + ', stage: "jogando", diag: ' + jsString(diag) + ' }, "*"); };',
+    'window.addEventListener("error", function (e) {',
+    '  parent.postMessage({ type: ' + jsString(EMULATOR_ERROR_MESSAGE)
+      + ', message: String(e.message || "erro"), diag: ' + jsString(diag) + ' }, "*");',
     '});',
-    'parent.postMessage({ type: ' + jsString(EMULATOR_READY_MESSAGE) + ' }, "*");',
-    'window.addEventListener("message", function (e) { var t = e.data && e.data.type; if (t !== "arena-emulador-save" && t !== "arena-emulador-load") return; var words = t === "arena-emulador-save" ? ["save state", "salvar estado", "quick save"] : ["load state", "carregar estado", "quick load"]; var btns = document.querySelectorAll("button, [role=button]"); for (var i = 0; i < btns.length; i++) { var label = ((btns[i].title || "") + " " + (btns[i].getAttribute("aria-label") || "")).toLowerCase(); if (words.some(function (w) { return label.indexOf(w) >= 0; })) { btns[i].click(); parent.postMessage({ type: "arena-emulador-state-ok", action: t }, "*"); return; } } parent.postMessage({ type: "arena-emulador-state-missing", action: t }, "*"); });',
     '</script>',
+    '<script src="' + EMULATOR_LOADER_URL + '"></script>',
     '</body></html>',
   ].join('\n');
 }

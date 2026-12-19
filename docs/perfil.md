@@ -1,26 +1,29 @@
-# Perfil e inventário
+# Perfil, avatares e Apoie o projeto
 
-Passo do perfil (depois do Galaga): avatar, moldura, apelido, bio e
-inventário dos itens grátis, tudo ligado à conta.
+Sem loja (ordem de dan, 2026-12-18): nada de compras, coins, molduras,
+temas comprados ou inventário. No lugar da loja, a tela **APOIE O
+PROJETO** com Pix voluntário.
 
 ## O que existe
 
-- **Meu perfil** (logado): avatar grande com a moldura equipada, apelido,
-  título inicial **Lutador** (honesto: pontuação/títulos/ranking vêm no
-  passo do ranking), bio, e-mail, membro desde, saldo MARKYS COINS.
-- **9 avatares grátis infantis e engraçados** (correção de dan: grátis
-  não é dourado; dourado é premium, da loja): inicial do apelido
-  (`padrao`) + leão, lobo, águia, dragão, raposa, coruja, tigre e touro
-  em cartoon colorido (`public/avatares/*.webp`, 256×256, fundo
-  azul-marinho, recortados da folha gerada).
-- **4 molduras grátis** em CSS, simples e coloridas: sem moldura, Azul,
-  Verde e Rosa — aplicadas no cabeçalho, no perfil, no inventário e na
-  lista do painel admin. Avatares/molduras dourados serão premium.
-- **Inventário**: avatares/molduras que o jogador possui (os grátis),
-  equipado marcado, tocar equipa; temas dos jogos como área honesta
-  "em construção".
-- Cabeçalho logado mostra o avatar escolhido e o saldo numérico MC
-  (também no celular).
+- **Meu perfil** (logado): avatar grande, apelido, título **Lutador**,
+  bio, e-mail e membro desde.
+- **24 avatares grátis pra todo mundo, sem moldura**: leão, lobo,
+  águia, dragão, raposa, coruja, tigre, touro, panda, gato, cachorro,
+  coelho, sapo, pinguim, tubarão, polvo, robô, alien, dinossauro,
+  unicórnio, pirata, ninja, astronauta e cavaleiro
+  (`public/avatares/<id>.webp`). No perfil, grade de avatares
+  quadrados com o rosto inteiro (`object-fit: contain`); tocar escolhe
+  e salva na conta. Avatar aparece no cabeçalho, amigos, salas,
+  ranking e painel admin — sempre sem moldura.
+- Conta antiga com avatar fora da lista (premium da loja encerrada,
+  `padrao`) normaliza pra um válido na leitura (`dragao-real` vira
+  `dragao`; o resto cai em `leao`), sem migração e sem apagar dado.
+  Colunas antigas (`frame_id`, `coins_balance`, `theme_id`,
+  `user_items`) continuam no banco, só não são mais lidas nem expostas.
+- **APOIE O PROJETO** (menu lateral, no lugar da loja): texto curto,
+  chave Pix de telefone **92984749921** com botão copiar (feedback
+  "Chave copiada!"), qualquer valor, sem valor fixo e sem QR.
 
 ## API
 
@@ -28,33 +31,26 @@ inventário dos itens grátis, tudo ligado à conta.
 mesma origem (CSRF), atualização parcial:
 
 ```json
-{ "avatarId": "leao", "frameId": "verde", "nickname": "DanMarkys", "bio": "Rei da sinuca" }
+{ "avatarId": "panda", "nickname": "DanMarkys", "bio": "Rei da sinuca" }
 ```
 
-- `avatarId` só da lista grátis (`padrao` + 8 animais); id de item
-  futuro/pago é recusado com 400 — equipar só o que a conta possui.
-- `frameId`: `azul`, `verde`, `rosa` ou `null` (sem moldura). Ids
-  antigos (`classica`/`dupla`/`prata`) são aceitos e gravados no novo.
+- `avatarId` só dos 24 grátis; id fora da lista → 400, sem mudar nada.
+- `frameId`/`themeId`/`coins` de cliente antigo são **ignorados** (sem
+  erro, sem gravar), pra não quebrar conta nem cliente velho.
 - `nickname`: mesma validação do cadastro (3–20), unicidade
   case/acento-insensível (`nickname_key`); ocupado → 409 genérico.
 - `bio`: até 80 caracteres, espaços colapsados; vazia limpa.
 - Sem sessão → 401; outra origem → 403; corpo vazio → 400.
-- Resposta: `{ user }` no mesmo formato de `/api/auth/me`, que agora
-  também devolve `bio` e `createdAt`.
+- Resposta: `{ user }` no mesmo formato de `/api/auth/me` (sem
+  `frameId`/`coins`/`themeId`).
+- Rotas da loja encerrada (`/api/loja*`, `/api/inventario*`) respondem
+  **410** limpo; login, perfil, ranking, salas e amigos intactos.
 
-Listas oficiais em `worker/auth.js` (`FREE_AVATARS`/`FREE_FRAMES`),
-espelhadas na tela em `src/Perfil.tsx`. Quando a loja vender itens, a
-validação passa a consultar a posse na conta — a lista grátis continua
-valendo para todo mundo.
+Lista oficial em `worker/auth.js` (`FREE_AVATARS` +
+`normalizeAvatarId`), espelhada na tela em `src/Perfil.tsx`. Ranking
+mora em `worker/ranking.js`.
 
 ## Banco
 
-Migration `migrations/0003_perfil.sql`: só adiciona `users.bio`.
-`avatar_id`/`frame_id` já existiam desde `0001_login.sql`.
-
-**Aplicar no D1 remoto antes do preview/deploy** (o preview usa o
-mesmo banco):
-
-```sh
-npx wrangler d1 migrations apply markys-arena --remote
-```
+Nenhuma migração nova e nenhuma destrutiva: as tabelas/colunas da loja
+ficam como estão, só sem uso.

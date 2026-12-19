@@ -129,8 +129,7 @@ export default function OnlineRoom({ matchId, onBack, notify }: Props) {
     return (
       <div className={`online-player${isTurn ? ' turn' : ''}${isWinner ? ' winner' : ''}`}>
         <span className="amigo-avatar">
-          <Avatar nickname={player.nickname} avatarId={player.avatarId}
-            frameId={player.frameId} size="md" />
+          <Avatar nickname={player.nickname} avatarId={player.avatarId} size="md" />
           <i className={player.online ? 'presence-dot on' : 'presence-dot'} aria-hidden="true" />
         </span>
         <div className="online-player-id">

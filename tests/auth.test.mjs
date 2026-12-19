@@ -64,7 +64,10 @@ test('cadastro, sessão, /me, logout', async () => {
   assert.match(setCookie, /SameSite=Lax/);
   const { user } = await register.json();
   assert.equal(user.nickname, 'Gladiador');
-  assert.equal(user.coins, 0);
+  assert.ok(user.avatarId);
+  assert.equal(user.coins, undefined); // loja encerrada: sem saldo
+  assert.equal(user.frameId, undefined);
+  assert.equal(user.themeId, undefined);
   assert.equal(user.password_hash, undefined);
 
   // No banco só o hash do token, nunca o token puro.
@@ -140,26 +143,12 @@ test('rate limit por e-mail após tentativas repetidas', async () => {
   assert.equal(last.status, 429);
 });
 
-test('Google sem credenciais: indisponível honesto', async () => {
+test('login só e-mail/senha: sem opção Google', async () => {
   const env = makeEnv();
   const me = await handleAuth(req('/api/auth/me'), env);
-  assert.equal((await me.json()).googleConfigured, false);
-  const start = await handleAuth(req('/api/auth/google/start'), env);
-  assert.equal(start.status, 503);
-});
-
-test('Google configurado: start redireciona com PKCE/state/nonce', async () => {
-  const env = makeEnv({ GOOGLE_CLIENT_ID: 'client-id', GOOGLE_CLIENT_SECRET: 'segredo' });
-  const start = await handleAuth(req('/api/auth/google/start'), env);
-  assert.equal(start.status, 302);
-  const location = new URL(start.headers.get('location'));
-  assert.equal(location.hostname, 'accounts.google.com');
-  assert.equal(location.searchParams.get('code_challenge_method'), 'S256');
-  assert.ok(location.searchParams.get('state'));
-  assert.ok(location.searchParams.get('nonce'));
-  assert.equal(location.searchParams.get('redirect_uri'), 'https://arena.test/api/auth/google/callback');
-  const states = env.sqlite.prepare('SELECT COUNT(*) AS total FROM oauth_states').get();
-  assert.equal(states.total, 1);
+  assert.equal('googleConfigured' in await me.json(), false);
+  assert.equal((await handleAuth(req('/api/auth/google/start'), env)).status, 404);
+  assert.equal((await handleAuth(req('/api/auth/google/callback'), env)).status, 404);
 });
 
 test('painel admin: 401 sem sessão, 403 sem admin, admin ok sem vazar hash', async () => {
@@ -183,7 +172,7 @@ test('painel admin: 401 sem sessão, 403 sem admin, admin ok sem vazar hash', as
   }
 
   // Promoção só direto no banco (como em produção).
-  env.sqlite.prepare('UPDATE users SET is_admin = 1, coins_balance = 150 WHERE email = ?')
+  env.sqlite.prepare('UPDATE users SET is_admin = 1 WHERE email = ?')
     .run('dan@exemplo.com');
   const me = await handleAuth(req('/api/auth/me', { cookie: cookieOf(dan) }), env);
   assert.equal((await me.json()).user.isAdmin, true);
@@ -196,7 +185,7 @@ test('painel admin: 401 sem sessão, 403 sem admin, admin ok sem vazar hash', as
   assert.equal(resumo.cadastros7Dias, 2);
   assert.equal(resumo.cadastros30Dias, 2);
   assert.equal(resumo.sessoesAtivas, 2);
-  assert.equal(resumo.coinsEmCirculacao, 150);
+  assert.equal(resumo.coinsEmCirculacao, undefined);
 
   const listaRes = await handleAdmin(req('/api/admin/usuarios', { cookie: cookieOf(dan) }), env);
   assert.equal(listaRes.status, 200);
@@ -210,7 +199,9 @@ test('painel admin: 401 sem sessão, 403 sem admin, admin ok sem vazar hash', as
   const danRow = lista.usuarios.find((u) => u.email === 'dan@exemplo.com');
   assert.equal(danRow.apelido, 'DanAdmin');
   assert.equal(danRow.isAdmin, true);
-  assert.equal(danRow.coins, 150);
+  assert.equal(danRow.coins, undefined);
+  assert.equal(danRow.frameId, undefined);
+  assert.ok(danRow.avatarId);
   assert.ok(danRow.criadoEm);
   assert.ok(danRow.ultimaSessao);
 });

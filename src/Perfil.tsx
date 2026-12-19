@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { Coins, LogOut, Swords } from 'lucide-react';
+import { Check, LogOut, Swords } from 'lucide-react';
 import type { ArenaUser } from './AuthModal';
 
-// Avatares e molduras grátis: todo jogador já possui. A lista espelha a
-// validação do servidor (worker/auth.js) — id fora dela é recusado lá.
+// Avatares grátis pra todo mundo, sem moldura e sem compra. A lista
+// espelha a validação do servidor (worker/auth.js FREE_AVATARS) — id
+// fora dela é recusado lá. Arte em public/avatares/<id>.webp.
 export const AVATARS = [
-  { id: 'padrao', name: 'Inicial' },
   { id: 'leao', name: 'Leão' },
   { id: 'lobo', name: 'Lobo' },
   { id: 'aguia', name: 'Águia' },
@@ -14,43 +14,69 @@ export const AVATARS = [
   { id: 'coruja', name: 'Coruja' },
   { id: 'tigre', name: 'Tigre' },
   { id: 'touro', name: 'Touro' },
+  { id: 'panda', name: 'Panda' },
+  { id: 'gato', name: 'Gato' },
+  { id: 'cachorro', name: 'Cachorro' },
+  { id: 'coelho', name: 'Coelho' },
+  { id: 'sapo', name: 'Sapo' },
+  { id: 'pinguim', name: 'Pinguim' },
+  { id: 'tubarao', name: 'Tubarão' },
+  { id: 'polvo', name: 'Polvo' },
+  { id: 'robo', name: 'Robô' },
+  { id: 'alien', name: 'Alien' },
+  { id: 'dinossauro', name: 'Dinossauro' },
+  { id: 'unicornio', name: 'Unicórnio' },
+  { id: 'pirata', name: 'Pirata' },
+  { id: 'ninja', name: 'Ninja' },
+  { id: 'astronauta', name: 'Astronauta' },
+  { id: 'cavaleiro', name: 'Cavaleiro' },
 ] as const;
-// Grátis é infantil e colorido; dourado é premium, da loja (em construção).
-// Molduras comuns: somente cores, quadradas. Pagas (loja) têm detalhes.
-export const FRAMES = [
-  { id: null, name: 'Sem moldura' },
-  { id: 'azul', name: 'Azul' },
-  { id: 'verde', name: 'Verde' },
-  { id: 'rosa', name: 'Rosa' },
-  { id: 'vermelho', name: 'Vermelho' },
-  { id: 'amarelo', name: 'Amarelo' },
-  { id: 'roxo', name: 'Roxo' },
-  { id: 'branco', name: 'Branco' },
-] as const;
-// Ids antigos das molduras grátis, de antes da correção de dan.
-const LEGACY_FRAMES: Record<string, string> = { classica: 'azul', dupla: 'verde', prata: 'rosa' };
-export const normalizeFrameId = (frameId: string | null) =>
-  frameId ? (LEGACY_FRAMES[frameId] ?? frameId) : null;
 
-// Avatares premium da loja (imagem própria); grátis moram em /avatares.
-export const PREMIUM_AVATAR_IMAGES: Record<string, string> = {
-  'dragao-real': '/capas/dragao.webp',
-  galaga: '/capas/galaga.webp',
-  ninja: '/capas/ninja.webp',
-};
-export function Avatar({ nickname, avatarId, frameId, size = 'md' }: {
-  nickname: string; avatarId: string; frameId: string | null; size?: 'sm' | 'md' | 'lg';
+// Conta antiga pode ter avatar fora da lista (ex.: premium da loja
+// encerrada, ou 'padrao'): cai num válido, igual ao servidor.
+export const normalizeAvatarId = (avatarId: string | null | undefined): string =>
+  avatarId === 'dragao-real'
+    ? 'dragao'
+    : AVATARS.some((a) => a.id === avatarId)
+      ? (avatarId as string)
+      : 'leao';
+
+export function Avatar({ nickname, avatarId, size = 'md' }: {
+  nickname: string; avatarId: string; size?: 'sm' | 'md' | 'lg';
 }) {
-  const premium = PREMIUM_AVATAR_IMAGES[avatarId];
-  const known = AVATARS.some((a) => a.id === avatarId) && avatarId !== 'padrao';
+  const id = normalizeAvatarId(avatarId);
+  const [failedId, setFailedId] = useState<string | null>(null);
   return (
-    <span className={`avatar-frame frame-${normalizeFrameId(frameId) ?? 'nenhuma'} avatar-${size}`} aria-hidden="true">
-      {premium
-        ? <img src={premium} alt="" loading="lazy" />
-        : known
-          ? <img src={`/avatares/${avatarId}.webp`} alt="" loading="lazy" />
-          : <span className="avatar-initial-fill">{nickname.trim().charAt(0).toUpperCase()}</span>}
+    <span className={`avatar-box avatar-${size}`} aria-hidden="true">
+      {failedId === id
+        ? <span className="avatar-initial-fill">{nickname.trim().charAt(0).toUpperCase()}</span>
+        : <img src={`/avatares/${id}.webp`} alt="" loading="lazy" onError={() => setFailedId(id)} />}
     </span>
+  );
+}
+
+function AvatarOption({ id, name, selected, disabled, onPick }: {
+  id: string; name: string; selected: boolean; disabled: boolean;
+  onPick: (id: string) => void;
+}) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <button
+      type="button"
+      className={selected ? 'avatar-option selected' : 'avatar-option'}
+      aria-pressed={selected}
+      aria-label={'Avatar ' + name}
+      disabled={disabled || selected}
+      onClick={() => onPick(id)}
+    >
+      <span className="avatar-option-art">
+        {failed
+          ? <span className="avatar-initial-fill">{name.charAt(0)}</span>
+          : <img src={`/avatares/${id}.webp`} alt="" loading="lazy" onError={() => setFailed(true)} />}
+      </span>
+      <span>{name}</span>
+      {selected && <small><Check size={13} /> Escolhido</small>}
+    </button>
   );
 }
 
@@ -61,7 +87,7 @@ type Props = {
   notify: (message: string) => void;
 };
 
-// Meu perfil: só dados + apelido/bio. Inventário e painel têm telas próprias.
+// Meu perfil: dados, avatar, apelido e bio. Sem loja, sem inventário.
 export default function Perfil({ user, onUserChange, onLogout, notify }: Props) {
   const [nickname, setNickname] = useState(user.nickname);
   const [bio, setBio] = useState(user.bio ?? '');
@@ -97,20 +123,38 @@ export default function Perfil({ user, onUserChange, onLogout, notify }: Props) 
     ? new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'long', year: 'numeric', timeZone: 'America/Manaus' })
       .format(new Date(user.createdAt))
     : null;
+  const currentAvatar = normalizeAvatarId(user.avatarId);
 
   return (
     <div className="perfil">
       <section className="perfil-head">
-        <Avatar nickname={user.nickname} avatarId={user.avatarId} frameId={user.frameId} size="lg" />
+        <Avatar nickname={user.nickname} avatarId={user.avatarId} size="lg" />
         <div className="perfil-id">
           <h3>{user.nickname}</h3>
           <p className="perfil-title"><Swords size={15} /> Lutador</p>
           {user.bio && <p className="perfil-bio">“{user.bio}”</p>}
           <p>{user.email}</p>
           {memberSince && <p>Membro desde {memberSince}</p>}
-          <p><Coins size={15} /> {user.coins} MARKYS COINS</p>
         </div>
         <button className="secondary" onClick={onLogout}><LogOut size={16} /> Sair</button>
+      </section>
+
+      <section className="perfil-block">
+        <h3>Seu avatar</h3>
+        <p>Toque num avatar pra usar. Todos grátis, sem moldura.</p>
+        {error && <p className="auth-error" role="alert">{error}</p>}
+        <div className="avatar-grid">
+          {AVATARS.map((avatar) => (
+            <AvatarOption
+              key={avatar.id}
+              id={avatar.id}
+              name={avatar.name}
+              selected={currentAvatar === avatar.id}
+              disabled={busy}
+              onPick={(id) => { void save({ avatarId: id }, 'Avatar salvo!'); }}
+            />
+          ))}
+        </div>
       </section>
 
       <section className="perfil-block">

@@ -9,7 +9,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { handleAuth } from '../worker/auth.js';
 import { handleEmulador, parseLibraryPath } from '../worker/emulador.js';
 import {
-  EMULATOR_FILE_MESSAGE, EMULATOR_READY_MESSAGE, buildEmulatorHtml,
+  buildEmulatorHtml,
   checkRomFile, coreForFile, displayNameOf, favoriteKeyForLibrary, parentSetFor,
   isSaveFileName, pickAutoBios, sanitizeFavorites, systemById,
 } from '../src/games/emuladorConfig.ts';
@@ -196,48 +196,38 @@ test('nomes especiais ponta a ponta: listagem, capa, download, favorito, player'
   assert.equal(coreForFile(systemById('mastersystem'), SPECIAL), 'segaMS');
   const html = buildEmulatorHtml({
     gameFileName: SPECIAL,
-    gameName: 'Alex Kidd in Miracle World (USA, Europe) [!]',
+    gameUrl: 'blob:http://arena.local/rom',
     gameId: 42, core: 'segaMS', systemId: 'mastersystem',
   });
-  assert.ok(html.includes(EMULATOR_READY_MESSAGE));
-  assert.ok(html.includes(EMULATOR_FILE_MESSAGE));
-  assert.ok(html.includes('EJS_gameUrl = URL.createObjectURL(new Blob([e.data.gameData]))'));
-  assert.ok(!html.includes('blob:'), 'sem blob URL sem nome');
+  assert.ok(html.includes('EJS_gameUrl = "blob:http://arena.local/rom"'), 'gameUrl direto');
+  assert.ok(html.includes('EJS_gameName = "' + SPECIAL + '"'), 'nome exato com extensão');
+  assert.ok(!html.includes('localStorage'), 'sem settings semeados');
 });
 
-test('MAME pula tela de configurações/disclaimer e vai direto ao jogo', () => {
+test('MAME pula disclaimer/menu via defaultOptions; resto é padrão do motor', () => {
   const html = buildEmulatorHtml({
-    gameFileName: 'mslug.zip', gameName: 'mslug', gameId: 7,
-    core: 'mame2003_plus', systemId: 'arcade', biosFileName: 'neogeo.zip',
+    gameFileName: 'mslug.zip', gameUrl: 'blob:http://arena.local/rom', gameId: 7,
+    core: 'mame2003_plus', systemId: 'arcade',
+    bios: { name: 'neogeo.zip', url: 'blob:http://arena.local/bios' },
   });
   assert.ok(html.includes('mame2003-plus_skip_disclaimer'));
   assert.ok(html.includes('mame2003-plus_skip_warnings'));
   assert.ok(html.includes('mame2003-plus_display_setup'), 'nome real da opção do core');
   assert.ok(!html.includes('display_mame_menu'), 'nome errado não volta');
-  assert.ok(html.includes('settings:false'), 'sem botão/painel de configurações do EmulatorJS');
-  assert.ok(html.includes('.ejs_settings_parent'), 'painel de configurações escondido no iframe');
   assert.ok(html.includes('EJS_defaultOptions'));
-  assert.ok(html.includes('"mame"'), 'seed na chave genérica mame do EmulatorJS');
   const fbneo = buildEmulatorHtml({
-    gameFileName: 'mslug.zip', gameName: 'mslug', gameId: 7,
+    gameFileName: 'mslug.zip', gameUrl: 'blob:http://arena.local/rom', gameId: 7,
     core: 'arcade', systemId: 'arcade',
   });
   assert.ok(!fbneo.includes('skip_disclaimer'));
-  // Configuração bem feita em todo core: base leve, controles semeados
-  // reais (vazio matava teclado/gamepad), core salvo não troca o escolhido.
+  assert.ok(!fbneo.includes('EJS_defaultOptions'), 'FBNeo sem ajuste nosso');
   for (const h of [html, fbneo]) {
-    assert.ok(h.includes('"vsync":"enabled"'));
-    assert.ok(h.includes('"rewindEnabled":"disabled"'));
-    assert.ok(h.includes('delete arenaSaved.settings.retroarch_core'));
-    assert.ok(h.includes('virtual-gamepad'));
-    assert.ok(h.includes('arenaSaved.controlSettings = {'), 'controles reais semeados');
-    assert.ok(!h.includes('controlSettings = {}'), 'controles vazios não voltam');
-    assert.ok(h.includes('EJS_volume = 0.8'));
-    assert.ok(h.includes('volume:true') && h.includes('saveSavFiles:true'));
+    assert.ok(!h.includes('localStorage'), 'nenhum settings semeado');
+    assert.ok(!h.includes('EJS_defaultControls'), 'controles padrão');
+    assert.ok(!h.includes('EJS_Buttons'), 'menu/botões padrão do motor');
+    assert.ok(!h.includes('ejs_settings_parent'), 'painel de settings não é escondido');
   }
-  assert.ok(fbneo.includes('"arcade"'), 'seed FBNeo na chave genérica arcade');
 });
-
 test('paginação R2: ~300 ROMs não truncam (cursor loop)', async () => {
   const enc = new TextEncoder();
   const extra = Array.from({ length: 300 }, (_, i) => [
@@ -291,14 +281,13 @@ test('.srm é save: aviso claro e nunca ROM recomendada', () => {
   assert.equal(checkRomFile('Sonic.gg', 131072, 'mastersystem').warning, undefined);
 });
 
-test('tela entrega File com nome ao iframe e preserva o core escolhido', () => {
+test('tela entrega blob URL direto ao player e preserva o core escolhido', () => {
   const tela = readFileSync(new URL('../src/games/Emulador.tsx', import.meta.url), 'utf8');
-  assert.ok(tela.includes('EMULATOR_READY_MESSAGE'), 'handshake com o iframe');
-  assert.ok(tela.includes('gameData'), 'ArrayBuffer da ROM pro player (File quebra o EmulatorJS)');
-  assert.ok(tela.includes('new File([blob], name'), 'blob da pasta vira File com nome exato');
+  assert.ok(tela.includes('URL.createObjectURL'), 'blob URL da ROM/BIOS/pai');
+  assert.ok(!tela.includes('arrayBuffer()'), 'sem postMessage de ArrayBuffer');
   assert.ok(tela.includes('coreForFile(system, fileName, coreRef.current)'), 'core escolhido preservado');
   assert.ok(tela.includes("encodeURIComponent(entry.path)"), 'path especial encoded na rota arquivo');
-  assert.ok(!tela.includes('gameUrl:'), 'sem blob URL como ROM');
+  assert.ok(tela.includes('gameUrl: rom.url'), 'gameUrl direto no player padrão');
 });
 
 test('causa raiz: File quebra o EmulatorJS; blob+gameName com extensão e BIOS externalFiles executam', () => {
@@ -318,15 +307,15 @@ test('causa raiz: File quebra o EmulatorJS; blob+gameName com extensão e BIOS e
   assert.equal(getBaseFileName('blob:https://arena/uuid', 'mslug.zip'), 'mslug.zip');
   assert.equal(getBaseFileName('blob:https://arena/uuid', SPECIAL), 'Alex Kidd in Miracle World (USA, Europe) [].sms');
   const html = buildEmulatorHtml({
-    gameFileName: 'mslug.zip', gameName: 'mslug', gameId: 1,
-    core: 'arcade', systemId: 'arcade', biosFileName: 'neogeo.zip',
+    gameFileName: 'mslug.zip', gameUrl: 'blob:http://arena.local/rom', gameId: 1,
+    core: 'arcade', systemId: 'arcade', bios: { name: 'neogeo.zip', url: 'blob:http://arena.local/bios' },
   });
   assert.ok(html.includes('EJS_gameName = "mslug.zip"'));
-  assert.ok(html.includes('EJS_externalFiles = arenaExternal'));
+  assert.ok(html.includes('EJS_externalFiles = {"/neogeo.zip":"blob:http://arena.local/bios"}'));
   assert.ok(html.includes('"/neogeo.zip"'), 'BIOS escrita no caminho exato do FS');
   assert.ok(!html.includes('EJS_biosUrl'), 'biosUrl com File/blob nunca mais');
-  assert.ok(html.includes('arena-emulador-etapa'), 'diagnóstico por etapa');
-  assert.ok(html.includes('nao-iniciou'), 'timeout vira erro visível, não tela preta');
+  assert.ok(html.includes('arena-emulador-etapa'), 'avisa quando o jogo começa');
+  assert.ok(html.includes('EJS_onGameStart'));
 });
 
 test('clone split kf2k2mp2: pai kof2002.zip ao lado da ROM e da BIOS no FS', () => {
@@ -337,14 +326,14 @@ test('clone split kf2k2mp2: pai kof2002.zip ao lado da ROM e da BIOS no FS', () 
   assert.equal(parentSetFor('kof2002.zip'), null);
   assert.equal(parentSetFor('mslug.zip'), null);
   const html = buildEmulatorHtml({
-    gameFileName: 'kf2k2mp2.zip', gameName: 'kf2k2mp2', gameId: 2,
+    gameFileName: 'kf2k2mp2.zip', gameUrl: 'blob:http://arena.local/rom', gameId: 2,
     core: 'mame2003_plus', systemId: 'arcade',
-    biosFileName: 'neogeo.zip', parentFileName: 'kof2002.zip',
+    bios: { name: 'neogeo.zip', url: 'blob:http://arena.local/bios' }, parent: { name: 'kof2002.zip', url: 'blob:http://arena.local/pai' },
   });
   assert.ok(html.includes('EJS_gameName = "kf2k2mp2.zip"'), 'ROM com nome do set');
   assert.ok(html.includes('"/neogeo.zip"'), 'BIOS na raiz do FS');
   assert.ok(html.includes('"/kof2002.zip"'), 'pai zip inteiro na raiz, ao lado da ROM');
-  assert.ok(html.includes('e.data.parentData'), 'pai vem da biblioteca via postMessage');
+  assert.ok(html.includes('"/kof2002.zip":"blob:http://arena.local/pai"'), 'pai via externalFiles blob');
   assert.ok(!html.includes('EJS_gameParentUrl'), 'gameParentUrl descompacta e espalha o pai');
   const tela = readFileSync(new URL('../src/games/Emulador.tsx', import.meta.url), 'utf8');
   assert.ok(tela.includes('parentSetFor(fileName)'), 'tela busca o pai automático');

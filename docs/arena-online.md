@@ -97,10 +97,9 @@ antes do reset.
 - Resultado de cada rodada encerrada vai pra `match_results` (revanche não
   apaga). Pontos provisórios: vitória 100, empate 40, derrota 10.
   Ranking geral e por jogo, top 50 + posição do jogador. Começa do zero.
-- MARKYS STORE: grade com filtro por tipo/valor/raridade, item com
-  descrição, visualização e comprar. Compra com MARKYS COINS (débito
-  condicional ao saldo, sem duplicar), item pra sempre no inventário
-  (avatar/moldura/tema, equipar). Pacote de coins em R$ ainda sem
-  Asaas: botão honesto, sem fingir compra. Preços provisórios.
+- Loja encerrada por ordem de dan (2026-12-18): sem compras, coins,
+  molduras, temas ou inventário; rotas `/api/loja*` respondem 410. No
+  lugar, **APOIE O PROJETO** com Pix voluntário (ver `docs/perfil.md`)
+  e 24 avatares grátis sem moldura.
 - Migração `0006_salas_ranking_loja.sql` precisa ser aplicada no D1
   remoto antes do deploy deste passo.

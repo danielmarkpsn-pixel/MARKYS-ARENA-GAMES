@@ -6,10 +6,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  buildDefaultControls, defaultControlMapping, displayNameOf,
-  favoriteKeyForLibrary, favoriteKeyForLocal, gamepadButtonName,
-  matchesSearch, pickAutoBios, sanitizeFavorites, sanitizeGamepadMapping,
-  systemById, toggleFavorite,
+  displayNameOf, favoriteKeyForLibrary, favoriteKeyForLocal, gamepadButtonName,
+  matchesSearch, pickAutoBios, sanitizeFavorites, systemById, toggleFavorite,
 } from '../src/games/emuladorConfig.ts';
 
 test('busca por nome ignora acento e caixa', () => {
@@ -53,16 +51,6 @@ test('controle USB/Bluetooth: índice físico vira nome do EmulatorJS', () => {
   assert.equal(gamepadButtonName(12), 'DPAD_UP');
   assert.equal(gamepadButtonName(20), 'BUTTON_21');
   assert.equal(gamepadButtonName(-1), '');
-});
-
-test('mapeamento do controle sanitiza e entra no EJS_defaultControls', () => {
-  const mapping = sanitizeGamepadMapping({ 8: 'BUTTON_2', 0: '";evil', 99: 'BUTTON_1' });
-  assert.equal(mapping[8], 'BUTTON_2');
-  assert.equal(mapping[0], 'BUTTON_2'); // padrão do slot B, lixo recusado
-  const controls = buildDefaultControls(defaultControlMapping(), mapping);
-  assert.equal(controls['0']['8'].value2, 'BUTTON_2');
-  assert.equal(controls['0']['8'].value, 'z'); // teclado segue junto
-  assert.equal(controls['0']['4'].value2, 'DPAD_UP');
 });
 
 test('tela limpa: sem remover BIOS, sem exigências, com busca e favoritos', () => {

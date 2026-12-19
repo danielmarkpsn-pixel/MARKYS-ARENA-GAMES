@@ -74,7 +74,7 @@ test('Dreamcast sem core no EmulatorJS estável: não jogável, motivo declarado
   assert.match(dc.unavailableNote, /não tem core de Dreamcast/);
   assert.equal(isValidCore(dc, 'dreamcast'), false);
   assert.throws(() => buildEmulatorHtml({
-    gameFileName: 'jogo.cdi', gameName: 'jogo', gameId: 1, core: 'dreamcast', systemId: 'dreamcast',
+    gameFileName: 'jogo.cdi', gameUrl: 'blob:http://arena.local/rom', gameId: 1, core: 'dreamcast', systemId: 'dreamcast',
   }), /ainda não tem core/);
   for (const id of RETRO.filter(i => i !== 'dreamcast')) {
     assert.equal(systemById(id).playable, true, id);
@@ -120,29 +120,29 @@ test('BIOS local sem limitador, reconhecida na biblioteca', () => {
   assert.equal(isBiosFileName(systemById('arcade'), 'neogeo.zip'), true);
 });
 
-test('HTML retrô: core do sistema, BIOS só File local, caminho recusado', () => {
+test('HTML retrô: core do sistema, BIOS só blob local, caminho recusado', () => {
   const html = buildEmulatorHtml({
-    gameFileName: 'jogo.iso', gameName: 'jogo', gameId: 42,
-    core: 'psx', systemId: 'psx', biosFileName: 'scph5501.bin',
+    gameFileName: 'jogo.iso', gameUrl: 'blob:http://arena.local/rom', gameId: 42,
+    core: 'psx', systemId: 'psx', bios: { name: 'scph5501.bin', url: 'blob:http://arena.local/bios' },
   });
   assert.ok(html.includes('EJS_core = "psx"'));
-  assert.ok(html.includes('EJS_gameUrl = URL.createObjectURL(new Blob([e.data.gameData]))'));
-  assert.ok(html.includes('EJS_externalFiles = arenaExternal'), 'BIOS via externalFiles com nome exato (File/blob em biosUrl quebra)');
+  assert.ok(html.includes('EJS_gameUrl = "blob:http://arena.local/rom"'));
+  assert.ok(html.includes('EJS_externalFiles = {"/scph5501.bin":"blob:http://arena.local/bios"}'), 'BIOS via externalFiles com nome exato');
   assert.ok(html.includes('"/scph5501.bin"'));
   assert.throws(() => buildEmulatorHtml({
-    gameFileName: 'jogo.iso', gameName: 'jogo', gameId: 1, core: 'psx', systemId: 'psx',
-    biosFileName: 'https://exemplo.com/scph5501.bin',
+    gameFileName: 'jogo.iso', gameUrl: 'blob:http://arena.local/rom', gameId: 1, core: 'psx', systemId: 'psx',
+    bios: { name: 'scph5501.bin', url: 'https://exemplo.com/scph5501.bin' },
   }));
   assert.throws(() => buildEmulatorHtml({
-    gameFileName: 'https://exemplo.com/jogo.iso', gameName: 'jogo', gameId: 1,
+    gameFileName: 'https://exemplo.com/jogo.iso', gameUrl: 'blob:http://arena.local/rom', gameId: 1,
     core: 'psx', systemId: 'psx',
   }));
   // Core de outro sistema não entra.
   assert.throws(() => buildEmulatorHtml({
-    gameFileName: 'jogo.iso', gameName: 'jogo', gameId: 1, core: 'snes', systemId: 'psx',
+    gameFileName: 'jogo.iso', gameUrl: 'blob:http://arena.local/rom', gameId: 1, core: 'snes', systemId: 'psx',
   }));
   const snes = buildEmulatorHtml({
-    gameFileName: 'jogo.sfc', gameName: 'jogo', gameId: 1, core: 'snes', systemId: 'snes',
+    gameFileName: 'jogo.sfc', gameUrl: 'blob:http://arena.local/rom', gameId: 1, core: 'snes', systemId: 'snes',
   });
   assert.ok(snes.includes('EJS_core = "snes"'));
   assert.ok(!snes.includes('EJS_externalFiles'));

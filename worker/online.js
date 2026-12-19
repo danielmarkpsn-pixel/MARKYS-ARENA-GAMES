@@ -11,7 +11,7 @@
 // é users.last_seen_at (janela de 3 min, igual a Amigos).
 // Só participantes veem/jogam; terceiro recebe 404 genérico, como se a
 // partida não existisse. Nunca expõe e-mail, senha ou token de ninguém.
-import { json, sameOrigin, readJsonBody, userFromSession, normalizeFrameId } from './auth.js';
+import { json, sameOrigin, readJsonBody, userFromSession, normalizeAvatarId } from './auth.js';
 
 import { game as damas } from './games/damas.js';
 import { game as xadrez } from './games/xadrez.js';
@@ -116,8 +116,7 @@ function publicPlayer(row, now = Date.now()) {
   return {
     id: row.id,
     nickname: row.nickname,
-    avatarId: row.avatar_id,
-    frameId: normalizeFrameId(row.frame_id),
+    avatarId: normalizeAvatarId(row.avatar_id),
     online: Boolean(row.last_seen_at) && now - Date.parse(row.last_seen_at) <= ONLINE_WINDOW_MS,
     lastSeenAt: row.last_seen_at ?? null,
   };
@@ -127,9 +126,9 @@ async function loadMatch(db, matchId) {
   if (typeof matchId !== 'string' || !matchId || matchId.length > 80) return null;
   return db.prepare(
     `SELECT m.*,
-            ux.nickname AS x_nickname, ux.avatar_id AS x_avatar, ux.frame_id AS x_frame,
+            ux.nickname AS x_nickname, ux.avatar_id AS x_avatar,
             ux.last_seen_at AS x_seen,
-            uo.nickname AS o_nickname, uo.avatar_id AS o_avatar, uo.frame_id AS o_frame,
+            uo.nickname AS o_nickname, uo.avatar_id AS o_avatar,
             uo.last_seen_at AS o_seen
      FROM matches m
      JOIN users ux ON ux.id = m.player_x
@@ -160,11 +159,11 @@ function matchDetail(match, meId) {
     players: {
       x: publicPlayer({
         id: match.player_x, nickname: match.x_nickname, avatar_id: match.x_avatar,
-        frame_id: match.x_frame, last_seen_at: match.x_seen,
+        last_seen_at: match.x_seen,
       }, now),
       o: publicPlayer({
         id: match.player_o, nickname: match.o_nickname, avatar_id: match.o_avatar,
-        frame_id: match.o_frame, last_seen_at: match.o_seen,
+        last_seen_at: match.o_seen,
       }, now),
     },
     serverNow: now,
@@ -202,9 +201,9 @@ function matchSummary(match, meId) {
 export async function activeMatchesFor(db, meId) {
   const { results } = await db.prepare(
     `SELECT m.*,
-            ux.nickname AS x_nickname, ux.avatar_id AS x_avatar, ux.frame_id AS x_frame,
+            ux.nickname AS x_nickname, ux.avatar_id AS x_avatar,
             ux.last_seen_at AS x_seen,
-            uo.nickname AS o_nickname, uo.avatar_id AS o_avatar, uo.frame_id AS o_frame,
+            uo.nickname AS o_nickname, uo.avatar_id AS o_avatar,
             uo.last_seen_at AS o_seen
      FROM matches m
      JOIN users ux ON ux.id = m.player_x
@@ -320,14 +319,14 @@ function roomSummary(row, meId, now = Date.now()) {
     mine: row.host_id === meId,
     host: publicPlayer({
       id: row.host_id, nickname: row.host_nickname, avatar_id: row.host_avatar,
-      frame_id: row.host_frame, last_seen_at: row.host_seen,
+      last_seen_at: row.host_seen,
     }, now),
     matchId: row.match_id ?? null,
     createdAt: row.created_at,
   };
 }
 const ROOM_SELECT = `SELECT r.*, u.nickname AS host_nickname, u.avatar_id AS host_avatar,
-       u.frame_id AS host_frame, u.last_seen_at AS host_seen
+       u.last_seen_at AS host_seen
   FROM public_rooms r JOIN users u ON u.id = r.host_id`;
 
 async function handleSalas(request, env, me, path) {
