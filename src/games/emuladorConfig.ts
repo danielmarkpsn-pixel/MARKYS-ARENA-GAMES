@@ -660,17 +660,40 @@ function validLocalFileName(name: string): boolean {
     && !/[/\\\u0000-\u001f\u007f]/.test(name) && name.trim().length > 0;
 }
 
+// Nome genérico que o EmulatorJS usa na chave de settings salvos
+// (getCores/getLocalStorageKey do emulator.js 4.2.3 do CDN).
+const GENERIC_CORE_NAME: Record<string, string> = {
+  mame2003_plus: 'mame', arcade: 'arcade', psx: 'psx', snes: 'snes',
+  segaMD: 'segaMD', segaMS: 'segaMS', nes: 'nes', gba: 'gba', gb: 'gb',
+  n64: 'n64',
+};
+export function genericCoreName(core: string): string {
+  return GENERIC_CORE_NAME[core] ?? core;
+}
+
 export function coreDefaultOptions(core: string): Record<string, string> {
+  // Base leve e jogável pra todo sistema (nomes conferidos no
+  // emulator.js do CDN): sem shader/rewind pesando, vsync ligado,
+  // save de bateria gravado a cada 60s, FPS escondido.
+  const base: Record<string, string> = {
+    vsync: 'enabled',
+    shader: 'disabled',
+    rewindEnabled: 'disabled',
+    fps: 'hide',
+    'save-save-interval': '60',
+    'menu-bar-button': 'visible',
+  };
   // MAME abre tela de configurações/disclaimer pedindo OK: pular direto
   // ao jogo. Configurações seguem acessíveis pelo menu do EmulatorJS.
   if (core === 'mame2003_plus') return {
+    ...base,
     'mame2003-plus_skip_disclaimer': 'enabled',
     'mame2003-plus_skip_warnings': 'enabled',
     // Nome real da opção no core (core_options.c): display_setup, não
     // display_mame_menu — com o nome errado o menu do MAME abria direto.
     'mame2003-plus_display_setup': 'disabled',
   };
-  return {};
+  return base;
 }
 
 export function buildEmulatorHtml(opts: {
@@ -708,7 +731,9 @@ export function buildEmulatorHtml(opts: {
     // settings e menu de contexto do EmulatorJS ficam fora; configurações
     // são pelo menu lateral da Arena. Controles de toque continuam.
     '.ejs_settings_parent,.ejs_context_menu,.ejs_cheat_parent{display:none!important}',
-    '.ejs_start_button{width:96px!important;height:96px!important}</style></head><body>',
+    '.ejs_start_button{width:96px!important;height:96px!important}',
+    ...(['psx', 'n64'].includes(opts.core) ? [] : ['.ejs_canvas{image-rendering:pixelated}']),
+    '</style></head><body>',
     '<div id="game"></div>',
     '<script>',
     'var arenaDiag = ' + diag + ';',
@@ -728,16 +753,21 @@ export function buildEmulatorHtml(opts: {
     'EJS_language = "pt-BR";',
     'EJS_color = "#d9b66d";',
     'EJS_startOnLoaded = true;',
-    ...(Object.keys(coreDefaultOptions(opts.core)).length ? [
-      'EJS_defaultOptions = ' + JSON.stringify(coreDefaultOptions(opts.core)).replace(/</g, '\\u003c') + ';',
-      // getCoreSettings do EmulatorJS ignora defaultOptions sem settings
-      // salvos: semear o localStorage (mesclando) pra opção valer já.
-      'try { var arenaKey = "ejs-" + ' + String(Math.trunc(opts.gameId)) + ' + "-mame-" + ' + jsString(opts.gameFileName) + ' + "-settings"; var arenaSaved = {}; try { arenaSaved = JSON.parse(localStorage.getItem(arenaKey) || "{}") || {}; } catch (e) {} arenaSaved.settings = Object.assign({}, arenaSaved.settings || {}, EJS_defaultOptions); if (!arenaSaved.controlSettings) arenaSaved.controlSettings = {}; if (!Array.isArray(arenaSaved.cheats)) arenaSaved.cheats = []; localStorage.setItem(arenaKey, JSON.stringify(arenaSaved)); } catch (e) {}',
-    ] : []),
+    'EJS_volume = 0.8;',
+    'EJS_alignStartButton = "center";',
+    'EJS_backgroundColor = "#000000";',
+    'EJS_defaultOptions = ' + JSON.stringify(coreDefaultOptions(opts.core)).replace(/</g, '\\u003c') + ';',
+    // Semear settings salvos (mesclando, nossos valores vencem) pra
+    // opção valer já na primeira abertura e ajuste antigo não quebrar:
+    // - retroarch_core salvo trocava o core escolhido (MAME/FBNeo);
+    // - virtual-gamepad desligado deixava celular sem controles;
+    // - controlSettings vazio MATAVA teclado/gamepad (loadSettings
+    //   substitui os controles pelo salvo) — semear os controles reais.
+    'try { var arenaKey = "ejs-" + ' + String(Math.trunc(opts.gameId)) + ' + "-" + ' + jsString(genericCoreName(opts.core)) + ' + "-" + ' + jsString(opts.gameFileName) + ' + "-settings"; var arenaSaved = {}; try { arenaSaved = JSON.parse(localStorage.getItem(arenaKey) || "{}") || {}; } catch (e) {} arenaSaved.settings = Object.assign({}, arenaSaved.settings || {}, EJS_defaultOptions); delete arenaSaved.settings.retroarch_core; if (window.matchMedia && matchMedia("(pointer: coarse)").matches) arenaSaved.settings["virtual-gamepad"] = "enabled"; arenaSaved.controlSettings = ' + JSON.stringify(buildDefaultControls(sanitizeControlMapping(opts.controls), sanitizeGamepadMapping(opts.gamepadControls))).replace(/</g, '\\u003c') + '; if (!Array.isArray(arenaSaved.cheats)) arenaSaved.cheats = []; localStorage.setItem(arenaKey, JSON.stringify(arenaSaved)); } catch (e) {}',
     'EJS_onGameStart = function () { arenaSetStage("jogando"); };',
     'EJS_ready = function () { arenaSetStage("emulador pronto"); };',
     ...((opts.controls || opts.gamepadControls) ? ['EJS_defaultControls = ' + JSON.stringify(buildDefaultControls(sanitizeControlMapping(opts.controls), sanitizeGamepadMapping(opts.gamepadControls))).replace(/</g, '\\u003c') + ';'] : []),
-    'EJS_Buttons = { playPause:true, restart:true, mute:true, settings:false, fullscreen:true, saveState:true, loadState:true, screenRecord:false, gamepad:false, cheat:false, volume:false, saveSavFiles:false, loadSavFiles:false, quickSave:true, quickLoad:true, screenshot:false, cacheManager:false, exitEmulation:false };',
+    'EJS_Buttons = { playPause:true, restart:true, mute:true, settings:false, fullscreen:true, saveState:true, loadState:true, screenRecord:false, gamepad:true, cheat:false, volume:true, saveSavFiles:true, loadSavFiles:true, quickSave:true, quickLoad:true, screenshot:false, cacheManager:false, exitEmulation:false };',
     'var arenaStarted = false;',
     'var arenaFileTimer = setTimeout(function () { if (!arenaStarted) arenaPost(' + jsString(EMULATOR_ERROR_MESSAGE) + ', "arquivo-nao-chegou"); }, 20000);',
     // Se o jogo não começar em 90s, avisa com a etapa onde parou (core
