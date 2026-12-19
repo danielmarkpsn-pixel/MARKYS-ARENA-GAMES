@@ -1,4 +1,5 @@
-import { handleAuth, handleAdmin, handlePerfil } from './auth.js';
+import { handleAuth, handleAdmin, handlePerfil, handleAvatar } from './auth.js';
+import { handleChat } from './chat.js';
 import { handleAmigos } from './amigos.js';
 import { handleOnline } from './online.js';
 import { handleEmulador } from './emulador.js';
@@ -12,6 +13,8 @@ export default {
         if (url.pathname === '/api/destaques') return await handleDestaques(env);
         if (url.pathname.startsWith('/api/admin/')) return await handleAdmin(request, env);
         if (url.pathname === '/api/perfil') return await handlePerfil(request, env);
+        if (url.pathname.startsWith('/api/avatar/')) return await handleAvatar(request, env);
+        if (url.pathname.startsWith('/api/chat/')) return await handleChat(request, env);
         if (url.pathname.startsWith('/api/amigos')) return await handleAmigos(request, env);
         if (url.pathname.startsWith('/api/online')) return await handleOnline(request, env);
         if (url.pathname.startsWith('/api/emulador')) return await handleEmulador(request, env);

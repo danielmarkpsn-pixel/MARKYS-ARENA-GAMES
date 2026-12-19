@@ -90,7 +90,7 @@ export function nicknameKey(nickname) {
 }
 
 // ---------- perfil ----------
-// 24 avatares grátis pra todo mundo, sem moldura e sem compra (loja
+// 24 avatares grátis pra todo mundo, na moldura dourada da casa, sem compra (loja
 // encerrada por ordem de dan; no lugar, APOIE O PROJETO via Pix).
 // Id fora da lista é recusado ao salvar; conta antiga com avatar fora
 // da lista (premium da loja, 'padrao') normaliza pra um válido na
@@ -103,6 +103,30 @@ export const FREE_AVATARS = [
 export const normalizeAvatarId = (avatarId) =>
   avatarId === 'dragao-real' ? 'dragao'
     : FREE_AVATARS.includes(avatarId) ? avatarId : 'leao';
+// Avatar próprio: data URL de imagem redimensionada no aparelho.
+// Servidor valida tipo e tamanho; nada de SVG (script) nem arquivo gigante.
+export const AVATAR_IMAGE_MAX_CHARS = 160_000; // ~120 KB binários
+export function validateAvatarImage(value) {
+  if (typeof value !== 'string') return null;
+  if (value.length > AVATAR_IMAGE_MAX_CHARS) return null;
+  const m = value.match(/^data:image\/(webp|jpeg|png);base64,([A-Za-z0-9+/=]+)$/);
+  if (!m) return null;
+  // Assinatura real do arquivo, não só o rótulo.
+  try {
+    const bin = atob(m[2].slice(0, 24));
+    const b = [...bin].map((c) => c.charCodeAt(0));
+    const ok = m[1] === 'png'
+      ? b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47
+      : m[1] === 'jpeg'
+        ? b[0] === 0xff && b[1] === 0xd8
+        : bin.startsWith('RIFF') && bin.slice(8, 12) === 'WEBP';
+    return ok ? value : null;
+  } catch { return null; }
+}
+export const avatarFields = (row) => ({
+  avatarCustom: Boolean(row?.avatar_image),
+  avatarVersion: row?.avatar_updated_at ?? null,
+});
 export function normalizeBio(value) {
   if (typeof value !== 'string') return null;
   const bio = value.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().replace(/\s+/g, ' ');
@@ -127,6 +151,7 @@ function publicUser(row) {
     email: row.email,
     nickname: row.nickname,
     avatarId: normalizeAvatarId(row.avatar_id),
+    ...avatarFields(row),
     bio: row.bio ?? '',
     createdAt: row.created_at ?? null,
     isAdmin: row.is_admin === 1,
@@ -151,11 +176,11 @@ export function sameOrigin(request) {
   const fetchSite = request.headers.get('sec-fetch-site');
   return !fetchSite || fetchSite === 'same-origin' || fetchSite === 'none';
 }
-export async function readJsonBody(request) {
+export async function readJsonBody(request, maxChars = 8192) {
   const type = request.headers.get('content-type') || '';
   if (!type.includes('application/json')) return null;
   const text = await request.text();
-  if (text.length > 8192) return null;
+  if (text.length > maxChars) return null;
   try { return JSON.parse(text); } catch { return null; }
 }
 function clientIp(request) {
@@ -295,7 +320,7 @@ async function adminUsuarios(request, env) {
     .bind(...params).first();
   const { results } = await env.DB.prepare(
     `SELECT u.id, u.nickname, u.email, u.created_at,
-            u.avatar_id, u.is_admin,
+            u.avatar_id, u.avatar_image, u.avatar_updated_at, u.is_admin,
             (SELECT MAX(s.created_at) FROM sessions s WHERE s.user_id = u.id) AS ultima_sessao
      FROM users u ${where}
      ORDER BY u.created_at DESC
@@ -308,6 +333,7 @@ async function adminUsuarios(request, env) {
       email: row.email,
       criadoEm: row.created_at,
       avatarId: normalizeAvatarId(row.avatar_id),
+    ...avatarFields(row),
       isAdmin: row.is_admin === 1,
       ultimaSessao: row.ultima_sessao ?? null,
     })),
@@ -340,14 +366,27 @@ export async function handlePerfil(request, env) {
   if (!sameOrigin(request)) return json(403, { error: 'Origem não permitida.' });
   const user = await userFromSession(env.DB, request);
   if (!user) return json(401, { error: 'Entre para continuar.' });
-  const body = await readJsonBody(request);
+  const body = await readJsonBody(request, AVATAR_IMAGE_MAX_CHARS + 8192);
   if (!body || typeof body !== 'object') return json(400, { error: 'Dados inválidos.' });
 
   const sets = [];
   const params = [];
   if ('avatarId' in body) {
     if (!FREE_AVATARS.includes(body.avatarId)) return json(400, { error: 'Avatar indisponível.' });
-    sets.push('avatar_id = ?'); params.push(body.avatarId);
+    // Escolher da lista volta pros 24: imagem própria sai.
+    sets.push('avatar_id = ?', 'avatar_image = NULL', 'avatar_updated_at = ?');
+    params.push(body.avatarId, new Date().toISOString());
+  }
+  if ('avatarImage' in body) {
+    if (body.avatarImage === null) {
+      sets.push('avatar_image = NULL', 'avatar_updated_at = ?');
+      params.push(new Date().toISOString());
+    } else {
+      const image = validateAvatarImage(body.avatarImage);
+      if (!image) return json(400, { error: 'Imagem inválida ou grande demais. Use JPG, PNG ou WebP.' });
+      sets.push('avatar_image = ?', 'avatar_updated_at = ?');
+      params.push(image, new Date().toISOString());
+    }
   }
   if ('nickname' in body) {
     const nickname = normalizeNickname(body.nickname);
@@ -446,4 +485,29 @@ export async function handleAuth(request, env) {
   }
 
   return json(404, { error: 'Não encontrado.' });
+}
+
+// GET /api/avatar/:userId — imagem própria do avatar (pública entre
+// jogadores, como o apelido). Cache por versão (?v=avatar_updated_at).
+export async function handleAvatar(request, env) {
+  if (!env.DB) return json(503, { error: 'Login em configuração.' });
+  const found = new URL(request.url).pathname.match(/^\/api\/avatar\/([^/]+)$/);
+  if (!found || request.method !== 'GET') return json(404, { error: 'Não encontrado.' });
+  let row = null;
+  try {
+    row = await env.DB.prepare('SELECT avatar_image FROM users WHERE id = ?')
+      .bind(decodeURIComponent(found[1])).first();
+  } catch { /* migração 0007 ainda não aplicada */ }
+  const image = row?.avatar_image ? validateAvatarImage(row.avatar_image) : null;
+  if (!image) return json(404, { error: 'Sem imagem própria.' });
+  const [, type, b64] = image.match(/^data:(image\/(?:webp|jpeg|png));base64,(.+)$/);
+  const bin = atob(b64);
+  const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+  return new Response(bytes, {
+    headers: {
+      'content-type': type,
+      'cache-control': 'public, max-age=86400, immutable',
+      'x-content-type-options': 'nosniff',
+    },
+  });
 }
