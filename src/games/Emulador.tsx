@@ -6,9 +6,10 @@ import {
 } from 'lucide-react';
 import GameHud from './GameHud';
 import {
-  CONTROL_ACTIONS, buildEmulatorHtml, checkBiosFile, checkRomFile, coreForFile,
+  CONTROL_ACTIONS, autoCoverFor, buildEmulatorHtml, checkBiosFile, checkRomFile, coreForFile,
   displayNameOf, extensionsLabel, favoriteKeyForLibrary, favoriteKeyForLocal, formatBytes,
   gameIdFor, gamepadButtonName, libraryFolder, matchesSearch, parentSetFor, pickAutoBios,
+  probableFailureReasons,
   sanitizeFavorites, systemById, toggleFavorite,
   type EmulatorSystemId, type LibraryKind,
 } from './emuladorConfig';
@@ -58,6 +59,10 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
   const [warning, setWarning] = useState('');
   const [notice, setNotice] = useState('');
   const [loadError, setLoadError] = useState(false);
+  const [refused, setRefused] = useState('');
+  const [started, setStarted] = useState(false);
+  const [slowLoad, setSlowLoad] = useState(false);
+  const [parentMissing, setParentMissing] = useState<string | null>(null);
   const [loadDiag, setLoadDiag] = useState('');
   const [session, setSession] = useState(0);
   const [library, setLibrary] = useState<Library | null>(null);
@@ -97,16 +102,28 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       if (event.source !== frameRef.current?.contentWindow) return;
-      const data = event.data as { type?: string; message?: string; diag?: string } | null;
-      if (data?.type === 'arena-emulador-erro') {
+      const data = event.data as { type?: string; message?: string; diag?: string; refused?: boolean } | null;
+      if (data?.type === 'arena-emulador-erro' && data.refused) {
+        // Core recusou o conteúdo (menu do RetroArch): mantém o player e
+        // mostra o motivo provável em vez de menu mudo.
+        setRefused(data.message ?? 'o core recusou este jogo');
+      } else if (data?.type === 'arena-emulador-erro') {
         setLoadDiag([data.diag, data.message].filter(Boolean).join(' · '));
         setLoadError(true);
       }
-      if (data?.type === 'arena-emulador-etapa') setLoadError(false);
+      if (data?.type === 'arena-emulador-etapa') { setLoadError(false); setStarted(true); setSlowLoad(false); }
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
   }, []);
+
+  // Sem sinal de jogo rodando em 60s (PS1/N64 grandes demoram): avisa com
+  // o motivo provável, sem derrubar o player.
+  useEffect(() => {
+    if (!rom || started) return;
+    const timer = window.setTimeout(() => setSlowLoad(true), 60000);
+    return () => window.clearTimeout(timer);
+  }, [rom, started, session]);
 
   // Controle USB/Bluetooth: teste ao vivo no painel CONTROLES (quem
   // remapeia é o menu Control Settings do próprio emulador).
@@ -197,6 +214,7 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
     // automática na biblioteca; sem pai, avisa em vez de cair no menu
     // do RetroArch sem explicação.
     setParent(null);
+    setParentMissing(null);
     const parentSet = system.id === 'arcade' ? parentSetFor(fileName) : null;
     if (parentSet) {
       const entry = libraryRef.current?.roms.find(r => r.name.toLowerCase() === parentSet + '.zip');
@@ -206,6 +224,7 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
           setParent({ name: entry.name, url: makeBlobUrl(parentBlob) });
         } catch { setNotice('Não consegui carregar a ROM pai ' + parentSet + '.zip — este clone não abre sem ela.'); }
       } else {
+        setParentMissing(parentSet);
         setNotice('Este jogo é clone e precisa da ROM pai ' + parentSet + '.zip na pasta MAME/ROMS pra abrir.');
       }
     }
@@ -213,6 +232,9 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
     setError('');
     setWarning(check.warning ?? '');
     setLoadError(false);
+    setRefused('');
+    setStarted(false);
+    setSlowLoad(false);
     // Extensão inequívoca dita o core (.sms/.gg → segaMS); .zip preserva a
     // escolha FBNeo ⇄ MAME 2003 feita no painel.
     setCore(coreForFile(system, fileName, coreRef.current));
@@ -259,6 +281,9 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
     setRom(null);
     setWarning('');
     setLoadError(false);
+    setRefused('');
+    setStarted(false);
+    setSlowLoad(false);
     if (fileRef.current) fileRef.current.value = '';
   };
   const fullscreen = () => {
@@ -278,14 +303,25 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
   const autoBios = library ? pickAutoBios(system, library.bios) : null;
   const coreLabel = system.cores.find(c => c.id === core)?.label ?? core;
 
-  const coverOf = (entry: LibraryEntry, big = false) => coverUrls[entry.path]
-    ? <img src={coverUrls[entry.path]} alt={`Capa de ${displayNameOf(entry.name)}`} draggable={false} />
-    : (
-      <span className={big ? 'emu-cover-fallback big' : 'emu-cover-fallback'} aria-hidden="true">
-        <b>{displayNameOf(entry.name).split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase()}</b>
-        <small>{displayNameOf(entry.name)}</small>
+  // Capa real de COVERS vence; sem ela, capa automática procedural:
+  // cor/padrão próprios do jogo sobre preto/dourado da casa.
+  const coverOf = (entry: LibraryEntry, big = false) => {
+    if (coverUrls[entry.path]) {
+      return <img src={coverUrls[entry.path]} alt={`Capa de ${displayNameOf(entry.name)}`} draggable={false} />;
+    }
+    const cover = autoCoverFor(system, entry.name);
+    return (
+      <span className={'emu-auto-cover pattern-' + cover.pattern + (big ? ' big' : '')} aria-hidden="true"
+        style={{
+          '--cover-hue': cover.hue, '--cover-hue2': cover.hue2, '--cover-angle': cover.angle + 'deg',
+        } as React.CSSProperties}>
+        <span className="emu-auto-cover-system">{cover.systemLabel}</span>
+        <span className="emu-auto-cover-emblem">{cover.initials}</span>
+        <span className="emu-auto-cover-title">{cover.title}</span>
+        <span className="emu-auto-cover-foot">MARKYS ARENA</span>
       </span>
     );
+  };
 
   const favButton = (key: string, label: string) => (
     <button type="button" className={favorites.includes(key) ? 'emu-fav active' : 'emu-fav'}
@@ -735,6 +771,19 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
                   />
                 )}
               </div>
+              {(refused || slowLoad) && (
+                <div className="emu-refused" role="alert">
+                  <b>{refused ? 'O core recusou este jogo' : 'O jogo ainda não deu sinal de vida'}</b>
+                  <span>{refused || 'Pode ser download grande (PS1/N64), conexão lenta — ou o core recusou o conteúdo e caiu no menu do RetroArch.'}</span>
+                  <ul>
+                    {probableFailureReasons({
+                      system, fileName: rom.fileName, core,
+                      biosName: bios?.name ?? null, parentMissing,
+                    }).map(reason => <li key={reason}>{reason}</li>)}
+                  </ul>
+                  <span>Se nada disso for o caso, me diga o nome exato do arquivo e o sistema que eu confiro esse jogo.</span>
+                </div>
+              )}
               <p className="emulador-note">
                 {displayNameOf(rom.fileName)} · {coreLabel}{bios ? ` · BIOS ${bios.name}${bios.auto ? ' (automática)' : ''}` : ''}{parent ? ` · pai ${parent.name} (automática)` : ''}
               </p>

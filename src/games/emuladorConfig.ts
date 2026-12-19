@@ -89,7 +89,7 @@ export const EMULATOR_SYSTEMS: readonly EmulatorSystem[] = [
       { id: 'mame2003_plus', label: 'MAME 2003 Plus', hint: 'Padrão do Fliperama: Neo Geo e clássicos do MAME' },
       { id: 'arcade', label: 'FBNeo', hint: 'Alternativa: CPS, Neo Geo, Sega, Konami e mais' },
     ],
-    extensions: ['zip'],
+    extensions: ['zip', '7z'],
     bios: {
       level: 'recomendada',
       label: 'BIOS só pra Neo Geo (neogeo.zip)',
@@ -115,7 +115,7 @@ export const EMULATOR_SYSTEMS: readonly EmulatorSystem[] = [
     color: '#5b6ab8',
     folder: 'PS1',
     cores: [{ id: 'psx', label: 'PlayStation', hint: 'Core pcsx_rearmed do EmulatorJS' }],
-    extensions: ['zip', 'iso', 'bin', 'cue', 'chd', 'pbp'],
+    extensions: ['zip', 'iso', 'bin', 'cue', 'chd', 'pbp', 'img', 'm3u'],
     bios: {
       level: 'recomendada',
       label: 'BIOS do PS1 recomendada (ex.: scph5501.bin)',
@@ -141,7 +141,7 @@ export const EMULATOR_SYSTEMS: readonly EmulatorSystem[] = [
     color: '#7a5fb0',
     folder: 'SUPER NINTENDO',
     cores: [{ id: 'snes', label: 'Super Nintendo', hint: 'Core snes9x do EmulatorJS' }],
-    extensions: ['zip', 'smc', 'sfc'],
+    extensions: ['zip', 'smc', 'sfc', 'fig', 'swc'],
     bios: {
       level: 'nenhuma',
       label: 'Sem BIOS',
@@ -181,7 +181,7 @@ export const EMULATOR_SYSTEMS: readonly EmulatorSystem[] = [
     color: '#b05d40',
     folder: 'NINTENDO 64',
     cores: [{ id: 'n64', label: 'Nintendo 64', hint: 'Core mupen64plus_next do EmulatorJS' }],
-    extensions: ['zip', 'n64', 'z64', 'v64'],
+    extensions: ['zip', 'n64', 'z64', 'v64', 'ndd', 'rom'],
     bios: {
       level: 'nenhuma',
       label: 'Sem BIOS',
@@ -204,7 +204,7 @@ export const EMULATOR_SYSTEMS: readonly EmulatorSystem[] = [
     color: '#a34f4f',
     folder: 'MASTER SYSTEM',
     cores: [{ id: 'segaMS', label: 'Master System', hint: 'Core genesis_plus_gx do EmulatorJS (SMS/Game Gear)' }],
-    extensions: ['zip', 'sms', 'gg'],
+    extensions: ['zip', 'sms', 'gg', 'sg'],
     bios: {
       level: 'nenhuma',
       label: 'Sem BIOS',
@@ -227,7 +227,7 @@ export const EMULATOR_SYSTEMS: readonly EmulatorSystem[] = [
       { id: 'gba', label: 'GBA', hint: 'Game Boy Advance (core mgba)' },
       { id: 'gb', label: 'GB / Color', hint: 'Game Boy e Game Boy Color (core gambatte)' },
     ],
-    extensions: ['zip', 'gba', 'gb', 'gbc'],
+    extensions: ['zip', 'gba', 'gb', 'gbc', 'sgb', 'dmg'],
     bios: {
       level: 'nenhuma',
       label: 'Sem BIOS',
@@ -250,7 +250,7 @@ export const EMULATOR_SYSTEMS: readonly EmulatorSystem[] = [
     color: '#8a8f98',
     folder: 'NINTENDO',
     cores: [{ id: 'nes', label: 'Nintendo (NES)', hint: 'Core fceumm do EmulatorJS' }],
-    extensions: ['zip', 'nes'],
+    extensions: ['zip', 'nes', 'unf', 'fds'],
     bios: {
       level: 'nenhuma',
       label: 'Sem BIOS',
@@ -347,8 +347,9 @@ const CORE_BY_EXTENSION: Record<string, string> = {
   sms: 'segaMS', gg: 'segaMS',
   md: 'segaMD', gen: 'segaMD', smd: 'segaMD',
   nes: 'nes', smc: 'snes', sfc: 'snes',
-  gba: 'gba', gb: 'gb', gbc: 'gb',
-  n64: 'n64', z64: 'n64', v64: 'n64',
+  gba: 'gba', gb: 'gb', gbc: 'gb', sgb: 'gb', dmg: 'gb',
+  n64: 'n64', z64: 'n64', v64: 'n64', ndd: 'n64',
+  fig: 'snes', swc: 'snes', sg: 'segaMS', unf: 'nes', fds: 'nes',
 };
 export function coreForFile(system: EmulatorSystem, name: string, currentCore?: string): string {
   const dictated = CORE_BY_EXTENSION[extensionOf(name)];
@@ -545,6 +546,89 @@ function jsString(value: string): string {
   return JSON.stringify(value).replace(/</g, '\\u003c');
 }
 
+
+// --- Capa automática (sem COVERS) ---
+// Arte procedural determinística por jogo: mesma ROM, mesma capa sempre;
+// jogos diferentes ganham cor/padrão próprios derivados do nome, sobre a
+// identidade preto/dourado/branco da casa + cor do sistema. Capa real da
+// pasta COVERS continua vencendo — isto só entra quando ela não existe.
+export type AutoCover = {
+  title: string; initials: string; systemLabel: string;
+  hue: number; hue2: number; pattern: number; angle: number;
+};
+export function cleanGameTitle(fileName: string): string {
+  return displayNameOf(fileName)
+    .replace(/\([^)]*\)|\[[^\]]*\]/g, ' ')
+    .replace(/\s+/g, ' ').trim() || displayNameOf(fileName);
+}
+export function autoCoverFor(system: EmulatorSystem, fileName: string): AutoCover {
+  const title = cleanGameTitle(fileName);
+  let hash = 2166136261;
+  const text = system.id + ':' + title.toLowerCase();
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  const h = hash >>> 0;
+  const words = title.split(' ').filter(w => /[a-z0-9]/i.test(w));
+  const initials = (words.slice(0, 2).map(w => w[0]).join('') || title.slice(0, 2)).toUpperCase();
+  return {
+    title, initials, systemLabel: system.shortName.toUpperCase(),
+    hue: h % 360, hue2: (h >> 9) % 360, pattern: h % 5, angle: 120 + (h % 90),
+  };
+}
+
+// --- Diagnóstico provável quando o core recusa o jogo ---
+// Em vez de menu mudo do RetroArch, a tela nomeia o motivo provável:
+// formato que pede par, BIOS faltando, clone sem pai, core errado pro
+// formato, set fora da versão do core.
+export function probableFailureReasons(opts: {
+  system: EmulatorSystem; fileName: string; core: string;
+  biosName?: string | null; parentMissing?: string | null;
+}): string[] {
+  const { system, fileName, core } = opts;
+  const ext = extensionOf(fileName);
+  const reasons: string[] = [];
+  if (isSaveFileName(fileName)) reasons.push('Isso é um save (.srm), não o jogo.');
+  if (ext && !system.extensions.includes(ext)) {
+    reasons.push(`Formato .${ext} fora do recomendado pro ${system.shortName} (${extensionsLabel(system)}).`);
+  }
+  if (system.id === 'psx' && ext === 'cue') {
+    reasons.push('.cue sozinho não tem o jogo: ele aponta pro .bin do par. Compacte .bin + .cue num .zip ou use .iso/.chd/.pbp de arquivo único.');
+  }
+  if (system.id === 'psx' && ext === 'bin') {
+    reasons.push('.bin de PS1 costuma vir com um .cue do lado; sem o par pode não abrir ou abrir sem áudio. Prefira .zip com os dois, ou .iso/.chd/.pbp.');
+  }
+  if (system.id === 'psx' && ext === 'm3u') {
+    reasons.push('.m3u é lista que aponta pra outros arquivos (discos); sozinho ele não carrega. Abra o disco direto (.iso/.chd/.pbp).');
+  }
+  if (system.id === 'psx' && !opts.biosName) {
+    reasons.push('Sem BIOS do PS1: muitos jogos abrem na BIOS interna, mas alguns só abrem com a BIOS real (scph5501.bin) na pasta BIOS ou escolhida no menu BIOS.');
+  }
+  if (system.id === 'arcade' && ext === '7z' && core === 'mame2003_plus') {
+    reasons.push('MAME 2003 Plus só abre .zip; .7z é do FBNeo — troque o core no menu ROMS ou use o set em .zip.');
+  }
+  if (system.id === 'arcade' && opts.parentMissing) {
+    reasons.push(`Clone sem a ROM pai ${opts.parentMissing}.zip na pasta MAME/ROMS: o zip do clone só traz a diferença.`);
+  }
+  if (system.id === 'arcade' && !opts.biosName) {
+    reasons.push('Se for Neo Geo, falta a neogeo.zip na pasta MAME/BIOS — sem ela esses títulos não abrem.');
+  }
+  if (system.id === 'arcade') {
+    reasons.push('Set fora da versão do core também recusa: romset muito novo pro MAME 2003 Plus abre no FBNeo (menu ROMS), e o nome do arquivo precisa ser o nome do set (ex.: mslug.zip).');
+  }
+  if (system.id === 'gameboy' && ext === 'zip') {
+    reasons.push('Em .zip a tela não sabe se é GBA ou GB/Color: confira o core no menu ROMS (GBA pra Advance, GB / Color pros demais).');
+  }
+  if (system.id === 'nes' && ext === 'fds') {
+    reasons.push('.fds (Famicom Disk System) pede a BIOS disksys.rom, que esta tela não anexa — prefira a ROM .nes do jogo.');
+  }
+  if (system.id === 'n64') {
+    reasons.push('N64 no navegador é pesado e nem todo jogo roda no core: gráfico quebrado ou recusa pode ser limite do core, não da ROM. PC recomendado.');
+  }
+  return reasons;
+}
+
 // HTML do iframe do emulador — integração PADRÃO documentada do
 // EmulatorJS (que já é o RetroArch compilado pra WebAssembly: trocar de
 // motor não mudaria nada, o problema era nossa camada por cima).
@@ -641,6 +725,20 @@ export function buildEmulatorHtml(opts: {
       ? ['EJS_externalFiles = ' + JSON.stringify(external).replace(/</g, '\\u003c') + ';'] : []),
     'EJS_onGameStart = function () { parent.postMessage({ type: '
       + jsString(EMULATOR_STAGE_MESSAGE) + ', stage: "jogando", diag: ' + jsString(diag) + ' }, "*"); };',
+    // Core recusando conteúdo cai no menu do RetroArch e loga no console:
+    // captura as linhas de falha e avisa a tela, que nomeia o motivo.
+    '["error", "warn", "log"].forEach(function (level) {',
+    '  var original = console[level];',
+    '  console[level] = function () {',
+    '    try {',
+    '      var text = Array.prototype.map.call(arguments, String).join(" ");',
+    '      if (/failed to load|no content|content.*(fail|error)|could not (load|open)|unknown (game|rom)|missing.*(rom|bios|file)/i.test(text)) {',
+    '        parent.postMessage({ type: ' + jsString(EMULATOR_ERROR_MESSAGE) + ', message: "core recusou: " + text.slice(0, 180), diag: ' + jsString(diag) + ', refused: true }, "*");',
+    '      }',
+    '    } catch (err) {}',
+    '    return original.apply(console, arguments);',
+    '  };',
+    '});',
     'window.addEventListener("error", function (e) {',
     '  parent.postMessage({ type: ' + jsString(EMULATOR_ERROR_MESSAGE)
       + ', message: String(e.message || "erro"), diag: ' + jsString(diag) + ' }, "*");',
