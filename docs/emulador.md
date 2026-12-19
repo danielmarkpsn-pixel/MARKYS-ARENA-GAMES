@@ -203,25 +203,24 @@ do catálogo.
   - **BIOS**: admin vê a BIOS da pasta, que carrega **automática** ao
     abrir o jogo; jogador comum escolhe a BIOS local opcional. Sem botão
     de remover BIOS.
-  - **CONTROLES**: configuração à direita — teclado remapeável e controle
-    **USB/Bluetooth** via Gamepad API, com teste ao vivo (botões
-    apertados/analógico) e remapeamento apertando o botão físico.
+  - **CONTROLES**: teclas padrão do motor e teste ao vivo do controle
+    **USB/Bluetooth** (botões apertados/analógico). Remapear é no menu
+    Control Settings do próprio emulador.
   - **FAVORITOS**: favoritar jogos do emulador (coração no card/carrossel/
     lista e no jogo aberto), filtro de favoritos e lista. Salvos **neste
     aparelho** (`localStorage arena-emulador-favoritos-<sistema>`), por
     sistema; favorito de ROM local guarda só o nome.
-  - Com jogo aberto, o trilho ganha tela cheia, salvar/carregar estado e
-    fechar.
+  - Com jogo aberto, o trilho ganha tela cheia e fechar; salvar/carregar
+    estado é na barra do próprio emulador.
 - **Player 16:9** com moldura preto/dourado; jogo 4:3 não distorce.
-- **Controles salvos no aparelho**, por sistema
-  (`arena-emulador-controles-<sistema>` teclado,
-  `arena-emulador-gamepad-<sistema>` controle), aplicados via
-  `EJS_defaultControls` ao (re)abrir o jogo — remapear não muda a partida
-  em andamento. Limite: o EmulatorJS entende nomes padrão de botão
-  (BUTTON_1, DPAD_UP...); controle fora do mapeamento "standard" do
-  navegador pode não bater no core, e a tela avisa. Analógico segue o
-  padrão do core (sem remapeamento de eixo nesta versão).
-- Salvar/carregar estado aciona o botão correspondente da barra do
-  EmulatorJS; se não encontrar, a tela avisa pra usar a barra dele.
-  Estados/saves ficam no aparelho (IndexedDB), separados por ROM — a pasta
+- **Player = integração padrão do EmulatorJS** (que já é o RetroArch em
+  WebAssembly): `EJS_gameUrl` direto (blob URL do arquivo local/biblioteca),
+  `EJS_gameName` com nome exato+extensão, BIOS/pai de clone via
+  `EJS_externalFiles`, loader do CDN oficial, controles/menu/settings
+  padrão do motor. Sem settings semeados, sem postMessage de arquivo, sem
+  controles customizados — essa camada era o que quebrava a execução.
+  Único ajuste: MAME com `EJS_defaultOptions` pulando
+  disclaimer/warnings/menu de setup. Provado em Chrome real com ROM
+  homebrew NES gerada por código (jogo abre e renderiza frames).
+- Estados/saves ficam no aparelho (IndexedDB), separados por ROM — a pasta
   SAVES do bucket é arquivo guardado/baixável, não sincroniza sozinha.
