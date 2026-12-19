@@ -256,7 +256,7 @@ test('core pela extensão sem resetar a escolha do jogador', () => {
   assert.equal(coreForFile(ms, 'jogo.sms'), 'segaMS');
   assert.equal(coreForFile(ms, 'jogo.gg'), 'segaMS');
   assert.equal(coreForFile(ms, 'jogo.zip'), 'segaMS');
-  assert.deepEqual([...ms.extensions], ['zip', 'sms', 'gg']);
+  assert.deepEqual([...ms.extensions], ['zip', 'sms', 'gg', 'sg']);
 });
 
 test('BIOS automática não quebra: sem BIOS no sistema = nada anexado', () => {

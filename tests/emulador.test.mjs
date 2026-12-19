@@ -15,7 +15,8 @@ test('aceita .zip de arcade e extrai o nome do set', () => {
 
 test('sem limitador: qualquer formato/tamanho entra, com aviso fora do recomendado', () => {
   assert.equal(checkRomFile('jogo.7z', 1000).ok, true);
-  assert.match(checkRomFile('jogo.7z', 1000).warning, /sem limitador/);
+  assert.equal(checkRomFile('jogo.7z', 1000).warning, undefined); // .7z é do FBNeo
+  assert.match(checkRomFile('jogo.rar', 1000).warning, /sem limitador/);
   assert.equal(checkRomFile('mslug.zip', 5 * 1024 * 1024 * 1024).ok, true);
   assert.equal(checkRomFile('sem-extensao', 1000).ok, true);
   assert.equal(checkRomFile('.zip', 1000).ok, false);
