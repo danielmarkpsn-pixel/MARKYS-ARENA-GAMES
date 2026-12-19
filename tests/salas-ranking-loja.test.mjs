@@ -117,16 +117,16 @@ test('ranking: resultado registrado, revanche não apaga, filtro por jogo e posi
 test('loja: compra com coins debita uma vez, inventário equipa, sem saldo recusa', async () => {
   const env = makeEnv();
   const a = await register(env, 'Comprador', 'a@exemplo.com');
-  env.sqlite.prepare('UPDATE users SET coins_balance = 1000 WHERE id = ?').run(a.user.id);
+  env.sqlite.prepare('UPDATE users SET coins_balance = 2000 WHERE id = ?').run(a.user.id);
   const catalog = await (await loja(env, a, '/api/loja')).json();
   assert.ok(catalog.items.some((i) => i.type === 'coins'));
-  assert.equal(catalog.coins, 1000);
+  assert.equal(catalog.coins, 2000);
   const buy = await loja(env, a, '/api/loja/comprar', { itemId: 'frame-ouro' });
   assert.equal(buy.status, 200);
-  assert.equal((await buy.json()).coins, 600);
+  assert.equal((await buy.json()).coins, 400); // ouro épico: 1600
   // Duplicada: 409 e saldo intacto.
   assert.equal((await loja(env, a, '/api/loja/comprar', { itemId: 'frame-ouro' })).status, 409);
-  // Sem saldo pro lendário: 402.
+  // Sem saldo pro épico diamante (2000): 402.
   assert.equal((await loja(env, a, '/api/loja/comprar', { itemId: 'frame-diamante' })).status, 402);
   // Pacote de coins: honesto, sem fingir compra.
   assert.equal((await loja(env, a, '/api/loja/comprar', { itemId: 'coins-500' })).status, 501);
@@ -142,4 +142,18 @@ test('loja: compra com coins debita uma vez, inventário equipa, sem saldo recus
   const me = await (await handleAuth(req('/api/auth/me', { cookie: a.cookie }), env)).json();
   assert.equal(me.user.themeId, 'neon');
   assert.equal(me.user.frameId, 'ouro');
+});
+
+test('loja: classes especial/raro/épico em tudo, preço coerente com a classe', async () => {
+  const { CATALOG, RARITY_ORDER } = await import('../worker/catalogo.js');
+  assert.deepEqual(Object.keys(RARITY_ORDER), ['especial', 'raro', 'epico']);
+  for (const type of ['avatar', 'moldura', 'tema', 'coins']) {
+    const items = CATALOG.filter((i) => i.type === type);
+    assert.deepEqual([...new Set(items.map((i) => i.rarity))].sort(),
+      ['epico', 'especial', 'raro'], type + ' tem as 3 classes');
+    const price = (i) => i.priceCoins ?? i.priceBrl;
+    const byClass = (r) => items.filter((i) => i.rarity === r).map(price);
+    assert.ok(Math.max(...byClass('especial')) < Math.min(...byClass('raro')), type + ': especial mais barato');
+    assert.ok(Math.max(...byClass('raro')) < Math.min(...byClass('epico')), type + ': épico mais caro');
+  }
 });

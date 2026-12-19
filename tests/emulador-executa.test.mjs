@@ -217,12 +217,25 @@ test('MAME pula tela de configurações/disclaimer e vai direto ao jogo', () => 
   assert.ok(html.includes('settings:false'), 'sem botão/painel de configurações do EmulatorJS');
   assert.ok(html.includes('.ejs_settings_parent'), 'painel de configurações escondido no iframe');
   assert.ok(html.includes('EJS_defaultOptions'));
-  assert.ok(html.includes('-mame-'), 'seed na chave genérica mame do EmulatorJS');
+  assert.ok(html.includes('"mame"'), 'seed na chave genérica mame do EmulatorJS');
   const fbneo = buildEmulatorHtml({
     gameFileName: 'mslug.zip', gameName: 'mslug', gameId: 7,
     core: 'arcade', systemId: 'arcade',
   });
   assert.ok(!fbneo.includes('skip_disclaimer'));
+  // Configuração bem feita em todo core: base leve, controles semeados
+  // reais (vazio matava teclado/gamepad), core salvo não troca o escolhido.
+  for (const h of [html, fbneo]) {
+    assert.ok(h.includes('"vsync":"enabled"'));
+    assert.ok(h.includes('"rewindEnabled":"disabled"'));
+    assert.ok(h.includes('delete arenaSaved.settings.retroarch_core'));
+    assert.ok(h.includes('virtual-gamepad'));
+    assert.ok(h.includes('arenaSaved.controlSettings = {'), 'controles reais semeados');
+    assert.ok(!h.includes('controlSettings = {}'), 'controles vazios não voltam');
+    assert.ok(h.includes('EJS_volume = 0.8'));
+    assert.ok(h.includes('volume:true') && h.includes('saveSavFiles:true'));
+  }
+  assert.ok(fbneo.includes('"arcade"'), 'seed FBNeo na chave genérica arcade');
 });
 
 test('paginação R2: ~300 ROMs não truncam (cursor loop)', async () => {
