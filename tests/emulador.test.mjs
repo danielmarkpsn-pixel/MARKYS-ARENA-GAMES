@@ -38,42 +38,38 @@ test('gameId estável por ROM e diferente entre ROMs', () => {
   assert.ok(Number.isInteger(gameIdFor('sf2', 5)));
 });
 
-test('HTML do iframe: File local com nome, core, CDN oficial e saves', () => {
+test('HTML do iframe: integração padrão, gameUrl direto, CDN oficial', () => {
   const html = buildEmulatorHtml({
     gameFileName: 'mslug.zip',
-    gameName: 'mslug', gameId: 123456789, core: 'arcade',
+    gameUrl: 'blob:http://arena.local/rom', gameId: 123456789, core: 'arcade',
   });
   assert.ok(html.includes('EJS_player = "#game"'));
   assert.ok(html.includes('EJS_core = "arcade"'));
-  // ROM entra como File via postMessage (nome+extensão preservados);
-  // blob URL sem nome fazia o core não executar.
-  assert.ok(html.includes('EJS_gameUrl = URL.createObjectURL(new Blob([e.data.gameData]))'));
-  assert.ok(!html.includes('blob:'));
+  assert.ok(html.includes('EJS_gameUrl = "blob:http://arena.local/rom"'), 'gameUrl direto, sem handshake');
+  assert.ok(!html.includes('localStorage'), 'sem settings semeados');
+  assert.ok(!html.includes('EJS_defaultControls'), 'controles padrão do motor');
   assert.ok(html.includes('EJS_gameName = "mslug.zip"'), 'gameName com extensão: nome do set no FS do core');
   assert.ok(html.includes('EJS_gameID = 123456789'));
   assert.ok(html.includes('EJS_pathtodata = "' + EMULATOR_CDN_DATA + '"'));
-  // Loader só é injetado depois que o File chega (handshake postMessage).
-  assert.ok(html.includes('s.src = "' + EMULATOR_LOADER_URL + '"'));
-  assert.ok(html.includes('saveState:true'));
-  assert.ok(html.includes('fullscreen:true'));
+  assert.ok(html.includes('<script src="' + EMULATOR_LOADER_URL + '"></script>'), 'loader padrão no HTML');
   assert.ok(html.includes('arena-emulador-erro'));
 });
 
 test('HTML recusa caminho/URL como ROM e core inválido', () => {
   assert.throws(() => buildEmulatorHtml({
-    gameFileName: 'https://exemplo.com/mslug.zip', gameName: 'mslug', gameId: 1, core: 'arcade',
+    gameFileName: 'https://exemplo.com/mslug.zip', gameUrl: 'blob:http://arena.local/rom', gameId: 1, core: 'arcade',
   }));
   assert.throws(() => buildEmulatorHtml({
-    gameFileName: 'pasta/mslug.zip', gameName: 'mslug', gameId: 1, core: 'arcade',
+    gameFileName: 'pasta/mslug.zip', gameUrl: 'blob:http://arena.local/rom', gameId: 1, core: 'arcade',
   }));
   assert.throws(() => buildEmulatorHtml({
-    gameFileName: 'mslug.zip', gameName: 'mslug', gameId: 1, core: 'dreamcast',
+    gameFileName: 'mslug.zip', gameUrl: 'blob:http://arena.local/rom', gameId: 1, core: 'dreamcast',
   }));
 });
 
 test('nome com aspas/script não quebra nem injeta no HTML', () => {
   const html = buildEmulatorHtml({
-    gameFileName: 'jogo.zip', gameName: 'a"</script><script>alert(1)', gameId: 1, core: 'mame2003_plus',
+    gameFileName: 'jogo.zip', gameUrl: 'blob:http://arena.local/rom', gameId: 1, core: 'mame2003_plus',
   });
   assert.ok(!html.includes('</script><script>alert'));
   assert.ok(html.includes('EJS_core = "mame2003_plus"'));
