@@ -2,18 +2,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronLeft, ChevronRight, Cpu, Download, FolderOpen, Gamepad2, Heart,
   LayoutGrid, Library, List, LoaderCircle, Maximize, Play, RotateCcw,
-  Save, Search, TriangleAlert, X,
+  Search, TriangleAlert, X,
 } from 'lucide-react';
 import GameHud from './GameHud';
 import {
-  CONTROL_ACTIONS, EMULATOR_FILE_MESSAGE, EMULATOR_READY_MESSAGE,
-  buildEmulatorHtml, checkBiosFile, checkRomFile, coreForFile,
-  defaultControlMapping, defaultGamepadMapping, displayNameOf, emulatorKeyName,
-  extensionsLabel, favoriteKeyForLibrary, favoriteKeyForLocal, formatBytes,
+  CONTROL_ACTIONS, buildEmulatorHtml, checkBiosFile, checkRomFile, coreForFile,
+  displayNameOf, extensionsLabel, favoriteKeyForLibrary, favoriteKeyForLocal, formatBytes,
   gameIdFor, gamepadButtonName, libraryFolder, matchesSearch, parentSetFor, pickAutoBios,
-  sanitizeControlMapping, sanitizeFavorites, sanitizeGamepadMapping, systemById,
-  toggleFavorite,
-  type ControlMapping, type EmulatorSystemId, type GamepadMapping, type LibraryKind,
+  sanitizeFavorites, systemById, toggleFavorite,
+  type EmulatorSystemId, type LibraryKind,
 } from './emuladorConfig';
 
 // Emulador (Arcade MAME/FBNeo + Retrô) — tela de biblioteca limpa, na
@@ -22,13 +19,16 @@ import {
 // botões laterais em menu selecionável (ROMS, BIOS, CONTROLES, FAVORITOS)
 // abrindo painel à direita. Os requisitos do sistema moram só nos
 // Detalhes do catálogo — nada de painel disso aqui.
-// ROM sempre arquivo local COM NOME+EXTENSÃO entregue ao iframe do player
-// (EmulatorJS via CDN oficial): blob URL sem nome fazia o core não executar.
+// Player = integração padrão do EmulatorJS (RetroArch em WebAssembly):
+// blob URL direto no EJS_gameUrl + nome exato com extensão no
+// EJS_gameName, controles/menu padrão do motor. Sem camada nossa por
+// cima (settings semeados/postMessage quebravam a execução).
 // Admin (dan): biblioteca é a pasta exclusiva dele no R2 privado
 // (<pasta>/ROMS|BIOS|SAVES|COVERS), capa de COVERS no card, BIOS da pasta
 // carrega AUTOMÁTICA ao abrir o jogo. Jogador comum não vê biblioteca:
 // coloca a ROM do aparelho e, se quiser, a BIOS local opcional no menu.
-// Favoritos e controles (teclado + USB/Bluetooth) salvos neste aparelho.
+// Favoritos salvos neste aparelho; controles são os padrão do motor
+// (remapear é no menu Control Settings do próprio emulador).
 type LibraryEntry = {
   name: string; size: number; kind: LibraryKind; path: string; legacy?: boolean;
   cover?: LibraryEntry | null;
@@ -37,8 +37,6 @@ type Library = { roms: LibraryEntry[]; bios: LibraryEntry[]; saves: LibraryEntry
 type Panel = 'roms' | 'bios' | 'controles' | 'favoritos' | null;
 type View = 'carrossel' | 'grade' | 'lista';
 
-const controlsKey = (systemId: string) => 'arena-emulador-controles-' + systemId;
-const gamepadKey = (systemId: string) => 'arena-emulador-gamepad-' + systemId;
 const favoritesKey = (systemId: string) => 'arena-emulador-favoritos-' + systemId;
 function loadJson(key: string): unknown {
   try { const raw = window.localStorage.getItem(key); return raw ? JSON.parse(raw) : null; }
@@ -53,9 +51,9 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
 }) {
   const system = systemById(systemId);
   const [core, setCore] = useState(system.cores[0].id);
-  const [rom, setRom] = useState<{ name: string; fileName: string; size: number; file: File; favKey: string } | null>(null);
-  const [bios, setBios] = useState<{ name: string; file: File; auto: boolean } | null>(null);
-  const [parent, setParent] = useState<{ name: string; file: File } | null>(null);
+  const [rom, setRom] = useState<{ name: string; fileName: string; size: number; url: string; favKey: string } | null>(null);
+  const [bios, setBios] = useState<{ name: string; url: string; auto: boolean } | null>(null);
+  const [parent, setParent] = useState<{ name: string; url: string } | null>(null);
   const [error, setError] = useState('');
   const [warning, setWarning] = useState('');
   const [notice, setNotice] = useState('');
@@ -72,20 +70,19 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
   const [onlyFavorites, setOnlyFavorites] = useState(false);
   const [selected, setSelected] = useState(0);
   const [favorites, setFavorites] = useState<string[]>(() => sanitizeFavorites(loadJson(favoritesKey(system.id))));
-  const [controls, setControls] = useState<ControlMapping>(() => sanitizeControlMapping(loadJson(controlsKey(system.id))));
-  const [gamepadControls, setGamepadControls] = useState<GamepadMapping>(() => sanitizeGamepadMapping(loadJson(gamepadKey(system.id))));
-  const [remapping, setRemapping] = useState<number | null>(null);
-  const [remappingPad, setRemappingPad] = useState<number | null>(null);
   const [padInfo, setPadInfo] = useState<{ id: string; mapping: string; pressed: number[]; axes: number[] } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const biosRef = useRef<HTMLInputElement>(null);
   const frameRef = useRef<HTMLIFrameElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
-  // Arquivos atuais pro handshake com o iframe (refs: o pedido do iframe
-  // chega fora do ciclo de render e precisa do File mais recente).
-  const romFileRef = useRef<File | null>(null);
   const biosFileRef = useRef<File | null>(null);
-  const parentFileRef = useRef<File | null>(null);
+  // Blob URLs entregues direto ao player padrão; revogadas ao fechar/trocar.
+  const blobUrlsRef = useRef<string[]>([]);
+  const makeBlobUrl = (blob: Blob) => {
+    const url = URL.createObjectURL(blob);
+    blobUrlsRef.current.push(url);
+    return url;
+  };
   const coreRef = useRef(core);
   coreRef.current = core;
   const coverUrlsRef = useRef<string[]>([]);
@@ -94,95 +91,41 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
 
   useEffect(() => () => {
     coverUrlsRef.current.forEach(u => URL.revokeObjectURL(u));
+    blobUrlsRef.current.forEach(u => URL.revokeObjectURL(u));
   }, []);
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       if (event.source !== frameRef.current?.contentWindow) return;
-      const data = event.data as { type?: string; action?: string } | null;
-      // Iframe do player pronto: entrega o File da ROM (e da BIOS) com
-      // nome+extensão exatos. Sem isso o core recebe conteúdo sem nome.
-      if (data?.type === EMULATOR_READY_MESSAGE && romFileRef.current) {
-        // ArrayBuffer, nunca File: File quebra o EmulatorJS (split em
-        // downloadGameFile). O iframe cria o blob e o nome exato vai no
-        // EJS_gameName/EJS_externalFiles do HTML gerado.
-        const rom = romFileRef.current;
-        const biosFile = biosFileRef.current;
-        const parentFile = parentFileRef.current;
-        void (async () => {
-          const gameData = await rom.arrayBuffer();
-          const biosData = biosFile ? await biosFile.arrayBuffer() : undefined;
-          const parentData = parentFile ? await parentFile.arrayBuffer() : undefined;
-          frameRef.current?.contentWindow?.postMessage({
-            type: EMULATOR_FILE_MESSAGE, gameData, biosData, parentData,
-          }, window.location.origin);
-        })();
-      }
+      const data = event.data as { type?: string; message?: string; diag?: string } | null;
       if (data?.type === 'arena-emulador-erro') {
-        const d = data as { message?: string; stage?: string; diag?: string };
-        setLoadDiag([d.diag, d.stage ? 'etapa: ' + d.stage : '', d.message].filter(Boolean).join(' · '));
+        setLoadDiag([data.diag, data.message].filter(Boolean).join(' · '));
         setLoadError(true);
       }
-      if (data?.type === 'arena-emulador-state-ok') {
-        setNotice(data.action === 'arena-emulador-save' ? 'Estado salvo neste aparelho.' : 'Estado carregado.');
-      }
-      if (data?.type === 'arena-emulador-state-missing') {
-        setNotice('Não achei o botão de estado na barra do emulador — use Salvar/Carregar na barra inferior dele.');
-      }
+      if (data?.type === 'arena-emulador-etapa') setLoadError(false);
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
   }, []);
 
-  // Remapeamento de teclado: próxima tecla vira a tecla da ação.
-  useEffect(() => {
-    if (remapping === null) return;
-    const onKey = (event: KeyboardEvent) => {
-      event.preventDefault();
-      if (event.key !== 'Escape') {
-        const next = { ...controls, [remapping]: emulatorKeyName(event.key) };
-        setControls(next);
-        saveJson(controlsKey(system.id), next);
-        setNotice('Tecla salva neste aparelho. Vale ao (re)abrir o jogo.');
-      }
-      setRemapping(null);
-    };
-    window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
-  }, [remapping, controls, system.id]);
-
-  // Controle USB/Bluetooth: enquanto o painel CONTROLES está aberto, lê o
-  // Gamepad API (teste ao vivo) e captura o botão apertado pro remapeamento.
+  // Controle USB/Bluetooth: teste ao vivo no painel CONTROLES (quem
+  // remapeia é o menu Control Settings do próprio emulador).
   useEffect(() => {
     if (panel !== 'controles') return;
     let raf = 0;
-    let lastPressed: number[] = [];
     const tick = () => {
       const pads = navigator.getGamepads ? Array.from(navigator.getGamepads()) : [];
       const pad = pads.find(p => p && p.connected) ?? null;
-      if (pad) {
-        const pressed = pad.buttons.map((b, i) => (b.pressed ? i : -1)).filter(i => i >= 0);
-        setPadInfo({ id: pad.id, mapping: pad.mapping || 'sem padrão', pressed, axes: Array.from(pad.axes) });
-        if (remappingPad !== null) {
-          const fresh = pressed.find(i => !lastPressed.includes(i));
-          if (fresh !== undefined) {
-            const next = { ...gamepadControls, [remappingPad]: gamepadButtonName(fresh) };
-            setGamepadControls(next);
-            saveJson(gamepadKey(system.id), next);
-            setNotice('Botão do controle salvo neste aparelho. Vale ao (re)abrir o jogo.');
-            setRemappingPad(null);
-          }
-        }
-        lastPressed = pressed;
-      } else {
-        setPadInfo(null);
-        lastPressed = [];
-      }
+      setPadInfo(pad
+        ? { id: pad.id, mapping: pad.mapping || 'sem padrão',
+            pressed: pad.buttons.map((b, i) => (b.pressed ? i : -1)).filter(i => i >= 0),
+            axes: Array.from(pad.axes) }
+        : null);
       raf = window.requestAnimationFrame(tick);
     };
     raf = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(raf);
-  }, [panel, remappingPad, gamepadControls, system.id]);
+  }, [panel]);
 
   const fetchLibraryFile = useCallback(async (entry: LibraryEntry): Promise<Blob> => {
     const res = await fetch('/api/emulador/arquivo?system=' + encodeURIComponent(system.id)
@@ -234,9 +177,8 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
   const asNamedFile = (name: string, blob: Blob): File =>
     blob instanceof File && blob.name === name ? blob : new File([blob], name, { type: blob.type });
   const setBiosFile = (name: string, blob: Blob, auto: boolean) => {
-    const file = asNamedFile(name, blob);
-    biosFileRef.current = file;
-    setBios({ name, file, auto });
+    biosFileRef.current = asNamedFile(name, blob);
+    setBios({ name, url: makeBlobUrl(blob), auto });
   };
 
   // Abre o jogo. BIOS: a já escolhida (local) fica; sem ela, admin pega a
@@ -254,29 +196,27 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
     // Clone split (ex.: kf2k2mp2) precisa da ROM pai ao lado: busca
     // automática na biblioteca; sem pai, avisa em vez de cair no menu
     // do RetroArch sem explicação.
-    parentFileRef.current = null; setParent(null);
+    setParent(null);
     const parentSet = system.id === 'arcade' ? parentSetFor(fileName) : null;
     if (parentSet) {
       const entry = libraryRef.current?.roms.find(r => r.name.toLowerCase() === parentSet + '.zip');
       if (entry) {
         try {
-          const parentFile = asNamedFile(entry.name, await fetchLibraryFile(entry));
-          parentFileRef.current = parentFile;
-          setParent({ name: entry.name, file: parentFile });
+          const parentBlob = await fetchLibraryFile(entry);
+          setParent({ name: entry.name, url: makeBlobUrl(parentBlob) });
         } catch { setNotice('Não consegui carregar a ROM pai ' + parentSet + '.zip — este clone não abre sem ela.'); }
       } else {
         setNotice('Este jogo é clone e precisa da ROM pai ' + parentSet + '.zip na pasta MAME/ROMS pra abrir.');
       }
     }
-    const file = asNamedFile(fileName, blob);
-    romFileRef.current = file;
+    const url = makeBlobUrl(blob);
     setError('');
     setWarning(check.warning ?? '');
     setLoadError(false);
     // Extensão inequívoca dita o core (.sms/.gg → segaMS); .zip preserva a
     // escolha FBNeo ⇄ MAME 2003 feita no painel.
     setCore(coreForFile(system, fileName, coreRef.current));
-    setRom({ name: check.gameName, fileName, size, file, favKey });
+    setRom({ name: check.gameName, fileName, size, url, favKey });
     setPanel(null);
     setSession(s => s + 1);
   };
@@ -316,7 +256,6 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
   };
 
   const closeRom = () => {
-    romFileRef.current = null;
     setRom(null);
     setWarning('');
     setLoadError(false);
@@ -325,24 +264,11 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
   const fullscreen = () => {
     (stageRef.current ?? frameRef.current)?.requestFullscreen?.().catch(() => {});
   };
-  const stateAction = (type: 'arena-emulador-save' | 'arena-emulador-load') => {
-    frameRef.current?.contentWindow?.postMessage({ type }, '*');
-  };
   const toggleFav = (key: string) => {
     const next = toggleFavorite(favorites, key);
     setFavorites(next);
     saveJson(favoritesKey(system.id), next);
   };
-  const resetControls = () => {
-    setControls(defaultControlMapping());
-    setGamepadControls(defaultGamepadMapping());
-    try {
-      window.localStorage.removeItem(controlsKey(system.id));
-      window.localStorage.removeItem(gamepadKey(system.id));
-    } catch { /* sessão */ }
-    setNotice('Controles restaurados pro padrão. Vale ao (re)abrir o jogo.');
-  };
-
   const games = useMemo(() => (library?.roms ?? []).filter(entry =>
     matchesSearch(displayNameOf(entry.name) + ' ' + entry.name, query)
     && (!onlyFavorites || favorites.includes(favoriteKeyForLibrary(entry.path)))),
@@ -515,17 +441,16 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
     }
     if (panel === 'controles') return (
       <>
-        <h5>Teclado</h5>
-        <p className="emu-panel-note">Toque numa ação e aperte a tecla nova. Salvo neste aparelho; vale ao (re)abrir o jogo.</p>
+        <p className="emu-panel-note">
+          Controles padrão do emulador. Pra remapear teclado ou controle,
+          use o menu <b>Control Settings</b> na barra do próprio jogo.
+        </p>
+        <h5>Teclado (padrão)</h5>
         <ul className="emulador-controls-list">
           {CONTROL_ACTIONS.map(action => (
             <li key={action.slot}>
               <span>{action.label}</span>
-              <button type="button" className={remapping === action.slot ? 'emulador-key listening' : 'emulador-key'}
-                aria-label={`Remapear tecla de ${action.label}, atual ${controls[action.slot]}`}
-                onClick={() => { setRemappingPad(null); setRemapping(action.slot); }}>
-                {remapping === action.slot ? 'aperte uma tecla…' : controls[action.slot]}
-              </button>
+              <span className="emulador-key">{action.defaultKey}</span>
             </li>
           ))}
         </ul>
@@ -546,22 +471,7 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
         ) : (
           <p className="emu-panel-note">Nenhum controle detectado. Conecte por USB ou Bluetooth e aperte qualquer botão dele.</p>
         )}
-        <p className="emu-panel-note">Toque numa ação e aperte o botão do controle. Salvo neste aparelho; vale ao (re)abrir o jogo.</p>
-        <ul className="emulador-controls-list">
-          {CONTROL_ACTIONS.map(action => (
-            <li key={action.slot}>
-              <span>{action.label}</span>
-              <button type="button" className={remappingPad === action.slot ? 'emulador-key listening' : 'emulador-key'}
-                aria-label={`Remapear botão do controle de ${action.label}, atual ${gamepadControls[action.slot]}`}
-                onClick={() => { setRemapping(null); setRemappingPad(remappingPad === action.slot ? null : action.slot); }}>
-                {remappingPad === action.slot ? 'aperte um botão…' : gamepadControls[action.slot]}
-              </button>
-            </li>
-          ))}
-        </ul>
-        <button type="button" className="emu-chip" onClick={resetControls}>
-          <RotateCcw size={14} /> Restaurar padrão
-        </button>
+        <p className="emu-panel-note">No celular, os botões de toque do emulador aparecem na tela do jogo.</p>
       </>
     );
     return null;
@@ -767,12 +677,6 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
               <button type="button" className="emu-rail-btn" onClick={fullscreen}>
                 <Maximize size={19} /><span>TELA CHEIA</span>
               </button>
-              <button type="button" className="emu-rail-btn" onClick={() => stateAction('arena-emulador-save')}>
-                <Save size={19} /><span>SALVAR</span>
-              </button>
-              <button type="button" className="emu-rail-btn" onClick={() => stateAction('arena-emulador-load')}>
-                <RotateCcw size={19} /><span>CARREGAR</span>
-              </button>
               <button type="button" className="emu-rail-btn" onClick={closeRom}>
                 <X size={19} /><span>FECHAR</span>
               </button>
@@ -819,14 +723,12 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
                     title={`${system.name} — ${rom.name}`}
                     srcDoc={buildEmulatorHtml({
                       gameFileName: rom.fileName,
-                      gameName: rom.name,
+                      gameUrl: rom.url,
                       gameId: gameIdFor(rom.name, rom.size, system.id),
                       core,
                       systemId: system.id,
-                      biosFileName: bios?.name,
-                      parentFileName: parent?.name,
-                      controls,
-                      gamepadControls,
+                      bios: bios ? { name: bios.name, url: bios.url } : undefined,
+                      parent: parent ? { name: parent.name, url: parent.url } : undefined,
                     })}
                     allow="autoplay; fullscreen; gamepad"
                     allowFullScreen
