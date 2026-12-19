@@ -11,8 +11,9 @@ modal de entrada e, depois de entrar, continua direto para o jogo escolhido.
   impede o fallback SPA de engolir a API.
 - `worker/auth.js` — rotas `/api/auth/me`, `/register`, `/login`, `/logout`,
   `/google/start`, `/google/callback`. Sem dependências (WebCrypto).
-- `migrations/0001_login.sql` — schema D1: `users` (apelido único, avatar e
-  moldura equipados, saldo de MARKYS COINS), `sessions` (só o hash do token),
+- `migrations/0001_login.sql` — schema D1: `users` (apelido único e
+  avatar; colunas antigas de moldura/coins ficaram sem uso com o fim
+  da loja), `sessions` (só o hash do token),
   `oauth_accounts`, `oauth_states`, `auth_attempts` (rate limit).
 - Segurança: PBKDF2-HMAC-SHA256 (100 mil (teto do WebCrypto no Workers) iterações, salt por usuário), cookie
   `HttpOnly; Secure; SameSite=Lax` de 30 dias, mensagens genéricas
@@ -73,6 +74,6 @@ Segredos locais vão em `.dev.vars` (fora do Git; modelo em `.dev.vars.example`)
 
 ## Fora deste passo (próximos)
 
-Recuperação de senha por e-mail, verificação de e-mail no cadastro,
-perfil editável/avatares grátis, amigos/presença, ranking, inventário e
-loja — todos sobre esta mesma conta.
+Recuperação de senha por e-mail e verificação de e-mail no cadastro.
+Perfil editável/avatares grátis, amigos/presença e ranking já vivem
+sobre esta mesma conta; loja foi encerrada (Apoie o projeto via Pix).

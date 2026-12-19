@@ -2,9 +2,9 @@
 
 Tela **Painel** no menu lateral, visível só para contas com `is_admin = 1`.
 Mostra números reais do banco D1 `markys-arena`: total de contas, cadastros
-hoje (America/Manaus) / 7 dias / 30 dias, sessões ativas, coins em
-circulação e a lista de contas (apelido, e-mail, cadastro, coins,
-avatar/moldura, última sessão) com busca por apelido/e-mail.
+hoje (America/Manaus) / 7 dias / 30 dias, sessões ativas e a lista de
+contas (apelido, e-mail, cadastro, avatar, última sessão) com busca
+por apelido/e-mail.
 
 Não depende do Google: funciona com o login por e-mail/senha do próprio site.
 
