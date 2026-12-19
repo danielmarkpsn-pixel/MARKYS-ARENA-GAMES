@@ -143,26 +143,12 @@ test('rate limit por e-mail após tentativas repetidas', async () => {
   assert.equal(last.status, 429);
 });
 
-test('Google sem credenciais: indisponível honesto', async () => {
+test('login só e-mail/senha: sem opção Google', async () => {
   const env = makeEnv();
   const me = await handleAuth(req('/api/auth/me'), env);
-  assert.equal((await me.json()).googleConfigured, false);
-  const start = await handleAuth(req('/api/auth/google/start'), env);
-  assert.equal(start.status, 503);
-});
-
-test('Google configurado: start redireciona com PKCE/state/nonce', async () => {
-  const env = makeEnv({ GOOGLE_CLIENT_ID: 'client-id', GOOGLE_CLIENT_SECRET: 'segredo' });
-  const start = await handleAuth(req('/api/auth/google/start'), env);
-  assert.equal(start.status, 302);
-  const location = new URL(start.headers.get('location'));
-  assert.equal(location.hostname, 'accounts.google.com');
-  assert.equal(location.searchParams.get('code_challenge_method'), 'S256');
-  assert.ok(location.searchParams.get('state'));
-  assert.ok(location.searchParams.get('nonce'));
-  assert.equal(location.searchParams.get('redirect_uri'), 'https://arena.test/api/auth/google/callback');
-  const states = env.sqlite.prepare('SELECT COUNT(*) AS total FROM oauth_states').get();
-  assert.equal(states.total, 1);
+  assert.equal('googleConfigured' in await me.json(), false);
+  assert.equal((await handleAuth(req('/api/auth/google/start'), env)).status, 404);
+  assert.equal((await handleAuth(req('/api/auth/google/callback'), env)).status, 404);
 });
 
 test('painel admin: 401 sem sessão, 403 sem admin, admin ok sem vazar hash', async () => {
