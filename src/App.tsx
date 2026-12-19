@@ -139,7 +139,7 @@ export default function App(){
   const [section,setSection]=useState<Section>('inicio'); const [query,setQuery]=useState(''); const [mobileOpen,setMobileOpen]=useState(false);
   const [selected,setSelected]=useState<Game|null>(null); const [favorites,setFavorites]=useState<string[]>(loadFavorites);
   const [onlyFavorites,setOnlyFavorites]=useState(false); const [toast,setToast]=useState<{id:number;message:string}|null>(null);
-  const [user,setUser]=useState<ArenaUser|null>(null); const [googleConfigured,setGoogleConfigured]=useState(false);
+  const [user,setUser]=useState<ArenaUser|null>(null);
   const [authOpen,setAuthOpen]=useState(false); const [amigosBadge,setAmigosBadge]=useState(0); const [pendingSection,setPendingSection]=useState<Section|null>(null);
   const [onlineMatchId,setOnlineMatchId]=useState<string|null>(null); const [maisJogados,setMaisJogados]=useState<{game:string;matches:number}[]|null>(null);
   const toastTimer=useRef<number|undefined>(undefined);
@@ -153,7 +153,6 @@ export default function App(){
   },[user]);
   useEffect(()=>{ let alive=true;
     fetch('/api/auth/me').then(r=>r.ok?r.json():null).then(data=>{ if(!alive||!data) return;
-      setGoogleConfigured(Boolean(data.googleConfigured));
       if(data.user){ setUser(data.user as ArenaUser);
         // Reconectar: partida ativa esperando chama de volta pra sala.
         onlineApi('/api/online/partidas').then(d=>{ const ms=(d.matches??[]) as MatchSummary[];
@@ -164,8 +163,6 @@ export default function App(){
         if(pending&&gameSections.includes(pending as Section)){ window.sessionStorage.removeItem('arena-pending-game'); setSection(pending as Section); }
       }
     }).catch(()=>{});
-    const params=new URLSearchParams(window.location.search);
-    if(params.get('auth')==='erro'){ showToast('Não foi possível entrar com o Google. Tente de novo.'); window.history.replaceState(null,'',window.location.pathname); }
     return ()=>{alive=false;};
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[]);
@@ -223,11 +220,11 @@ export default function App(){
     {section==='online'&&(user?<ArenaOnline notify={showToast} onOpenMatch={openMatch}/>:<div className="state-card"><Swords size={55}/><h3>Arena Online</h3><button className="primary" onClick={()=>setAuthOpen(true)}>Entrar</button></div>)}
     {section==='ranking'&&<Ranking/>}
     {section==='amigos'&&(user?<Amigos user={user} notify={showToast} onCounts={setAmigosBadge} onPlay={(gameId)=>change(gameId as Section)} onOpenMatch={openMatch}/>:<div className="state-card"><Users size={55}/><h3>Desafie seus amigos</h3><p>Entre na sua conta para adicionar amigos, ver quem está online e convidar pra jogar.</p><button className="primary" onClick={()=>setAuthOpen(true)}>Entrar</button></div>)}
-    {section==='perfil'&&(user?<Perfil user={user} onUserChange={setUser} onLogout={logout} notify={showToast}/>:<div className="state-card"><CircleUserRound size={55}/><h3>Seu perfil gamer</h3><p>Entre com e-mail e senha{googleConfigured?' ou com o Google':''} para jogar e guardar seu perfil. Navegar pelo catálogo continua livre, sem login.</p><button className="primary" onClick={()=>setAuthOpen(true)}>Entrar ou criar conta</button></div>)}
+    {section==='perfil'&&(user?<Perfil user={user} onUserChange={setUser} onLogout={logout} notify={showToast}/>:<div className="state-card"><CircleUserRound size={55}/><h3>Seu perfil gamer</h3><p>Entre com e-mail e senha para jogar e guardar seu perfil. Navegar pelo catálogo continua livre, sem login.</p><button className="primary" onClick={()=>setAuthOpen(true)}>Entrar ou criar conta</button></div>)}
     {section==='painel'&&(user?.isAdmin?<AdminPanel/>:<div className="state-card"><LayoutDashboard size={55}/><h3>Painel restrito</h3><p>Esta área é só para a administração da Arena.</p><button className="primary" onClick={()=>change('inicio')}>Voltar ao início</button></div>)}
     {selected&&(()=>{const d=gameDetails[selected.id];return <div className="modal-backdrop" onClick={()=>setSelected(null)}><div role="dialog" aria-modal="true" aria-labelledby="game-title" className="modal modal-details" onClick={e=>e.stopPropagation()}><button className="modal-close" onClick={()=>setSelected(null)} aria-label="Fechar"><X/></button><div className="modal-cover"><GameCover id={selected.id} name={selected.name}/></div><span className="eyebrow subdued">{selected.category} · {selected.players}</span><h2 id="game-title">{selected.name}</h2><p className="modal-subtitle">{selected.subtitle}</p>{d?<><div className="details-block"><h3>Objetivo</h3><p>{d.objective}</p></div><div className="details-block"><h3>Como jogar</h3><ul>{d.how.map((t,i)=><li key={i}>{t}</li>)}</ul></div><div className="details-block"><h3>Modo e regras</h3><ul>{d.rules.map((t,i)=><li key={i}>{t}</li>)}</ul></div></>:<p>As mecânicas deste jogo ainda não foram implementadas nesta versão de apresentação da plataforma.</p>}{d?.section?<button className="primary modal-play" onClick={()=>play(d.section as Section)}><Play size={18} fill="currentColor"/> Jogar agora</button>:<button className="primary modal-play" onClick={()=>coming('Jogo '+selected.name)}>Jogar em breve <ArrowRight size={18}/></button>}</div></div>;})()}
     </main>{section!=='inicio'&&<footer className="footer">© 2026 MARKYS ARENA GAMES </footer>}</div>
-    {authOpen&&<AuthModal googleConfigured={googleConfigured} pendingGame={pendingSection!==null} onClose={()=>{setAuthOpen(false);setPendingSection(null);window.sessionStorage.removeItem('arena-pending-game');}} onAuthenticated={authenticated}/>}
+    {authOpen&&<AuthModal pendingGame={pendingSection!==null} onClose={()=>{setAuthOpen(false);setPendingSection(null);window.sessionStorage.removeItem('arena-pending-game');}} onAuthenticated={authenticated}/>}
     {toast&&<div key={toast.id} className="toast" role="status" aria-live="polite"><Sparkles size={18}/><p>{toast.message}</p><button onClick={()=>setToast(null)} aria-label="Fechar aviso"><X size={16}/></button></div>}
   </div>;
 }

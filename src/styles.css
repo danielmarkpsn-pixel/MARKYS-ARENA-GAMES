@@ -1786,11 +1786,6 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
 .auth-form input:focus { outline: 2px solid #d9b66d88; border-color: #d9b66d; }
 .auth-error { margin: 0; padding: 10px 12px; border-radius: 10px; background: #5a1616; color: #ffd7d7 !important; font-size: 13px; }
 .auth-submit { width: 100%; justify-content: center; padding: 13px; }
-.auth-divider { display: flex; align-items: center; gap: 12px; margin: 18px 0 14px; color: var(--text-soft); font-size: 12px; }
-.auth-divider::before, .auth-divider::after { content: ''; flex: 1; height: 1px; background: var(--gold-border-soft); }
-.auth-google { width: 100%; justify-content: center; gap: 10px; padding: 12px; text-decoration: none; box-sizing: border-box; }
-.auth-google:disabled { opacity: .55; cursor: not-allowed; }
-.google-g { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #fff; color: #171106; font-weight: 900; font-family: Arial, sans-serif; }
 .profile-card p { margin: 6px 0; }
 
 /* Painel admin (só is_admin) */

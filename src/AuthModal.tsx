@@ -12,13 +12,12 @@ export type ArenaUser = {
 };
 
 type Props = {
-  googleConfigured: boolean;
   pendingGame: boolean;
   onClose: () => void;
   onAuthenticated: (user: ArenaUser) => void;
 };
 
-export default function AuthModal({ googleConfigured, pendingGame, onClose, onAuthenticated }: Props) {
+export default function AuthModal({ pendingGame, onClose, onAuthenticated }: Props) {
   const [mode, setMode] = useState<'entrar' | 'criar'>('entrar');
   const [nickname, setNickname] = useState('');
   const [email, setEmail] = useState('');
@@ -92,16 +91,6 @@ export default function AuthModal({ googleConfigured, pendingGame, onClose, onAu
             {busy ? 'Aguarde…' : mode === 'criar' ? 'Criar conta e jogar' : 'Entrar e jogar'}
           </button>
         </form>
-        <div className="auth-divider"><span>ou</span></div>
-        {googleConfigured ? (
-          <a className="secondary auth-google" href="/api/auth/google/start">
-            <span className="google-g" aria-hidden="true">G</span> Continuar com Google
-          </a>
-        ) : (
-          <button type="button" className="secondary auth-google" disabled title="O cliente OAuth do Google ainda será criado">
-            <span className="google-g" aria-hidden="true">G</span> Google em configuração
-          </button>
-        )}
       </div>
     </div>
   );
