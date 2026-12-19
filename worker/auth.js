@@ -93,15 +93,19 @@ export function nicknameKey(nickname) {
 }
 
 // ---------- perfil ----------
-// Itens grátis que todo jogador possui. Id fora da lista (futuro item
-// pago da loja) é recusado: equipar só o que a conta realmente tem.
-export const FREE_AVATARS = ['padrao', 'leao', 'lobo', 'aguia', 'dragao', 'raposa', 'coruja', 'tigre', 'touro'];
-// Molduras comuns (grátis): somente cores, formato quadrado.
-export const FREE_FRAMES = ['azul', 'verde', 'rosa', 'vermelho', 'amarelo', 'roxo', 'branco'];
-// Ids antigos das molduras grátis (antes da correção: grátis é infantil
-// e colorido, dourado é premium). Aceitos e gravados já no id novo.
-const LEGACY_FRAMES = { classica: 'azul', dupla: 'verde', prata: 'rosa' };
-export const normalizeFrameId = (frameId) => (frameId ? (LEGACY_FRAMES[frameId] ?? frameId) : null);
+// 24 avatares grátis pra todo mundo, sem moldura e sem compra (loja
+// encerrada por ordem de dan; no lugar, APOIE O PROJETO via Pix).
+// Id fora da lista é recusado ao salvar; conta antiga com avatar fora
+// da lista (premium da loja, 'padrao') normaliza pra um válido na
+// leitura, sem migração e sem quebrar a conta.
+export const FREE_AVATARS = [
+  'leao', 'lobo', 'aguia', 'dragao', 'raposa', 'coruja', 'tigre', 'touro',
+  'panda', 'gato', 'cachorro', 'coelho', 'sapo', 'pinguim', 'tubarao', 'polvo',
+  'robo', 'alien', 'dinossauro', 'unicornio', 'pirata', 'ninja', 'astronauta', 'cavaleiro',
+];
+export const normalizeAvatarId = (avatarId) =>
+  avatarId === 'dragao-real' ? 'dragao'
+    : FREE_AVATARS.includes(avatarId) ? avatarId : 'leao';
 export function normalizeBio(value) {
   if (typeof value !== 'string') return null;
   const bio = value.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().replace(/\s+/g, ' ');
@@ -125,12 +129,9 @@ function publicUser(row) {
     id: row.id,
     email: row.email,
     nickname: row.nickname,
-    avatarId: row.avatar_id,
-    frameId: normalizeFrameId(row.frame_id),
+    avatarId: normalizeAvatarId(row.avatar_id),
     bio: row.bio ?? '',
     createdAt: row.created_at ?? null,
-    coins: row.coins_balance,
-    themeId: row.theme_id ?? null,
     isAdmin: row.is_admin === 1,
   };
 }
@@ -233,7 +234,7 @@ async function insertUser(db, { email, passwordHash, nickname }) {
   const user = {
     id: crypto.randomUUID(), email, password_hash: passwordHash,
     nickname, nickname_key: nicknameKey(nickname),
-    avatar_id: 'padrao', frame_id: null, bio: null, coins_balance: 0, is_admin: 0,
+    avatar_id: 'leao', frame_id: null, bio: null, coins_balance: 0, is_admin: 0,
     created_at: now,
   };
   await db.prepare(
@@ -396,8 +397,7 @@ async function adminResumo(env) {
        COUNT(*) AS total,
        COALESCE(SUM(created_at >= ?), 0) AS hoje,
        COALESCE(SUM(created_at >= ?), 0) AS ultimos7,
-       COALESCE(SUM(created_at >= ?), 0) AS ultimos30,
-       COALESCE(SUM(coins_balance), 0) AS coins
+       COALESCE(SUM(created_at >= ?), 0) AS ultimos30
      FROM users`,
   ).bind(
     startOfTodayManaus(now).toISOString(),
@@ -414,7 +414,6 @@ async function adminResumo(env) {
       cadastros7Dias: row?.ultimos7 ?? 0,
       cadastros30Dias: row?.ultimos30 ?? 0,
       sessoesAtivas: sessions?.total ?? 0,
-      coinsEmCirculacao: row?.coins ?? 0,
     },
   });
 }
@@ -437,8 +436,8 @@ async function adminUsuarios(request, env) {
   const totalRow = await env.DB.prepare(`SELECT COUNT(*) AS total FROM users ${where}`)
     .bind(...params).first();
   const { results } = await env.DB.prepare(
-    `SELECT u.id, u.nickname, u.email, u.created_at, u.coins_balance,
-            u.avatar_id, u.frame_id, u.is_admin,
+    `SELECT u.id, u.nickname, u.email, u.created_at,
+            u.avatar_id, u.is_admin,
             (SELECT MAX(s.created_at) FROM sessions s WHERE s.user_id = u.id) AS ultima_sessao
      FROM users u ${where}
      ORDER BY u.created_at DESC
@@ -450,9 +449,7 @@ async function adminUsuarios(request, env) {
       apelido: row.nickname,
       email: row.email,
       criadoEm: row.created_at,
-      coins: row.coins_balance,
-      avatarId: row.avatar_id,
-      frameId: normalizeFrameId(row.frame_id),
+      avatarId: normalizeAvatarId(row.avatar_id),
       isAdmin: row.is_admin === 1,
       ultimaSessao: row.ultima_sessao ?? null,
     })),
@@ -473,9 +470,11 @@ export async function handleAdmin(request, env) {
   return json(404, { error: 'Não encontrado.' });
 }
 
-// ---------- perfil (avatar, moldura, apelido, bio) ----------
+// ---------- perfil (avatar, apelido, bio) ----------
 // PATCH/POST /api/perfil, autenticado, mesma origem. Atualização parcial:
-// só os campos enviados mudam. Avatar/moldura só da lista grátis.
+// só os campos enviados mudam. Avatar só dos 24 grátis. Campos da loja
+// encerrada (frameId/themeId/coins) são ignorados, sem erro e sem gravar:
+// cliente antigo não quebra e a conta existente fica como está.
 export async function handlePerfil(request, env) {
   if (!env.DB) return json(503, { error: 'Login em configuração.' });
   if (new URL(request.url).pathname !== '/api/perfil') return json(404, { error: 'Não encontrado.' });
@@ -492,13 +491,6 @@ export async function handlePerfil(request, env) {
     if (!FREE_AVATARS.includes(body.avatarId)) return json(400, { error: 'Avatar indisponível.' });
     sets.push('avatar_id = ?'); params.push(body.avatarId);
   }
-  if ('frameId' in body) {
-    const frameId = normalizeFrameId(body.frameId);
-    if (frameId !== null && !FREE_FRAMES.includes(frameId)) {
-      return json(400, { error: 'Moldura indisponível.' });
-    }
-    sets.push('frame_id = ?'); params.push(frameId);
-  }
   if ('nickname' in body) {
     const nickname = normalizeNickname(body.nickname);
     if (!nickname) return json(400, { error: 'Apelido inválido: de 3 a 20 caracteres, letras e números.' });
@@ -512,7 +504,13 @@ export async function handlePerfil(request, env) {
     if (bio === null) return json(400, { error: 'Bio de até 80 caracteres.' });
     sets.push('bio = ?'); params.push(bio || null);
   }
-  if (sets.length === 0) return json(400, { error: 'Nada para salvar.' });
+  if (sets.length === 0) {
+    // Só campos ignorados da loja encerrada: sucesso sem mudar nada.
+    if ('frameId' in body || 'themeId' in body || 'coins' in body) {
+      return json(200, { user: publicUser(user) });
+    }
+    return json(400, { error: 'Nada para salvar.' });
+  }
 
   sets.push('updated_at = ?'); params.push(new Date().toISOString(), user.id);
   try {

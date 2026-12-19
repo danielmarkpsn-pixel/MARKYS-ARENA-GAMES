@@ -4,7 +4,7 @@
 // entre os dois (worker/online.js) — os 10 são online.
 // Presença não é socket: online = heartbeat nos últimos 3 minutos.
 // Nunca expõe e-mail, senha ou token de outro jogador.
-import { json, sameOrigin, readJsonBody, userFromSession, nicknameKey, normalizeFrameId } from './auth.js';
+import { json, sameOrigin, readJsonBody, userFromSession, nicknameKey, normalizeAvatarId } from './auth.js';
 import { ONLINE_GAMES, activeMatchesFor, createMatchFromInvite, matchesNeedingAttention } from './online.js';
 
 export { ONLINE_GAMES };
@@ -27,8 +27,7 @@ function publicPlayer(row, now = Date.now()) {
   return {
     id: row.id,
     nickname: row.nickname,
-    avatarId: row.avatar_id,
-    frameId: normalizeFrameId(row.frame_id),
+    avatarId: normalizeAvatarId(row.avatar_id),
     bio: row.bio ?? '',
     online: isOnline(row.last_seen_at, now),
     lastSeenAt: row.last_seen_at ?? null,
@@ -75,7 +74,7 @@ async function listAll(db, me) {
   const now = Date.now();
   const { results: rels } = await db.prepare(
     `SELECT f.status, f.requester_id, f.addressee_id, f.created_at AS since,
-            u.id, u.nickname, u.avatar_id, u.frame_id, u.bio, u.last_seen_at
+            u.id, u.nickname, u.avatar_id, u.bio, u.last_seen_at
      FROM friendships f
      JOIN users u ON u.id = CASE WHEN f.requester_id = ? THEN f.addressee_id ELSE f.requester_id END
      WHERE f.requester_id = ? OR f.addressee_id = ?
@@ -100,7 +99,7 @@ async function listAll(db, me) {
   await expireInvites(db);
   const { results: inviteRows } = await db.prepare(
     `SELECT i.id, i.game_id, i.status, i.created_at, i.expires_at,
-            u.id AS pid, u.nickname, u.avatar_id, u.frame_id, u.bio, u.last_seen_at
+            u.id AS pid, u.nickname, u.avatar_id, u.bio, u.last_seen_at
      FROM game_invites i JOIN users u ON u.id = i.from_id
      WHERE i.to_id = ? AND i.status = 'pending'
      ORDER BY i.created_at DESC`,
@@ -114,7 +113,7 @@ async function listAll(db, me) {
   }));
   const { results: sentRows } = await db.prepare(
     `SELECT i.id, i.game_id, i.status, i.created_at, i.expires_at,
-            u.id AS pid, u.nickname, u.avatar_id, u.frame_id, u.bio, u.last_seen_at
+            u.id AS pid, u.nickname, u.avatar_id, u.bio, u.last_seen_at
      FROM game_invites i JOIN users u ON u.id = i.to_id
      WHERE i.from_id = ? AND i.status = 'pending'
      ORDER BY i.created_at DESC`,
@@ -140,7 +139,7 @@ async function search(db, me, query) {
   if (q.length < 2) return json(400, { error: 'Busque por pelo menos 2 letras do apelido.' });
   const like = `%${q.replace(/[\\%_]/g, '\\$&')}%`;
   const { results } = await db.prepare(
-    `SELECT id, nickname, avatar_id, frame_id, bio, last_seen_at
+    `SELECT id, nickname, avatar_id, bio, last_seen_at
      FROM users
      WHERE id <> ? AND nickname_key LIKE ? ESCAPE '\\'
      ORDER BY nickname_key LIMIT 20`,

@@ -2,7 +2,7 @@ import { handleAuth, handleAdmin, handlePerfil } from './auth.js';
 import { handleAmigos } from './amigos.js';
 import { handleOnline } from './online.js';
 import { handleEmulador } from './emulador.js';
-import { handleLoja, handleRanking } from './loja.js';
+import { handleRanking } from './ranking.js';
 
 export default {
   async fetch(request, env) {
@@ -15,7 +15,14 @@ export default {
         if (url.pathname.startsWith('/api/amigos')) return await handleAmigos(request, env);
         if (url.pathname.startsWith('/api/online')) return await handleOnline(request, env);
         if (url.pathname.startsWith('/api/emulador')) return await handleEmulador(request, env);
-        if (url.pathname.startsWith('/api/loja')) return await handleLoja(request, env);
+        // Loja encerrada (ordem de dan): rota antiga responde 410 limpo,
+        // sem tocar em login/perfil/ranking/salas/amigos nem nos dados.
+        if (url.pathname.startsWith('/api/loja') || url.pathname.startsWith('/api/inventario')) {
+          return new Response(JSON.stringify({ error: 'A loja foi encerrada.' }), {
+            status: 410,
+            headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+          });
+        }
         if (url.pathname === '/api/ranking') return await handleRanking(request, env);
         return await handleAuth(request, env);
       } catch (error) {
