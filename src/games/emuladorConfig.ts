@@ -86,7 +86,7 @@ export const EMULATOR_SYSTEMS: readonly EmulatorSystem[] = [
     folder: 'MAME',
     folderNote: 'Sua pasta do arcade é a MAME: ROMs em MAME/ROMS e a BIOS neogeo.zip em MAME/BIOS entram automática nos jogos Neo Geo.',
     cores: [
-      { id: 'mame2003_plus', label: 'MAME 2003 Plus', hint: 'Padrão do Fliperama: Neo Geo e clássicos do MAME' },
+      { id: 'mame2003_plus', label: 'MAME 2003 Plus', hint: 'Padrão do Arcade: Neo Geo e clássicos do MAME' },
       { id: 'arcade', label: 'FBNeo', hint: 'Alternativa: CPS, Neo Geo, Sega, Konami e mais' },
     ],
     extensions: ['zip', '7z'],
