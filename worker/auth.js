@@ -96,7 +96,8 @@ export function nicknameKey(nickname) {
 // Itens grátis que todo jogador possui. Id fora da lista (futuro item
 // pago da loja) é recusado: equipar só o que a conta realmente tem.
 export const FREE_AVATARS = ['padrao', 'leao', 'lobo', 'aguia', 'dragao', 'raposa', 'coruja', 'tigre', 'touro'];
-export const FREE_FRAMES = ['azul', 'verde', 'rosa'];
+// Molduras comuns (grátis): somente cores, formato quadrado.
+export const FREE_FRAMES = ['azul', 'verde', 'rosa', 'vermelho', 'amarelo', 'roxo', 'branco'];
 // Ids antigos das molduras grátis (antes da correção: grátis é infantil
 // e colorido, dourado é premium). Aceitos e gravados já no id novo.
 const LEGACY_FRAMES = { classica: 'azul', dupla: 'verde', prata: 'rosa' };
