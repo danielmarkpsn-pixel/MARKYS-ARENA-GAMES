@@ -108,7 +108,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
 .search input { border: 0; outline: none; color: #fff; background: transparent; width: 100%; min-width: 0; font-size: 12px; }
 .search input::placeholder { color: #77728f; }
 .top-actions { display: flex; align-items: center; gap: 13px; }
-.coins, .icon-btn, .login, .menu-toggle, .mobile-close {
+.icon-btn, .login, .menu-toggle, .mobile-close {
   border: 0;
   color: var(--gold);
   background: transparent;
@@ -116,15 +116,6 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
   align-items: center;
   justify-content: center;
   gap: 8px;
-}
-.coins {
-  background: #241d29;
-  border: 1px solid #4b3b2e;
-  color: var(--gold);
-  padding: 9px 13px;
-  border-radius: 10px;
-  font-size: 12px;
-  font-weight: 800;
 }
 .login {
   padding: 10px 15px;
@@ -172,7 +163,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
   letter-spacing: 1.8px;
 }
 .subdued { color: var(--gold); }
-.hero h1, .heading-row h2, .promo h2, .modal h2 { font-family: Oxanium, sans-serif; }
+.hero h1, .heading-row h2, .modal h2 { font-family: Oxanium, sans-serif; }
 .hero h1 { font-size: clamp(28px, 3.5vw, 51px); line-height: 1.07; margin: 20px 0 15px; font-weight: 800; letter-spacing: -.7px; }
 .hero h1 em {
   font-style: normal;
@@ -331,33 +322,6 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
 }
 .empty { color: var(--text-soft); font-size: 13px; line-height: 1.7; }
 
-/* Promo e loja */
-.promo {
-  margin-top: 33px;
-  position: relative;
-  overflow: hidden;
-  border-radius: 15px;
-  border: 1px solid var(--gold-border);
-  background: linear-gradient(100deg, #151515, #302719, #101010);
-  padding: 31px 38px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-.promo > div:first-child { max-width: 590px; }
-.promo h2 { font-size: 28px; margin: 12px 0; }
-.promo p { font-size: 12px; color: var(--text-soft); line-height: 1.8; }
-.promo button { margin-top: 8px; }
-.promo-art {
-  width: 155px;
-  height: 155px;
-  border-radius: 50%;
-  background: #d9b66d12;
-  display: grid;
-  place-items: center;
-  color: var(--gold);
-  box-shadow: 0 0 45px #d9b66d25;
-}
 .callout {
   display: flex;
   align-items: center;
@@ -488,7 +452,6 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
   .search input { font-size: 11px; }
   .top-actions { gap: 7px; }
   .icon-btn { display: none; }
-  .coins { padding: 8px; gap: 5px; font-size: 11px; }
   .login { padding: 9px; }
   .login svg { display: none; }
   .content { padding: 15px 13px 40px; }
@@ -504,8 +467,6 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
   .game-info { padding: 12px; }
   .game-info h3 { font-size: 13px; }
   .game-footer { align-items: start; flex-direction: column; }
-  .promo { padding: 26px; }
-  .promo-art { display: none; }
   .product { padding: 13px; }
   .product-icon { font-size: 55px; height: 88px; }
   .price { flex-wrap: wrap; }
@@ -1792,16 +1753,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
   .naval-chip { min-height: 34px; padding: 5px 8px; font-size: 12px; }
 }
 
-/* ===== Corrigir já (revisão 2026-12-15): loja por áreas, Velha 2P, aviso da Sinuca ===== */
-/* Loja em construção: áreas futuras por jogo, sem produto/preço inventado */
-.store-area .product-icon { color: var(--gold); }
-.store-area-slots { font-size: 12px; line-height: 1.6; color: var(--text-soft); margin: 6px 0 16px; min-height: 38px; }
-.store-area-tag {
-  display: inline-flex; align-items: center; gap: 6px;
-  font-size: 11px; font-weight: 800; letter-spacing: .4px; color: var(--gold);
-  border: 1px solid var(--gold-border-soft); border-radius: 999px; padding: 6px 11px;
-  background: #d9b66d14;
-}
+/* ===== Corrigir já (revisão 2026-12-15): Velha 2P, aviso da Sinuca ===== */
 /* Velha: alternância CPU / 2 jogadores no HUD */
 .velha-mode { display: flex; gap: 3px; flex: 0 0 auto; }
 .velha-mode .level { height: 32px; padding: 0 11px; display: grid; place-items: center; white-space: nowrap; }
@@ -1875,11 +1827,10 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
 .galaga-fire { padding: 14px 34px; letter-spacing: 2px; }
 @media (max-width: 560px) { .galaga-table { padding: 8px; } }
 
-/* Perfil / inventário: avatar com moldura, grades de itens grátis */
-/* Moldura QUADRADA (ordem de dan): avatar aparece 100% dentro, sem
-   corte — object-fit contain, moldura é a borda, nunca cobre o rosto. */
-.avatar-frame { display: inline-grid; place-items: center; border-radius: 12%; flex: none; overflow: hidden; background: #000; box-sizing: border-box; position: relative; }
-.avatar-frame img { width: 100%; height: 100%; object-fit: contain; display: block; }
+/* Perfil: avatar quadrado sem moldura, rosto inteiro (object-fit
+   contain, sem corte) e grade de escolha dos 24 avatares grátis. */
+.avatar-box { display: inline-grid; place-items: center; border-radius: 12%; flex: none; overflow: hidden; background: #000; box-sizing: border-box; position: relative; border: 2px solid #ffffff22; }
+.avatar-box img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .avatar-sm { width: 28px; height: 28px; }
 .avatar-md { width: 72px; height: 72px; }
 .avatar-lg { width: 128px; height: 128px; }
@@ -1887,16 +1838,6 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
 .avatar-sm .avatar-initial-fill { font-size: 14px; }
 .avatar-md .avatar-initial-fill { font-size: 30px; }
 .avatar-lg .avatar-initial-fill { font-size: 54px; }
-.frame-nenhuma { border: 2px solid #ffffff22; }
-/* Molduras grátis: simples, coloridas e infantis. Dourado é premium. */
-.frame-azul { border: 3px solid #38bdf8; box-shadow: 0 0 0 2px #0d0d0f, 0 0 12px #38bdf855; }
-.frame-verde { border: 3px solid #4ade80; box-shadow: 0 0 0 2px #0d0d0f, 0 0 12px #4ade8055; }
-.frame-rosa { border: 3px solid #f472b6; box-shadow: 0 0 0 2px #0d0d0f, 0 0 12px #f472b655; }
-/* Comuns: somente cores. */
-.frame-vermelho { border: 3px solid #ef4444; box-shadow: 0 0 0 2px #0d0d0f, 0 0 12px #ef444455; }
-.frame-amarelo { border: 3px solid #facc15; box-shadow: 0 0 0 2px #0d0d0f, 0 0 12px #facc1555; }
-.frame-roxo { border: 3px solid #a855f7; box-shadow: 0 0 0 2px #0d0d0f, 0 0 12px #a855f755; }
-.frame-branco { border: 3px solid #f8fafc; box-shadow: 0 0 0 2px #0d0d0f, 0 0 12px #f8fafc55; }
 .perfil { display: grid; gap: 18px; max-width: 860px; }
 .perfil-head { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; border: 1px solid var(--gold-border-soft); border-radius: 16px; padding: 22px; background: #0d0d0f; }
 .perfil-id { flex: 1 1 240px; display: grid; gap: 4px; }
@@ -1908,12 +1849,23 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
 .perfil-block { border: 1px solid var(--gold-border-soft); border-radius: 16px; padding: 20px; background: #0d0d0f; display: grid; gap: 12px; }
 .perfil-block h3 { margin: 0; color: #fff; display: flex; align-items: center; gap: 8px; }
 .perfil-block > p { margin: 0; color: var(--text-soft); font-size: 14px; display: flex; align-items: center; gap: 7px; }
-.perfil-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 12px; }
-.perfil-item { display: grid; justify-items: center; gap: 7px; padding: 14px 8px 11px; border-radius: 14px; border: 1px solid var(--gold-border-soft); background: #111114; color: var(--text-soft); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
-.perfil-item:hover:not(:disabled) { border-color: var(--gold-border); color: #fff; }
-.perfil-item.equipped { border-color: #d9b66d; background: #d9b66d14; color: #fff; cursor: default; }
-.perfil-item small { display: inline-flex; align-items: center; gap: 4px; color: var(--gold); font-size: 11px; text-transform: uppercase; letter-spacing: .4px; }
-.perfil-item:disabled:not(.equipped) { opacity: .55; cursor: wait; }
+.avatar-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 12px; }
+.avatar-option { display: grid; justify-items: center; gap: 7px; padding: 12px 8px 10px; border-radius: 14px; border: 1px solid var(--gold-border-soft); background: #111114; color: var(--text-soft); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.avatar-option:hover:not(:disabled) { border-color: var(--gold-border); color: #fff; }
+.avatar-option.selected { border-color: #d9b66d; background: #d9b66d14; color: #fff; cursor: default; }
+.avatar-option small { display: inline-flex; align-items: center; gap: 4px; color: var(--gold); font-size: 11px; text-transform: uppercase; letter-spacing: .4px; }
+.avatar-option:disabled:not(.selected) { opacity: .55; cursor: wait; }
+.avatar-option-art { width: 100%; aspect-ratio: 1; display: grid; place-items: center; border-radius: 12%; overflow: hidden; background: #000; }
+.avatar-option-art img { width: 100%; height: 100%; object-fit: contain; display: block; }
+/* Apoie o projeto: Pix voluntário, sem loja */
+.apoie { max-width: 560px; }
+.apoie-card { justify-items: start; }
+.apoie-card p { margin: 0; color: var(--text-soft); font-size: 14px; line-height: 1.7; }
+.apoie-chave { display: grid; gap: 3px; width: 100%; box-sizing: border-box; padding: 14px 16px; border: 1px solid var(--gold-border-soft); border-radius: 12px; background: #111114; }
+.apoie-chave span { font-size: 11px; font-weight: 800; letter-spacing: .6px; text-transform: uppercase; color: var(--text-soft); }
+.apoie-chave strong { font-family: Oxanium, sans-serif; font-size: 24px; letter-spacing: 1px; color: #f0d48a; }
+.apoie-copiar { display: inline-flex; align-items: center; gap: 8px; padding: 13px 20px; }
+.apoie-nota { font-size: 12.5px !important; }
 .perfil-form { max-width: 440px; }
 .admin-avatar { display: inline-flex; align-items: center; gap: 8px; }
 @media (max-width: 560px) { .perfil-head { justify-content: center; text-align: center; } .perfil-id p { justify-content: center; } }
@@ -2263,47 +2215,11 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
   .home-content .platform-card img{aspect-ratio:3/4;height:auto}
 }
 
-/* Salas/ranking/loja/inventário + temas e molduras premium */
-/* Molduras pagas: quadradas, detalhes e personalidade por classe.
-   Especial (promocional): bronze e fogo. */
-.frame-bronze { border: 4px solid transparent; border-image: linear-gradient(145deg, #f0b27a, #8a4b1f 35%, #d98a4b 55%, #5c2e10 80%, #e8a869) 1; box-shadow: 0 0 0 2px #0d0d0f, 0 0 10px #b8733388, inset 0 0 0 2px #00000066; }
-.frame-fogo { border: 4px solid transparent; border-image: linear-gradient(160deg, #fde68a, #f97316 40%, #dc2626 70%, #7f1d1d) 1; box-shadow: 0 0 0 2px #0d0d0f, 0 0 16px #f97316aa, inset 0 0 12px #dc262655; }
-/* Raro: neon e gelo. */
-.frame-neon { border: 4px solid transparent; border-image: linear-gradient(145deg, #22d3ee, #a855f7 55%, #ec4899) 1; box-shadow: 0 0 0 2px #0d0d0f, 0 0 18px #a855f7bb, inset 0 0 10px #22d3ee66; }
-.frame-gelo { border: 4px solid transparent; border-image: linear-gradient(145deg, #ffffff, #7dd3fc 35%, #e0f2fe 55%, #38bdf8 80%, #f0f9ff) 1; box-shadow: 0 0 0 2px #0d0d0f, 0 0 16px #7dd3fcaa, inset 0 0 12px #bae6fd66; }
-/* Épico: ouro imperial e diamante. */
-.frame-ouro { border: 5px solid transparent; border-image: linear-gradient(145deg, #fff3c4, #d9b66d 30%, #8a6d2f 52%, #f3d98b 72%, #6e521f) 1; box-shadow: 0 0 0 2px #171106, 0 0 0 4px #d9b66d, 0 0 22px #d9b66daa, inset 0 0 0 2px #171106, inset 0 0 14px #d9b66d55; }
-.frame-diamante { border: 5px solid transparent; border-image: linear-gradient(145deg, #ffffff, #bae6fd 25%, #f0abfc 50%, #7dd3fc 75%, #ffffff) 1; box-shadow: 0 0 0 2px #0d0d0f, 0 0 0 4px #e0f2fe, 0 0 26px #bae6fddd, inset 0 0 16px #ffffff88; }
-/* Selo de classe: Épico dourado, Raro roxo, Especial verde promocional. */
-.rarity-seal { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; letter-spacing: .6px; text-transform: uppercase; border: 1px solid; }
-.rarity-epico { color: #171106; background: linear-gradient(145deg, #f3d98b, #b98c3e); border-color: #f3d98b; }
-.rarity-raro { color: #e9d5ff; background: #4c1d9555; border-color: #a855f7; }
-.rarity-especial { color: #bbf7d0; background: #14532d55; border-color: #22c55e; }
+/* Salas públicas e ranking */
 .ranking-pos { font-family: Oxanium, sans-serif; font-size: 20px; color: var(--gold); min-width: 44px; }
 .ranking-points { color: var(--gold); margin-left: auto; }
 .ranking-me { background: #d9b66d14; border-radius: 12px; padding-left: 10px; padding-right: 10px; }
-.loja-filtros { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 16px; }
-.loja-filtros select, .amigo-search select { min-height: 44px; }
-.loja-saldo { color: var(--gold); display: inline-flex; gap: 6px; align-items: center; margin-left: auto; }
-.loja-item { text-align: left; cursor: pointer; color: inherit; font: inherit; display: grid; gap: 6px; justify-items: start; }
-.loja-item-visual { display: grid; place-items: center; min-height: 76px; width: 100%; }
-.loja-preco { color: var(--gold); font-weight: 700; }
-.loja-preco.grande { font-size: 22px; }
-.loja-modal { text-align: center; display: grid; justify-items: center; gap: 8px; }
-.loja-preview { display: grid; place-items: center; gap: 8px; width: 100%; min-height: 150px; border-radius: 16px; padding: 18px; background: #0d0d0f; }
-.loja-preview-note { color: var(--text-soft); font-size: 12px; }
-.loja-acoes { justify-content: center; }
-.tema-swatch { width: 64px; height: 64px; border-radius: 12%; border: 2px solid var(--gold-border); background: radial-gradient(circle at 35% 30%, #2a2113, #0d0d0f 70%); display: inline-block; }
-.tema-swatch.large { width: 110px; height: 110px; }
-.tema-swatch.tema-ouro, .loja-preview.tema-ouro { background: radial-gradient(circle at 35% 30%, #f3d98b, #8a6d2f 55%, #171106); }
-.tema-swatch.tema-neon, .loja-preview.tema-neon { background: radial-gradient(circle at 35% 30%, #22d3ee, #7c3aed 60%, #0b0620); }
-.tema-swatch.tema-galaxia, .loja-preview.tema-galaxia { background: radial-gradient(circle at 30% 25%, #fff8 0 2px, transparent 3px), radial-gradient(circle at 70% 60%, #fff6 0 2px, transparent 3px), radial-gradient(circle at 50% 40%, #312e81, #050510 75%); }
-.coins-visual { color: var(--gold); display: grid; place-items: center; }
-/* Temas equipados: só na conta de quem comprou */
-.shell.tema-ouro { --gold: #f0cd72; background: radial-gradient(1200px 600px at 50% -10%, #3a2a12, transparent), #0a0805; }
-.shell.tema-neon { --gold: #22d3ee; background: radial-gradient(1200px 600px at 50% -10%, #2e1065, transparent), #070312; }
-.shell.tema-galaxia { --gold: #c4b5fd; background: radial-gradient(2px 2px at 20% 30%, #fff9, transparent), radial-gradient(2px 2px at 80% 20%, #fff7, transparent), radial-gradient(1200px 700px at 50% -10%, #1e1b4b, transparent), #04040d; }
+.amigo-search select { min-height: 44px; }
 @media (max-width: 720px) {
-  .loja-filtros select { flex: 1; }
   .ranking-pos { min-width: 36px; font-size: 17px; }
 }

@@ -6,11 +6,8 @@ export type ArenaUser = {
   email: string;
   nickname: string;
   avatarId: string;
-  frameId: string | null;
   bio: string;
   createdAt: string | null;
-  coins: number;
-  themeId?: string | null;
   isAdmin: boolean;
 };
 
@@ -61,7 +58,7 @@ export default function AuthModal({ googleConfigured, pendingGame, onClose, onAu
         <p className="auth-intro">
           {pendingGame
             ? 'Navegar é livre; para jogar, entre ou crie sua conta grátis. Depois você continua direto para o jogo.'
-            : 'Conta grátis para jogar, guardar seu perfil e, em breve, amigos, ranking e temas.'}
+            : 'Conta grátis para jogar, guardar seu perfil, adicionar amigos e entrar no ranking.'}
         </p>
         <div className="auth-tabs" role="tablist" aria-label="Entrar ou criar conta">
           <button type="button" role="tab" aria-selected={mode === 'entrar'} className={mode === 'entrar' ? 'active' : ''} onClick={() => { setMode('entrar'); setError(''); }}>

@@ -7,7 +7,7 @@ import { ONLINE_GAMES, ONLINE_GAME_NAMES, onlineApi } from './online';
 // encerradas (vitória 100, empate 40, derrota 10 — provisórios).
 type Row = {
   position: number; id: string; nickname: string; avatarId: string;
-  frameId: string | null; points: number; wins: number; draws: number;
+  points: number; wins: number; draws: number;
   losses: number; matches: number;
 };
 
@@ -28,7 +28,7 @@ export default function Ranking() {
   const row = (r: Row, highlight = false) => (
     <div className={highlight ? 'amigo-row ranking-me' : 'amigo-row'} key={r.id}>
       <span className="ranking-pos">{r.position}º</span>
-      <Avatar nickname={r.nickname} avatarId={r.avatarId} frameId={r.frameId} size="md" />
+      <Avatar nickname={r.nickname} avatarId={r.avatarId} size="md" />
       <div className="amigo-id">
         <b>{r.nickname}{highlight ? ' (você)' : ''}</b>
         <small>{r.wins}V · {r.draws}E · {r.losses}D</small>

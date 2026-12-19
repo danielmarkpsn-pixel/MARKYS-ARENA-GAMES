@@ -24,7 +24,7 @@ export const INVITE_GAMES = [
 const gameName = (id: string) => INVITE_GAMES.find((g) => g.id === id)?.name ?? id;
 
 type Player = {
-  id: string; nickname: string; avatarId: string; frameId: string | null;
+  id: string; nickname: string; avatarId: string;
   bio: string; online: boolean; lastSeenAt: string | null; relation?: string;
 };
 type Invite = { id: string; gameId: string; expiresAt: string; from?: Player; to?: Player };
@@ -119,7 +119,7 @@ export default function Amigos({ notify, onPlay, onOpenMatch, onCounts }: Props)
   const playerRow = (player: Player, actions: React.ReactNode, showPresence = true) => (
     <div className="amigo-row" key={player.id}>
       <span className="amigo-avatar">
-        <Avatar nickname={player.nickname} avatarId={player.avatarId} frameId={player.frameId} size="md" />
+        <Avatar nickname={player.nickname} avatarId={player.avatarId} size="md" />
         {showPresence && <i className={player.online ? 'presence-dot on' : 'presence-dot'} aria-hidden="true" />}
       </span>
       <div className="amigo-id">
@@ -161,8 +161,7 @@ export default function Amigos({ notify, onPlay, onOpenMatch, onCounts }: Props)
           {data.activeMatches.map((match) => (
             <div className="amigo-row" key={match.id}>
               <span className="amigo-avatar">
-                <Avatar nickname={match.opponent.nickname} avatarId={match.opponent.avatarId}
-                  frameId={match.opponent.frameId} size="md" />
+                <Avatar nickname={match.opponent.nickname} avatarId={match.opponent.avatarId} size="md" />
                 <i className={match.opponent.online ? 'presence-dot on' : 'presence-dot'} aria-hidden="true" />
               </span>
               <div className="amigo-id">
@@ -188,7 +187,7 @@ export default function Amigos({ notify, onPlay, onOpenMatch, onCounts }: Props)
           <h3><Gamepad2 size={20} /> Convites pra jogar</h3>
           {data.invites.map((invite) => invite.from && (
             <div className="amigo-row" key={invite.id}>
-              <Avatar nickname={invite.from.nickname} avatarId={invite.from.avatarId} frameId={invite.from.frameId} size="md" />
+              <Avatar nickname={invite.from.nickname} avatarId={invite.from.avatarId} size="md" />
               <div className="amigo-id">
                 <b>{invite.from.nickname}</b>
                 <small>chamou você pra <b>{gameName(invite.gameId)}</b></small>
