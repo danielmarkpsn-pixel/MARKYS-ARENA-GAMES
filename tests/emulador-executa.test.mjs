@@ -201,7 +201,7 @@ test('nomes especiais ponta a ponta: listagem, capa, download, favorito, player'
   });
   assert.ok(html.includes('EJS_gameUrl = "blob:http://arena.local/rom"'), 'gameUrl direto');
   assert.ok(html.includes('EJS_gameName = "' + SPECIAL + '"'), 'nome exato com extensão');
-  assert.ok(!html.includes('localStorage'), 'sem settings semeados');
+  assert.ok(!html.includes('controlSettings'), 'sem settings semeados (só a limpeza única)');
 });
 
 test('MAME pula disclaimer/menu via defaultOptions; resto é padrão do motor', () => {
@@ -222,7 +222,7 @@ test('MAME pula disclaimer/menu via defaultOptions; resto é padrão do motor', 
   assert.ok(!fbneo.includes('skip_disclaimer'));
   assert.ok(!fbneo.includes('EJS_defaultOptions'), 'FBNeo sem ajuste nosso');
   for (const h of [html, fbneo]) {
-    assert.ok(!h.includes('localStorage'), 'nenhum settings semeado');
+    assert.ok(!h.includes('controlSettings'), 'nenhum settings semeado (só a limpeza única)');
     assert.ok(!h.includes('EJS_defaultControls'), 'controles padrão');
     assert.ok(!h.includes('EJS_Buttons'), 'menu/botões padrão do motor');
     assert.ok(!h.includes('ejs_settings_parent'), 'painel de settings não é escondido');
@@ -316,7 +316,12 @@ test('causa raiz: File quebra o EmulatorJS; blob+gameName com extensão e BIOS e
   assert.ok(!html.includes('EJS_biosUrl'), 'biosUrl com File/blob nunca mais');
   assert.ok(html.includes('arena-emulador-etapa'), 'avisa quando o jogo começa');
   assert.ok(html.includes('EJS_onGameStart'));
-  assert.ok(html.includes('EJS_cacheLimit = 0'), 'sem gravar ROM pesada no IndexedDB do motor');
+  // Caixa exata que o loader lê (EJS_CacheLimit): a grafia errada era
+  // ignorada e o motor gravava ROM pesada no IndexedDB mesmo assim.
+  assert.ok(html.includes('EJS_CacheLimit = 0'), 'sem gravar ROM pesada no IndexedDB do motor');
+  assert.ok(!html.includes('EJS_cacheLimit'), 'grafia ignorada pelo loader nunca mais');
+  assert.ok(html.includes('EJS_disableDatabases = true'), 'sem banco de ROM/core velho assombrando');
+  assert.ok(html.includes('arena-ejs-limpeza'), 'limpeza única dos ajustes semeados antigos');
 });
 
 test('clone split kf2k2mp2: pai kof2002.zip ao lado da ROM e da BIOS no FS', () => {

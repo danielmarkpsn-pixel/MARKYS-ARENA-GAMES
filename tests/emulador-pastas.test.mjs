@@ -27,7 +27,7 @@ test('HTML padrão: sem controles customizados nem settings semeados', () => {
     gameFileName: 'jogo.sfc', gameUrl: 'blob:http://arena.local/rom', gameId: 1, core: 'snes', systemId: 'snes',
   });
   assert.ok(!html.includes('EJS_defaultControls'), 'controles padrão do motor');
-  assert.ok(!html.includes('localStorage'), 'nenhum settings semeado');
+  assert.ok(!html.includes('controlSettings'), 'nenhum settings semeado (só a limpeza única)');
   assert.ok(!html.includes('postMessage({ type: "arena-emulador-arquivo"'), 'sem handshake de arquivo');
   assert.ok(html.includes('EJS_gameUrl = "blob:http://arena.local/rom"'), 'gameUrl direto');
   assert.ok(html.includes('<script src="/emulador/data/loader.js"></script>'), 'loader padrão');

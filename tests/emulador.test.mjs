@@ -47,7 +47,7 @@ test('HTML do iframe: integração padrão, gameUrl direto, CDN oficial', () => 
   assert.ok(html.includes('EJS_player = "#game"'));
   assert.ok(html.includes('EJS_core = "arcade"'));
   assert.ok(html.includes('EJS_gameUrl = "blob:http://arena.local/rom"'), 'gameUrl direto, sem handshake');
-  assert.ok(!html.includes('localStorage'), 'sem settings semeados');
+  assert.ok(!html.includes('controlSettings'), 'sem settings semeados (só a limpeza única)');
   assert.ok(!html.includes('EJS_defaultControls'), 'controles padrão do motor');
   assert.ok(html.includes('EJS_gameName = "mslug.zip"'), 'gameName com extensão: nome do set no FS do core');
   assert.ok(html.includes('EJS_gameID = 123456789'));
