@@ -55,3 +55,22 @@ test('iframe captura recusa do core no console e avisa a tela', () => {
   assert.match(html, /core recusou/);
   assert.match(html, /refused: true/);
 });
+
+test('download lento mas vivo não morre; parado retoma 1x via Range', () => {
+  const src = readFileSync(new URL('../src/games/Emulador.tsx', import.meta.url), 'utf8');
+  assert.match(src, /attempt < 2/);
+  assert.match(src, /range: 'bytes=' \+ got \+ '-'/);
+  assert.match(src, /kick\(\); chunks\.push/);
+  assert.doesNotMatch(src, /sem dados por 30s/);
+  const worker = readFileSync(new URL('../worker/emulador.js', import.meta.url), 'utf8');
+  assert.match(worker, /range: \{ offset \}/);
+  assert.match(worker, /content-range/);
+  assert.match(worker, /status: 206/);
+});
+
+test('capa automática na lista mostra sistema e título, não só inicial', () => {
+  const css = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8');
+  assert.doesNotMatch(css, /\.emu-list-cover \.emu-auto-cover-title,\n\.emu-list-cover \.emu-auto-cover-foot \{ display: none; \}/);
+  assert.match(css, /\.emu-list-cover \{[^}]*width: 58px; height: 74px/);
+  assert.match(css, /\.emu-list-cover \.emu-auto-cover-title \{ font-size: 8px/);
+});
