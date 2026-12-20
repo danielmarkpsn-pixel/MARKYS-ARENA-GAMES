@@ -50,14 +50,18 @@ painel. Jogadores comuns nunca enxergam essa lista.
   servidor entrega é a da biblioteca privada, só pra conta admin do dono.
   Pro jogador, o arquivo escolhido vira **blob URL local** no aparelho dele
   e é revogado ao trocar de ROM, fechar ou sair da tela.
-- **Motor**: [EmulatorJS](https://emulatorjs.org) pelo **CDN oficial**
-  (`https://cdn.emulatorjs.org/stable/data/`), carregado **sob demanda** só
-  ao abrir o emulador com uma ROM escolhida. Se o CDN falhar, a tela mostra
-  erro honesto com "Tentar de novo".
+- **Motor auto-hospedado** (ordem de dan, 2026-12-19): [EmulatorJS](https://emulatorjs.org)
+  baixado do CDN oficial e servido pela própria origem, sem CDN externo.
+  Base (loader/src/css/localização, ~1,9 MB) em `public/emulador/data/`;
+  cores (10 sistemas × normal/legacy, ~43 MB) no R2 `markys-arena-emulador`,
+  servidos pelo Worker em `/emulador/data/cores/*` (binding `MOTOR`, cache
+  imutável de 1 ano). `EJS_pathtodata = /emulador/data/`. Licença GPL-3.0
+  e avisos em `public/emulador/LICENSE` + `NOTICE.md`. Carregado **sob
+  demanda** só ao abrir o emulador com uma ROM escolhida.
 - **Iframe próprio**: a doc oficial do EmulatorJS manda não rodar direto numa
   SPA (ele mexe no DOM global). A tela monta um iframe via `srcDoc`
   (`src/games/emuladorConfig.ts` → `buildEmulatorHtml`) só com: blob local da
-  ROM, core escolhido e o loader do CDN. A config recusa qualquer `gameUrl`
+  ROM, core escolhido e o loader próprio. A config recusa qualquer `gameUrl`
   que não seja `blob:` — ROM hospedada não entra nem por engano.
 - **Cores**: `arcade` (FBNeo, padrão) e `mame2003_plus` (MAME 2003), com
   seletor no topo da tela. Trocar o core reinicia o emulador com a mesma ROM.
