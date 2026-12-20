@@ -132,7 +132,7 @@ export default function App(){
   const [section,setSection]=useState<Section>('inicio'); const [query,setQuery]=useState(''); const [mobileOpen,setMobileOpen]=useState(false);
   const [selected,setSelected]=useState<Game|null>(null); const [favorites,setFavorites]=useState<string[]>(loadFavorites);
   const [onlyFavorites,setOnlyFavorites]=useState(false); const [toast,setToast]=useState<{id:number;message:string}|null>(null);
-  const [user,setUser]=useState<ArenaUser|null>(null);
+  const [user,setUser]=useState<ArenaUser|null>(null); const [authChecked,setAuthChecked]=useState(false); const pendingPlayRef=useRef<Section|null>(null);
   const [authOpen,setAuthOpen]=useState(false); const [amigosBadge,setAmigosBadge]=useState(0); const [pendingSection,setPendingSection]=useState<Section|null>(null);
   const [onlineMatchId,setOnlineMatchId]=useState<string|null>(null); const [maisJogados,setMaisJogados]=useState<{game:string;matches:number}[]|null>(null);
   const toastTimer=useRef<number|undefined>(undefined);
@@ -149,8 +149,8 @@ export default function App(){
     return ()=>{ alive=false; window.clearInterval(timer); };
   },[user]);
   useEffect(()=>{ let alive=true;
-    fetch('/api/auth/me').then(r=>r.ok?r.json():null).then(data=>{ if(!alive||!data) return;
-      if(data.user){ setUser(data.user as ArenaUser);
+    fetch('/api/auth/me').then(r=>r.ok?r.json():null).then(data=>{ if(!alive) return; setAuthChecked(true); if(!data){ if(pendingPlayRef.current){ setPendingSection(pendingPlayRef.current); setAuthOpen(true); pendingPlayRef.current=null; } return; }
+      if(data.user){ setUser(data.user as ArenaUser); if(pendingPlayRef.current){ const q=pendingPlayRef.current; pendingPlayRef.current=null; setSelected(null); setSection(q); }
         // Reconectar: partida ativa esperando chama de volta pra sala.
         onlineApi('/api/online/partidas').then(d=>{ const ms=(d.matches??[]) as MatchSummary[];
           const waiting=ms.find(m=>m.myTurn||m.rematchRequestedByOpponent||(m.status==='waiting'&&!m.enteredByMe));
@@ -159,7 +159,7 @@ export default function App(){
         const pending=window.sessionStorage.getItem('arena-pending-game');
         if(pending&&gameSections.includes(pending as Section)){ window.sessionStorage.removeItem('arena-pending-game'); setSection(pending as Section); }
       }
-    }).catch(()=>{});
+    }).catch(()=>{ if(alive) setAuthChecked(true); });
     return ()=>{alive=false;};
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[]);
@@ -168,7 +168,7 @@ export default function App(){
   const inGame=gameSections.includes(section)||section==='sala-online';
   const filtered=games.filter(g=>(query.trim()!=='' || !categorySections[section] || g.category===categorySections[section]) && (!onlyFavorites || favorites.includes(g.id)) && (g.name+' '+g.category).toLowerCase().includes(query.toLowerCase()));
   const change=(s:Section)=>{setSection(s);setSelected(null);setMobileOpen(false);setQuery('');setOnlyFavorites(false);};
-  const play=(s:Section)=>{ if(user){ change(s); return; } setPendingSection(s); window.sessionStorage.setItem('arena-pending-game',s); setSelected(null); setAuthOpen(true); };
+  const play=(s:Section)=>{ if(user){ change(s); return; } if(!authChecked){ pendingPlayRef.current=s; showToast('Conferindo seu login…'); return; } setPendingSection(s); window.sessionStorage.setItem('arena-pending-game',s); setSelected(null); setAuthOpen(true); };
   const openMatch=(matchId:string)=>{ setOnlineMatchId(matchId); change('sala-online'); };
   useEffect(()=>{ if(section!=='inicio') return; let alive=true;
     fetch('/api/destaques').then(r=>r.ok?r.json():null).then(d=>{ if(alive) setMaisJogados(Array.isArray(d?.maisJogados)?d.maisJogados:[]); }).catch(()=>{ if(alive) setMaisJogados([]); });
