@@ -8,7 +8,7 @@ import GameHud from './GameHud';
 import {
   CONTROL_ACTIONS, autoCoverFor, buildEmulatorHtml, checkBiosFile, checkRomFile, coreForFile,
   displayNameOf, extensionsLabel, favoriteKeyForLibrary, favoriteKeyForLocal, formatBytes,
-  gameIdFor, gamepadButtonName, libraryFolder, matchesSearch, parentSetFor, pickAutoBios,
+  gameIdFor, gamepadButtonName, libraryFolder, matchesSearch, mergeArcadeZips, parentSetFor, pickAutoBios,
   probableFailureReasons,
   sanitizeFavorites, systemById, toggleFavorite,
   type EmulatorSystemId, type LibraryKind,
@@ -55,6 +55,7 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
   const [rom, setRom] = useState<{ name: string; fileName: string; size: number; url: string; favKey: string } | null>(null);
   const [bios, setBios] = useState<{ name: string; url: string; auto: boolean } | null>(null);
   const [parent, setParent] = useState<{ name: string; url: string } | null>(null);
+  const [mergedArcade, setMergedArcade] = useState(false);
   const [error, setError] = useState('');
   const [warning, setWarning] = useState('');
   const [notice, setNotice] = useState('');
@@ -215,12 +216,13 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
     // do RetroArch sem explicação.
     setParent(null);
     setParentMissing(null);
+    let parentBlob: Blob | null = null;
     const parentSet = system.id === 'arcade' ? parentSetFor(fileName) : null;
     if (parentSet) {
       const entry = libraryRef.current?.roms.find(r => r.name.toLowerCase() === parentSet + '.zip');
       if (entry) {
         try {
-          const parentBlob = await fetchLibraryFile(entry);
+          parentBlob = await fetchLibraryFile(entry);
           setParent({ name: entry.name, url: makeBlobUrl(parentBlob) });
         } catch { setNotice('Não consegui carregar a ROM pai ' + parentSet + '.zip — este clone não abre sem ela.'); }
       } else {
@@ -228,7 +230,24 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
         setNotice('Este jogo é clone e precisa da ROM pai ' + parentSet + '.zip na pasta MAME/ROMS pra abrir.');
       }
     }
-    const url = makeBlobUrl(blob);
+    // Arcade: BIOS/pai fundidos DENTRO do zip do jogo. O externalFiles
+    // do EmulatorJS não escreve no FS do motor (provado 2026-12-19 com
+    // o set real: FBNeo "romset missing", MAME no menu) — dentro do
+    // zip o core acha tudo e abre.
+    let gameBlob = blob;
+    const biosBlob = biosFileRef.current;
+    if (system.id === 'arcade' && /\.zip$/i.test(fileName) && (biosBlob || parentBlob)) {
+      try {
+        const parts = [new Uint8Array(await blob.arrayBuffer())];
+        if (parentBlob) parts.push(new Uint8Array(await parentBlob.arrayBuffer()));
+        if (biosBlob) parts.push(new Uint8Array(await biosBlob.arrayBuffer()));
+        gameBlob = new Blob([mergeArcadeZips(parts) as BlobPart], { type: 'application/zip' });
+        setMergedArcade(true);
+      } catch { setMergedArcade(false); }
+    } else {
+      setMergedArcade(false);
+    }
+    const url = makeBlobUrl(gameBlob);
     setError('');
     setWarning(check.warning ?? '');
     setLoadError(false);
@@ -763,8 +782,8 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
                       gameId: gameIdFor(rom.name, rom.size, system.id),
                       core,
                       systemId: system.id,
-                      bios: bios ? { name: bios.name, url: bios.url } : undefined,
-                      parent: parent ? { name: parent.name, url: parent.url } : undefined,
+                      bios: bios && !mergedArcade ? { name: bios.name, url: bios.url } : undefined,
+                      parent: parent && !mergedArcade ? { name: parent.name, url: parent.url } : undefined,
                     })}
                     allow="autoplay; fullscreen; gamepad"
                     allowFullScreen

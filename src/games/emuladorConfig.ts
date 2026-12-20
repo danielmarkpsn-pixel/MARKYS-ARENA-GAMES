@@ -81,13 +81,17 @@ export const EMULATOR_SYSTEMS: readonly EmulatorSystem[] = [
     id: 'arcade',
     name: 'Emulador Arcade',
     shortName: 'Arcade',
-    subtitle: 'MAME: traga sua ROM e jogue no navegador',
+    subtitle: 'FBNeo e MAME: traga sua ROM e jogue no navegador',
     color: '#8a6d2f',
     folder: 'MAME',
     folderNote: 'Sua pasta do arcade é a MAME: ROMs em MAME/ROMS e a BIOS neogeo.zip em MAME/BIOS entram automática nos jogos Neo Geo.',
     cores: [
-      { id: 'mame2003_plus', label: 'MAME 2003 Plus', hint: 'Padrão do Arcade: Neo Geo e clássicos do MAME' },
-      { id: 'arcade', label: 'FBNeo', hint: 'Alternativa: CPS, Neo Geo, Sega, Konami e mais' },
+      // FBNeo padrão: provado com o set real de dan (2026-12-19) — os
+      // romsets dele são modernos (nomeação FBNeo) e o MAME 2003 Plus
+      // recusa (cai no menu do RetroArch); FBNeo abre. MAME segue como
+      // alternativa pra set antigo.
+      { id: 'arcade', label: 'FBNeo', hint: 'Padrão do Arcade: Neo Geo, CPS, Sega, Konami e mais' },
+      { id: 'mame2003_plus', label: 'MAME 2003 Plus', hint: 'Alternativa: clássicos em romset antigo do MAME' },
     ],
     extensions: ['zip', '7z'],
     bios: {
@@ -654,6 +658,103 @@ export function probableFailureReasons(opts: {
 // - Único ajuste: MAME com EJS_defaultOptions pra pular
 //   disclaimer/warnings/menu de setup e ir direto ao jogo (opção
 //   documentada do EmulatorJS, nomes reais do core).
+// Fusão de zips do Arcade (jogo + ROM pai + BIOS num zip só).
+// Motivo provado com o set real de dan em Chrome (2026-12-19): o
+// EJS_externalFiles do EmulatorJS falha ao escrever no FS do motor
+// ("Failed to write file to '/neogeo.zip'"), então a BIOS nunca chega
+// ao core e o FBNeo mostra "romset missing" / o MAME cai no menu.
+// Com os arquivos da BIOS (e do pai, em clone) DENTRO do zip do jogo,
+// o FBNeo abre — Metal Slug rodou assim na prova. A fusão copia as
+// entradas comprimidas como estão (sem recomprimir): rápido e sem
+// biblioteca. Jogo vence nome repetido, depois pai, depois BIOS.
+// Alias Neo Geo: FBNeo pede sp-s3.sp1; BIOS antiga traz o mesmo CRC
+// como asia-s3.rom — entra também com o nome pedido.
+export function mergeArcadeZips(parts: Uint8Array[]): Uint8Array {
+  type Entry = { name: string; local: Uint8Array; central: Uint8Array };
+  const seen = new Set<string>();
+  const entries: Entry[] = [];
+  const add = (name: string, local: Uint8Array, central: Uint8Array) => {
+    const key = name.toLowerCase();
+    if (seen.has(key) || name.endsWith('/')) return;
+    seen.add(key);
+    entries.push({ name, local, central });
+  };
+  for (const zip of parts) {
+    const view = new DataView(zip.buffer, zip.byteOffset, zip.byteLength);
+    // End of central directory (procura a assinatura do fim).
+    let eocd = -1;
+    for (let i = zip.length - 22; i >= 0 && i >= zip.length - 22 - 65536; i--) {
+      if (view.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd < 0) throw new Error('zip inválido');
+    const count = view.getUint16(eocd + 10, true);
+    let off = view.getUint32(eocd + 16, true);
+    for (let n = 0; n < count; n++) {
+      if (view.getUint32(off, true) !== 0x02014b50) throw new Error('zip inválido');
+      const nameLen = view.getUint16(off + 28, true);
+      const extraLen = view.getUint16(off + 30, true);
+      const commentLen = view.getUint16(off + 32, true);
+      const localOff = view.getUint32(off + 42, true);
+      const name = new TextDecoder().decode(zip.subarray(off + 46, off + 46 + nameLen));
+      const central = zip.slice(off, off + 46 + nameLen + extraLen + commentLen);
+      // Entrada local: cabeçalho + nome/extra próprios + dados comprimidos.
+      const lNameLen = view.getUint16(localOff + 26, true);
+      const lExtraLen = view.getUint16(localOff + 28, true);
+      const compSize = view.getUint32(off + 20, true);
+      const local = zip.slice(localOff, localOff + 30 + lNameLen + lExtraLen + compSize);
+      add(name, local, central);
+      if (name.toLowerCase() === 'asia-s3.rom') {
+        // Mesmo arquivo, nome que o FBNeo pede: troca o nome nos dois
+        // cabeçalhos (mesmo tamanho de nome? asia-s3.rom=11, sp-s3.sp1=9
+        // — reconstrói com os comprimentos certos).
+        const alias = 'sp-s3.sp1';
+        const enc = new TextEncoder().encode(alias);
+        const mkLocal = () => {
+          const head = local.slice(0, 30);
+          const hv = new DataView(head.buffer);
+          hv.setUint16(26, enc.length, true);
+          hv.setUint16(28, 0, true);
+          const out = new Uint8Array(30 + enc.length + compSize);
+          out.set(head, 0); out.set(enc, 30);
+          out.set(local.subarray(30 + lNameLen + lExtraLen), 30 + enc.length);
+          return out;
+        };
+        const mkCentral = () => {
+          const head = central.slice(0, 46);
+          const hv = new DataView(head.buffer);
+          hv.setUint16(28, enc.length, true);
+          hv.setUint16(30, 0, true);
+          hv.setUint16(32, 0, true);
+          const out = new Uint8Array(46 + enc.length);
+          out.set(head, 0); out.set(enc, 46);
+          return out;
+        };
+        add(alias, mkLocal(), mkCentral());
+      }
+      off += 46 + nameLen + extraLen + commentLen;
+    }
+  }
+  let size = 22;
+  for (const e of entries) size += e.local.length + e.central.length;
+  const out = new Uint8Array(size);
+  const ov = new DataView(out.buffer);
+  let pos = 0;
+  const centralOffsets: number[] = [];
+  for (const e of entries) { out.set(e.local, pos); centralOffsets.push(pos); pos += e.local.length; }
+  const centralStart = pos;
+  entries.forEach((e, i) => {
+    const central = e.central.slice();
+    new DataView(central.buffer).setUint32(42, centralOffsets[i], true);
+    out.set(central, pos); pos += central.length;
+  });
+  ov.setUint32(pos, 0x06054b50, true);
+  ov.setUint16(pos + 8, entries.length, true);
+  ov.setUint16(pos + 10, entries.length, true);
+  ov.setUint32(pos + 12, pos - centralStart, true);
+  ov.setUint32(pos + 16, centralStart, true);
+  return out;
+}
+
 export const EMULATOR_ERROR_MESSAGE = 'arena-emulador-erro';
 export const EMULATOR_STAGE_MESSAGE = 'arena-emulador-etapa';
 
