@@ -1,8 +1,8 @@
 // Configuração dos emuladores (Arcade MAME/FBNeo + Retrô) via EmulatorJS.
 // A ROM é sempre do jogador: arquivo local (File com nome+extensão) entregue
 // ao iframe do player no aparelho dele. Nada é enviado nem hospedado pela
-// Arena pro jogador; o CDN oficial só entrega o emulador (loader + core),
-// sob demanda, ao abrir a tela.
+// Arena pro jogador; o motor EmulatorJS é auto-hospedado no próprio site
+// (base no repo, cores no R2), sob demanda, ao abrir a tela.
 // Exceção só do dono: a biblioteca privada dele (R2, API só-admin).
 //
 // Cada sistema declara suas EXIGÊNCIAS de forma explícita (BIOS, formatos,
@@ -10,7 +10,10 @@
 // nos Detalhes do catálogo; a tela do emulador é biblioteca limpa, sem
 // painel de exigências (ordem de dan, referência DuckStation Library).
 
-export const EMULATOR_CDN_DATA = 'https://cdn.emulatorjs.org/stable/data/';
+// Motor auto-hospedado (ordem de dan, 2026-12-19): base em
+// public/emulador/data/, cores no R2 markys-arena-emulador servidos pelo
+// próprio site em /emulador/data/cores/ com cache longo. Sem CDN externo.
+export const EMULATOR_CDN_DATA = '/emulador/data/';
 export const EMULATOR_LOADER_URL = EMULATOR_CDN_DATA + 'loader.js';
 
 const MB = 1024 * 1024;
@@ -658,101 +661,144 @@ export function probableFailureReasons(opts: {
 // - Único ajuste: MAME com EJS_defaultOptions pra pular
 //   disclaimer/warnings/menu de setup e ir direto ao jogo (opção
 //   documentada do EmulatorJS, nomes reais do core).
-// Fusão de zips do Arcade (jogo + ROM pai + BIOS num zip só).
-// Motivo provado com o set real de dan em Chrome (2026-12-19): o
-// EJS_externalFiles do EmulatorJS falha ao escrever no FS do motor
-// ("Failed to write file to '/neogeo.zip'"), então a BIOS nunca chega
-// ao core e o FBNeo mostra "romset missing" / o MAME cai no menu.
-// Com os arquivos da BIOS (e do pai, em clone) DENTRO do zip do jogo,
-// o FBNeo abre — Metal Slug rodou assim na prova. A fusão copia as
-// entradas comprimidas como estão (sem recomprimir): rápido e sem
-// biblioteca. Jogo vence nome repetido, depois pai, depois BIOS.
-// Alias Neo Geo: FBNeo pede sp-s3.sp1; BIOS antiga traz o mesmo CRC
-// como asia-s3.rom — entra também com o nome pedido.
-export function mergeArcadeZips(parts: Uint8Array[]): Uint8Array {
-  type Entry = { name: string; local: Uint8Array; central: Uint8Array };
+// Fusão otimizada pra jogo pesado (Neo Geo clone+pai+BIOS ≈ 86 MB):
+// dan relatou travamento no aparelho. Medido com os arquivos reais
+// (2026-12-19): kof2002.zip tem 82 MB e as ROMs C/V NÃO comprimem
+// (deflate nível 9 = mesmo tamanho), então recomprimir não ganha nada.
+// O que travava era memória: a fusão antiga copiava tudo pra arrays na
+// heap (partes + saída + blob ≈ 3× 86 MB) na thread principal.
+// Esta versão monta o zip final só com REFERÊNCIAS (Blob.slice das
+// entradas originais, sem copiar os dados) + diretório central pequeno,
+// cedendo a thread a cada entrada e reportando progresso. E enxuga o
+// que não é necessário:
+// - BIOS Neo Geo: só os 4 arquivos que o FBNeo pede (000-lo.lo,
+//   sfix.sfix, sm1.sm1, sp-s3.sp1 via asia-s3.rom) — 73 KB em vez de
+//   1,3 MB de uni-bios e variantes que ninguém usa aqui.
+// - readme.html/txt fora.
+// - Pai: entrada cujo papel (p1/p2/s1/m1/v1/c1...) o clone já traz é
+//   descartada (o driver do clone carrega a dele; a do pai é peso morto).
+export type ArcadeZipPart = { blob: Blob; kind: 'game' | 'parent' | 'bios' };
+const NEOGEO_BIOS_NEEDED = new Set(['000-lo.lo', 'sfix.sfix', 'sm1.sm1', 'asia-s3.rom', 'sp-s3.sp1']);
+function arcadeRole(name: string): string | null {
+  const m = name.toLowerCase().match(/([psmvc])(\d+)(?:\.[^.]+)?$/);
+  return m ? m[1] + m[2] : null;
+}
+export async function mergeArcadeBlobs(
+  parts: ArcadeZipPart[],
+  onProgress?: (done: number, total: number) => void,
+): Promise<Blob> {
+  type Entry = { name: string; local: BlobPart; central: Uint8Array; size: number };
   const seen = new Set<string>();
+  const gameRoles = new Set<string>();
   const entries: Entry[] = [];
-  const add = (name: string, local: Uint8Array, central: Uint8Array) => {
-    const key = name.toLowerCase();
-    if (seen.has(key) || name.endsWith('/')) return;
-    seen.add(key);
-    entries.push({ name, local, central });
-  };
-  for (const zip of parts) {
-    const view = new DataView(zip.buffer, zip.byteOffset, zip.byteLength);
-    // End of central directory (procura a assinatura do fim).
+  const parsed: { part: ArcadeZipPart; list: { name: string; localOff: number; compSize: number; central: Uint8Array }[] }[] = [];
+  for (const part of parts) {
+    const blob = part.blob;
+    const tailSize = Math.min(blob.size, 22 + 65536);
+    const tail = new Uint8Array(await blob.slice(blob.size - tailSize).arrayBuffer());
+    const tv = new DataView(tail.buffer, tail.byteOffset, tail.byteLength);
     let eocd = -1;
-    for (let i = zip.length - 22; i >= 0 && i >= zip.length - 22 - 65536; i--) {
-      if (view.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    for (let i = tail.length - 22; i >= 0; i--) {
+      if (tv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
     }
     if (eocd < 0) throw new Error('zip inválido');
-    const count = view.getUint16(eocd + 10, true);
-    let off = view.getUint32(eocd + 16, true);
+    const count = tv.getUint16(eocd + 10, true);
+    const centralOff = tv.getUint32(eocd + 16, true);
+    const centralSize = tv.getUint32(eocd + 12, true);
+    const central = new Uint8Array(await blob.slice(centralOff, centralOff + centralSize).arrayBuffer());
+    const cv = new DataView(central.buffer, central.byteOffset, central.byteLength);
+    const list = [];
+    let off = 0;
     for (let n = 0; n < count; n++) {
-      if (view.getUint32(off, true) !== 0x02014b50) throw new Error('zip inválido');
-      const nameLen = view.getUint16(off + 28, true);
-      const extraLen = view.getUint16(off + 30, true);
-      const commentLen = view.getUint16(off + 32, true);
-      const localOff = view.getUint32(off + 42, true);
-      const name = new TextDecoder().decode(zip.subarray(off + 46, off + 46 + nameLen));
-      const central = zip.slice(off, off + 46 + nameLen + extraLen + commentLen);
-      // Entrada local: cabeçalho + nome/extra próprios + dados comprimidos.
-      const lNameLen = view.getUint16(localOff + 26, true);
-      const lExtraLen = view.getUint16(localOff + 28, true);
-      const compSize = view.getUint32(off + 20, true);
-      const local = zip.slice(localOff, localOff + 30 + lNameLen + lExtraLen + compSize);
-      add(name, local, central);
-      if (name.toLowerCase() === 'asia-s3.rom') {
-        // Mesmo arquivo, nome que o FBNeo pede: troca o nome nos dois
-        // cabeçalhos (mesmo tamanho de nome? asia-s3.rom=11, sp-s3.sp1=9
-        // — reconstrói com os comprimentos certos).
-        const alias = 'sp-s3.sp1';
-        const enc = new TextEncoder().encode(alias);
-        const mkLocal = () => {
-          const head = local.slice(0, 30);
-          const hv = new DataView(head.buffer);
-          hv.setUint16(26, enc.length, true);
-          hv.setUint16(28, 0, true);
-          const out = new Uint8Array(30 + enc.length + compSize);
-          out.set(head, 0); out.set(enc, 30);
-          out.set(local.subarray(30 + lNameLen + lExtraLen), 30 + enc.length);
-          return out;
-        };
-        const mkCentral = () => {
-          const head = central.slice(0, 46);
-          const hv = new DataView(head.buffer);
-          hv.setUint16(28, enc.length, true);
-          hv.setUint16(30, 0, true);
-          hv.setUint16(32, 0, true);
-          const out = new Uint8Array(46 + enc.length);
-          out.set(head, 0); out.set(enc, 46);
-          return out;
-        };
-        add(alias, mkLocal(), mkCentral());
-      }
+      if (cv.getUint32(off, true) !== 0x02014b50) throw new Error('zip inválido');
+      const nameLen = cv.getUint16(off + 28, true);
+      const extraLen = cv.getUint16(off + 30, true);
+      const commentLen = cv.getUint16(off + 32, true);
+      const name = new TextDecoder().decode(central.subarray(off + 46, off + 46 + nameLen));
+      list.push({
+        name,
+        localOff: cv.getUint32(off + 42, true),
+        compSize: cv.getUint32(off + 20, true),
+        central: central.slice(off, off + 46 + nameLen + extraLen + commentLen),
+      });
       off += 46 + nameLen + extraLen + commentLen;
     }
+    parsed.push({ part, list });
   }
-  let size = 22;
-  for (const e of entries) size += e.local.length + e.central.length;
-  const out = new Uint8Array(size);
-  const ov = new DataView(out.buffer);
+  const total = parsed.reduce((a, p) => a + p.list.length, 0);
+  let done = 0;
+  for (const { part, list } of parsed) {
+    const isNeogeoBios = part.kind === 'bios'
+      && list.some(e => NEOGEO_BIOS_NEEDED.has(e.name.toLowerCase()));
+    for (const e of list) {
+      done++;
+      onProgress?.(done, total);
+      const lower = e.name.toLowerCase();
+      if (lower.endsWith('/') || /^readme\./.test(lower)) continue;
+      if (isNeogeoBios && !NEOGEO_BIOS_NEEDED.has(lower)) continue;
+      if (part.kind === 'parent') {
+        const role = arcadeRole(e.name);
+        if (role && gameRoles.has(role)) continue;
+      }
+      if (seen.has(lower)) continue;
+      // Cabeçalho local (30 bytes + nome/extra) pra saber onde os dados
+      // começam; os dados em si entram como slice, sem cópia.
+      const head = new Uint8Array(await part.blob.slice(e.localOff, e.localOff + 30).arrayBuffer());
+      const hv = new DataView(head.buffer, head.byteOffset, head.byteLength);
+      const localLen = 30 + hv.getUint16(26, true) + hv.getUint16(28, true) + e.compSize;
+      const addEntry = (name: string, local: BlobPart, central: Uint8Array, size: number) => {
+        if (seen.has(name.toLowerCase())) return;
+        seen.add(name.toLowerCase());
+        entries.push({ name, local, central, size });
+        if (part.kind === 'game') {
+          const role = arcadeRole(name);
+          if (role) gameRoles.add(role);
+        }
+      };
+      addEntry(e.name, part.blob.slice(e.localOff, e.localOff + localLen), e.central, localLen);
+      if (lower === 'asia-s3.rom') {
+        const alias = 'sp-s3.sp1';
+        const enc = new TextEncoder().encode(alias);
+        const aliasHead = head.slice();
+        const av = new DataView(aliasHead.buffer);
+        av.setUint16(26, enc.length, true);
+        av.setUint16(28, 0, true);
+        const dataOff = e.localOff + 30 + hv.getUint16(26, true) + hv.getUint16(28, true);
+        const aliasCentral = e.central.slice(0, 46 + enc.length);
+        const acv = new DataView(aliasCentral.buffer);
+        acv.setUint16(28, enc.length, true);
+        acv.setUint16(30, 0, true);
+        acv.setUint16(32, 0, true);
+        aliasCentral.set(enc, 46);
+        addEntry(alias,
+          new Blob([aliasHead as BlobPart, enc as BlobPart, part.blob.slice(dataOff, dataOff + e.compSize)]),
+          aliasCentral, 30 + enc.length + e.compSize);
+      }
+      // Cede a thread: aba não trava durante a fusão.
+      await new Promise(r => setTimeout(r, 0));
+    }
+  }
+  const blobParts: BlobPart[] = [];
+  const centrals: Uint8Array[] = [];
   let pos = 0;
-  const centralOffsets: number[] = [];
-  for (const e of entries) { out.set(e.local, pos); centralOffsets.push(pos); pos += e.local.length; }
-  const centralStart = pos;
-  entries.forEach((e, i) => {
+  for (const e of entries) {
     const central = e.central.slice();
-    new DataView(central.buffer).setUint32(42, centralOffsets[i], true);
-    out.set(central, pos); pos += central.length;
-  });
-  ov.setUint32(pos, 0x06054b50, true);
-  ov.setUint16(pos + 8, entries.length, true);
-  ov.setUint16(pos + 10, entries.length, true);
-  ov.setUint32(pos + 12, pos - centralStart, true);
-  ov.setUint32(pos + 16, centralStart, true);
-  return out;
+    new DataView(central.buffer, central.byteOffset, central.byteLength).setUint32(42, pos, true);
+    centrals.push(central);
+    blobParts.push(e.local);
+    pos += e.size;
+  }
+  const centralStart = pos;
+  for (const c of centrals) { blobParts.push(c as BlobPart); pos += c.length; }
+  const eocd = new Uint8Array(22);
+  const ev = new DataView(eocd.buffer);
+  ev.setUint32(0, 0x06054b50, true);
+  ev.setUint16(8, entries.length, true);
+  ev.setUint16(10, entries.length, true);
+  ev.setUint32(12, pos - centralStart, true);
+  ev.setUint32(16, centralStart, true);
+  blobParts.push(eocd as BlobPart);
+  return new Blob(blobParts, { type: 'application/zip' });
 }
 
 export const EMULATOR_ERROR_MESSAGE = 'arena-emulador-erro';
@@ -820,6 +866,10 @@ export function buildEmulatorHtml(opts: {
     'EJS_language = "pt-BR";',
     'EJS_color = "#d9b66d";',
     'EJS_startOnLoaded = true;',
+    // Sem cache de ROM no IndexedDB do motor: gravar zip fundido de
+    // 83 MB (clone Neo Geo) congela o aparelho; pai/BIOS já têm cache
+    // nosso na tela, o jogo baixa da pasta/blob direto.
+    'EJS_cacheLimit = 0;',
     ...(defaultOptions
       ? ['EJS_defaultOptions = ' + JSON.stringify(defaultOptions).replace(/</g, '\\u003c') + ';'] : []),
     ...(Object.keys(external).length

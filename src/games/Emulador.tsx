@@ -8,7 +8,7 @@ import GameHud from './GameHud';
 import {
   CONTROL_ACTIONS, autoCoverFor, buildEmulatorHtml, checkBiosFile, checkRomFile, coreForFile,
   displayNameOf, extensionsLabel, favoriteKeyForLibrary, favoriteKeyForLocal, formatBytes,
-  gameIdFor, gamepadButtonName, libraryFolder, matchesSearch, mergeArcadeZips, parentSetFor, pickAutoBios,
+  gameIdFor, gamepadButtonName, libraryFolder, matchesSearch, mergeArcadeBlobs, parentSetFor, pickAutoBios,
   probableFailureReasons,
   sanitizeFavorites, systemById, toggleFavorite,
   type EmulatorSystemId, type LibraryKind,
@@ -152,6 +152,27 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
     return res.blob();
   }, [system.id]);
 
+  // Pai/BIOS pesados (kof2002.zip = 82 MB) ficam no cache do aparelho:
+  // abrir o clone de novo não baixa tudo outra vez. Só admin, só neste
+  // aparelho; chave inclui o tamanho pra trocar quando o arquivo mudar.
+  const fetchLibraryFileCached = useCallback(async (entry: LibraryEntry): Promise<Blob> => {
+    const url = '/api/emulador/arquivo?system=' + encodeURIComponent(system.id)
+      + '&path=' + encodeURIComponent(entry.path);
+    try {
+      const cache = await caches.open('arena-emulador-v1');
+      const key = url + '&size=' + entry.size;
+      const hit = await cache.match(key);
+      if (hit) return hit.blob();
+      const res = await fetch(url);
+      if (!res.ok) throw new Error('Não foi possível baixar da sua pasta privada.');
+      await cache.put(key, res.clone());
+      return res.blob();
+    } catch (err) {
+      if (err instanceof Error && err.message.includes('pasta privada')) throw err;
+      return fetchLibraryFile(entry);
+    }
+  }, [system.id, fetchLibraryFile]);
+
   // Biblioteca privada: só admin busca; jogador comum nem sabe dela.
   useEffect(() => {
     if (!isAdmin) return;
@@ -207,7 +228,7 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
     if (isAdmin && !biosFileRef.current) {
       const auto = libraryRef.current ? pickAutoBios(system, libraryRef.current.bios) : null;
       if (auto) {
-        try { setBiosFile(auto.name, await fetchLibraryFile(auto), true); }
+        try { setBiosFile(auto.name, await fetchLibraryFileCached(auto), true); }
         catch { setNotice('Não consegui carregar a BIOS automática da pasta — o jogo abre sem ela.'); }
       }
     }
@@ -222,7 +243,7 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
       const entry = libraryRef.current?.roms.find(r => r.name.toLowerCase() === parentSet + '.zip');
       if (entry) {
         try {
-          parentBlob = await fetchLibraryFile(entry);
+          parentBlob = await fetchLibraryFileCached(entry);
           setParent({ name: entry.name, url: makeBlobUrl(parentBlob) });
         } catch { setNotice('Não consegui carregar a ROM pai ' + parentSet + '.zip — este clone não abre sem ela.'); }
       } else {
@@ -237,12 +258,22 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
     let gameBlob = blob;
     const biosBlob = biosFileRef.current;
     if (system.id === 'arcade' && /\.zip$/i.test(fileName) && (biosBlob || parentBlob)) {
+      const totalSize = blob.size + (parentBlob?.size ?? 0) + (biosBlob?.size ?? 0);
+      if (totalSize > 30 * 1024 * 1024) {
+        setNotice('Jogo pesado (' + formatBytes(totalSize) + ' com pai/BIOS): preparando sem travar a tela — no celular pode demorar pra abrir.');
+      }
       try {
-        const parts = [new Uint8Array(await blob.arrayBuffer())];
-        if (parentBlob) parts.push(new Uint8Array(await parentBlob.arrayBuffer()));
-        if (biosBlob) parts.push(new Uint8Array(await biosBlob.arrayBuffer()));
-        gameBlob = new Blob([mergeArcadeZips(parts) as BlobPart], { type: 'application/zip' });
+        gameBlob = await mergeArcadeBlobs([
+          { blob, kind: 'game' },
+          ...(parentBlob ? [{ blob: parentBlob, kind: 'parent' as const }] : []),
+          ...(biosBlob ? [{ blob: biosBlob, kind: 'bios' as const }] : []),
+        ], (done, total) => {
+          if (totalSize > 30 * 1024 * 1024) {
+            setNotice('Preparando o jogo… ' + Math.round((done / total) * 100) + '% (' + formatBytes(totalSize) + ')');
+          }
+        });
         setMergedArcade(true);
+        setNotice('');
       } catch { setMergedArcade(false); }
     } else {
       setMergedArcade(false);
