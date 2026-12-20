@@ -8,6 +8,24 @@ import { handleRanking } from './ranking.js';
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    // Motor do emulador auto-hospedado: cores no R2 markys-arena-emulador
+    // (só o motor, nenhuma ROM), servidos pela própria origem com cache
+    // longo. Base (loader/src/css) é asset estático em public/emulador/.
+    if (url.pathname.startsWith('/emulador/data/cores/')) {
+      const key = url.pathname.slice('/emulador/data/cores/'.length);
+      if (!/^(reports\/[a-z0-9_]+\.json|[a-z0-9_]+(-legacy)?-wasm\.data)$/.test(key) || !env.MOTOR) {
+        return new Response('Não encontrado.', { status: 404 });
+      }
+      const obj = await env.MOTOR.get(key);
+      if (!obj) return new Response('Não encontrado.', { status: 404 });
+      return new Response(obj.body, {
+        headers: {
+          'content-type': key.endsWith('.json') ? 'application/json' : 'application/octet-stream',
+          'cache-control': 'public, max-age=31536000, immutable',
+          'content-length': String(obj.size),
+        },
+      });
+    }
     if (url.pathname.startsWith('/api/')) {
       try {
         if (url.pathname === '/api/destaques') return await handleDestaques(env);
