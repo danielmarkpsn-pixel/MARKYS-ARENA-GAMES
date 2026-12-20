@@ -147,29 +147,53 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
     return () => window.cancelAnimationFrame(raf);
   }, [panel]);
 
+  // Download com progresso real e retomada: qualquer dado que chega
+  // renova o prazo (download lento mas vivo nunca é morto). Se parar de
+  // vez (45s sem um byte) ou a rede cair, repete 1x automaticamente
+  // retomando do byte onde parou (Range), sem recomeçar do zero.
   const fetchLibraryFile = useCallback(async (entry: LibraryEntry, onProgress?: (pct: number) => void): Promise<Blob> => {
-    const ctrl = new AbortController();
-    let stall = window.setTimeout(() => ctrl.abort(), 30000);
-    const kick = () => { window.clearTimeout(stall); stall = window.setTimeout(() => ctrl.abort(), 30000); };
-    try {
-      const res = await fetch('/api/emulador/arquivo?system=' + encodeURIComponent(system.id)
-        + '&path=' + encodeURIComponent(entry.path), { signal: ctrl.signal });
-      if (!res.ok) throw new Error('Não foi possível baixar da sua pasta privada.');
-      if (!res.body || !onProgress) return await res.blob();
-      const total = Number(res.headers.get('content-length')) || entry.size || 0;
-      const reader = res.body.getReader();
-      const chunks: Uint8Array[] = []; let got = 0;
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        kick(); chunks.push(value); got += value.length;
-        if (total > 0) onProgress(Math.min(100, Math.round((got / total) * 100)));
-      }
-      return new Blob(chunks as BlobPart[]);
-    } catch (err) {
-      if (err instanceof Error && err.name === 'AbortError') throw new Error('O download parou (sem dados por 30s). Confira a conexão e tente de novo.');
-      throw err;
-    } finally { window.clearTimeout(stall); }
+    const url = '/api/emulador/arquivo?system=' + encodeURIComponent(system.id)
+      + '&path=' + encodeURIComponent(entry.path);
+    let chunks: Uint8Array[] = []; let got = 0;
+    let lastErr: unknown = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const ctrl = new AbortController();
+      let stall = window.setTimeout(() => ctrl.abort(), 45000);
+      const kick = () => { window.clearTimeout(stall); stall = window.setTimeout(() => ctrl.abort(), 45000); };
+      try {
+        const res = await fetch(url, {
+          signal: ctrl.signal,
+          headers: got > 0 ? { range: 'bytes=' + got + '-' } : undefined,
+        });
+        kick(); // cabeçalho chegou: conexão viva, prazo renova
+        if (!res.ok && res.status !== 206) throw new Error('Não foi possível baixar da sua pasta privada.');
+        if (got > 0 && res.status === 200) { chunks = []; got = 0; } // servidor ignorou o Range: recomeça
+        if (!res.body) {
+          const blob = await res.blob();
+          return got > 0 ? new Blob([...chunks, blob] as BlobPart[]) : blob;
+        }
+        const rangeTotal = Number((res.headers.get('content-range') || '').split('/')[1]) || 0;
+        const total = rangeTotal || (got + (Number(res.headers.get('content-length')) || 0)) || entry.size || 0;
+        const reader = res.body.getReader();
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          kick(); chunks.push(value); got += value.length;
+          if (total > 0) onProgress?.(Math.min(100, Math.round((got / total) * 100)));
+        }
+        if (total > 0 && got < total) throw new Error('download incompleto');
+        onProgress?.(100);
+        return new Blob(chunks as BlobPart[]);
+      } catch (err) {
+        lastErr = err;
+        if (err instanceof Error && err.message.includes('pasta privada')) throw err;
+        // 1ª falha: retoma do byte onde parou; 2ª: erro nomeado.
+      } finally { window.clearTimeout(stall); }
+    }
+    if (lastErr instanceof Error && lastErr.name === 'AbortError') {
+      throw new Error('O download parou (sem dados por 45s, mesmo retomando). Confira a conexão e tente de novo.');
+    }
+    throw lastErr instanceof Error ? lastErr : new Error('Não foi possível baixar da sua pasta privada.');
   }, [system.id]);
 
   // Pai/BIOS pesados (kof2002.zip = 82 MB) ficam no cache do aparelho:
