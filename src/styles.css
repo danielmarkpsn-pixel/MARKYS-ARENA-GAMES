@@ -2114,7 +2114,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
   flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 12px;
   background: transparent; border: 0; cursor: pointer; font: inherit; text-align: left; padding: 0;
 }
-.emu-list-cover { flex: 0 0 auto; width: 46px; height: 46px; border-radius: 8px; overflow: hidden; background: #000; }
+.emu-list-cover { flex: 0 0 auto; width: 58px; height: 74px; border-radius: 8px; overflow: hidden; background: #000; }
 .emu-list-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .emu-list-cover .emu-cover-fallback b { font-size: 15px; }
 .emu-list-cover .emu-cover-fallback small { display: none; }
@@ -2278,11 +2278,13 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
 }
 .emu-auto-cover.big .emu-auto-cover-title { font-size: clamp(20px, 4vw, 34px); }
 .emu-auto-cover-foot { font-size: 8.5px; font-weight: 900; letter-spacing: .3em; color: #d9b66dcc; }
-.emu-list-cover .emu-auto-cover { padding: 6px 4px; }
-.emu-list-cover .emu-auto-cover-system,
-.emu-list-cover .emu-auto-cover-title,
+/* Na lista a capa automática aparece inteira, só menor: sistema, emblema
+   e título — nada de inicial genérica sozinha. */
+.emu-list-cover .emu-auto-cover { padding: 5px 4px 4px; gap: 2px; }
+.emu-list-cover .emu-auto-cover-system { font-size: 5.5px; letter-spacing: .12em; padding: 1px 4px; }
+.emu-list-cover .emu-auto-cover-emblem { width: 44%; font-size: 11px; }
+.emu-list-cover .emu-auto-cover-title { font-size: 8px; -webkit-line-clamp: 2; }
 .emu-list-cover .emu-auto-cover-foot { display: none; }
-.emu-list-cover .emu-auto-cover-emblem { width: 78%; font-size: 13px; margin: auto; }
 
 /* Core recusou / jogo sem sinal: motivo provável, sem menu mudo. */
 .emu-refused {
