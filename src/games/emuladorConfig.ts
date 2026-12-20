@@ -866,10 +866,24 @@ export function buildEmulatorHtml(opts: {
     'EJS_language = "pt-BR";',
     'EJS_color = "#d9b66d";',
     'EJS_startOnLoaded = true;',
-    // Sem cache de ROM no IndexedDB do motor: gravar zip fundido de
-    // 83 MB (clone Neo Geo) congela o aparelho; pai/BIOS já têm cache
-    // nosso na tela, o jogo baixa da pasta/blob direto.
-    'EJS_cacheLimit = 0;',
+    // Limpeza única dos ajustes semeados pelas versões quebradas do
+    // player (settings gravados à mão, webgl2/core antigos): eles
+    // moram no localStorage do aparelho e sobrevivem ao deploy novo,
+    // então o jogo seguia sem carregar mesmo com o código corrigido.
+    'try { if (localStorage.getItem("arena-ejs-limpeza") !== "1") {'
+      + ' Object.keys(localStorage).filter(function (k) { return k === "ejs-settings" || /^ejs-.*-settings$/.test(k); })'
+      + '.forEach(function (k) { localStorage.removeItem(k); });'
+      + ' localStorage.setItem("arena-ejs-limpeza", "1"); } } catch (e) {}',
+    // Sem bancos do motor (IndexedDB de ROM/BIOS/core): gravar zip
+    // fundido de 83 MB (clone Neo Geo) congela o aparelho e cache
+    // velho de core/ROM das versões quebradas volta a assombrar.
+    // Core vem do nosso Cloudflare com cache HTTP imutável; save
+    // state é banco separado e continua. ATENÇÃO à caixa: o loader
+    // lê EJS_CacheLimit (C maiúsculo) — EJS_cacheLimit era ignorado
+    // e o motor gravava a ROM pesada mesmo assim (provado lendo o
+    // loader.js auto-hospedado, 2026-12-19).
+    'EJS_CacheLimit = 0;',
+    'EJS_disableDatabases = true;',
     ...(defaultOptions
       ? ['EJS_defaultOptions = ' + JSON.stringify(defaultOptions).replace(/</g, '\\u003c') + ';'] : []),
     ...(Object.keys(external).length
