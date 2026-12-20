@@ -11,7 +11,7 @@ import { handleEmulador, parseLibraryPath } from '../worker/emulador.js';
 import {
   buildEmulatorHtml,
   checkRomFile, coreForFile, displayNameOf, favoriteKeyForLibrary, parentSetFor,
-  isSaveFileName, pickAutoBios, sanitizeFavorites, systemById,
+  isSaveFileName, mergeArcadeZips, pickAutoBios, sanitizeFavorites, systemById,
 } from '../src/games/emuladorConfig.ts';
 
 const SPECIAL = "Alex Kidd in Miracle World (USA, Europe) [!].sms";
@@ -246,8 +246,8 @@ test('core pela extensão sem resetar a escolha do jogador', () => {
   // .zip ambíguo preserva FBNeo ⇄ MAME 2003 escolhido no painel.
   assert.equal(coreForFile(arcade, 'mslug.zip', 'mame2003_plus'), 'mame2003_plus');
   assert.equal(coreForFile(arcade, 'mslug.zip', 'arcade'), 'arcade');
-  assert.equal(coreForFile(arcade, 'mslug.zip'), 'mame2003_plus');
-  assert.equal(coreForFile(arcade, 'mslug.zip', 'core-lixo'), 'mame2003_plus');
+  assert.equal(coreForFile(arcade, 'mslug.zip'), 'arcade'); // FBNeo padrão: romset moderno de dan
+  assert.equal(coreForFile(arcade, 'mslug.zip', 'core-lixo'), 'arcade');
   const gb = systemById('gameboy');
   assert.equal(coreForFile(gb, 'jogo.zip', 'gb'), 'gb');
   assert.equal(coreForFile(gb, 'jogo.gba', 'gb'), 'gba');
@@ -284,7 +284,7 @@ test('.srm é save: aviso claro e nunca ROM recomendada', () => {
 test('tela entrega blob URL direto ao player e preserva o core escolhido', () => {
   const tela = readFileSync(new URL('../src/games/Emulador.tsx', import.meta.url), 'utf8');
   assert.ok(tela.includes('URL.createObjectURL'), 'blob URL da ROM/BIOS/pai');
-  assert.ok(!tela.includes('arrayBuffer()'), 'sem postMessage de ArrayBuffer');
+  assert.ok(tela.includes('mergeArcadeZips'), 'BIOS/pai fundidos no zip do jogo (externalFiles não escreve no FS)');
   assert.ok(tela.includes('coreForFile(system, fileName, coreRef.current)'), 'core escolhido preservado');
   assert.ok(tela.includes("encodeURIComponent(entry.path)"), 'path especial encoded na rota arquivo');
   assert.ok(tela.includes('gameUrl: rom.url'), 'gameUrl direto no player padrão');
@@ -338,4 +338,43 @@ test('clone split kf2k2mp2: pai kof2002.zip ao lado da ROM e da BIOS no FS', () 
   const tela = readFileSync(new URL('../src/games/Emulador.tsx', import.meta.url), 'utf8');
   assert.ok(tela.includes('parentSetFor(fileName)'), 'tela busca o pai automático');
   assert.ok(tela.includes('precisa da ROM pai'), 'sem pai na pasta, aviso honesto');
+});
+
+
+test('fusão arcade: jogo+pai+BIOS num zip, alias sp-s3.sp1, jogo vence repetido', () => {
+  // Zip mínimo stored, montado à mão.
+  const enc = new TextEncoder();
+  const crcTable = Array.from({length:256},(_,n)=>{let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;return c>>>0});
+  const crc = (b)=>{let c=0xffffffff;for(const x of b)c=crcTable[(c^x)&255]^(c>>>8);return (c^0xffffffff)>>>0};
+  const zipOf = (files) => {
+    const parts=[]; const centrals=[]; let off=0;
+    for (const [name,data] of files) {
+      const nb=enc.encode(name); const db=enc.encode(data);
+      const local=new Uint8Array(30+nb.length+db.length); const lv=new DataView(local.buffer);
+      lv.setUint32(0,0x04034b50,true); lv.setUint16(4,20,true); lv.setUint32(14,crc(db),true);
+      lv.setUint32(18,db.length,true); lv.setUint32(22,db.length,true); lv.setUint16(26,nb.length,true);
+      local.set(nb,30); local.set(db,30+nb.length); parts.push(local);
+      const central=new Uint8Array(46+nb.length); const cv=new DataView(central.buffer);
+      cv.setUint32(0,0x02014b50,true); cv.setUint16(4,20,true); cv.setUint16(6,20,true);
+      cv.setUint32(16,crc(db),true); cv.setUint32(20,db.length,true); cv.setUint32(24,db.length,true);
+      cv.setUint16(28,nb.length,true); cv.setUint32(42,off,true); central.set(nb,46); centrals.push(central);
+      off+=local.length;
+    }
+    const centralSize=centrals.reduce((a,c)=>a+c.length,0);
+    const eocd=new Uint8Array(22); const ev=new DataView(eocd.buffer);
+    ev.setUint32(0,0x06054b50,true); ev.setUint16(8,files.length,true); ev.setUint16(10,files.length,true);
+    ev.setUint32(12,centralSize,true); ev.setUint32(16,off,true);
+    const out=new Uint8Array(off+centralSize+22); let p=0;
+    for (const part of [...parts,...centrals,eocd]) { out.set(part,p); p+=part.length; }
+    return out;
+  };
+  const merged = mergeArcadeZips([
+    zipOf([['201-c1.bin','jogo'],['readme.html','do-jogo']]),
+    zipOf([['265-c1.c1','pai'],['readme.html','do-pai']]),
+    zipOf([['asia-s3.rom','bios'],['sm1.sm1','bios2']]),
+  ]);
+  const text = new TextDecoder('latin1').decode(merged);
+  for (const name of ['201-c1.bin','265-c1.c1','asia-s3.rom','sp-s3.sp1','sm1.sm1']) assert.ok(text.includes(name), name);
+  assert.equal(text.split('readme.html').length - 1, 2, 'repetido entra uma vez (local+central)');
+  assert.ok(text.includes('do-jogo') && !text.includes('do-pai'), 'jogo vence nome repetido');
 });
