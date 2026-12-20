@@ -11,7 +11,7 @@ import { handleEmulador, parseLibraryPath } from '../worker/emulador.js';
 import {
   buildEmulatorHtml,
   checkRomFile, coreForFile, displayNameOf, favoriteKeyForLibrary, parentSetFor,
-  isSaveFileName, mergeArcadeZips, pickAutoBios, sanitizeFavorites, systemById,
+  isSaveFileName, mergeArcadeBlobs, pickAutoBios, sanitizeFavorites, systemById,
 } from '../src/games/emuladorConfig.ts';
 
 const SPECIAL = "Alex Kidd in Miracle World (USA, Europe) [!].sms";
@@ -284,7 +284,7 @@ test('.srm é save: aviso claro e nunca ROM recomendada', () => {
 test('tela entrega blob URL direto ao player e preserva o core escolhido', () => {
   const tela = readFileSync(new URL('../src/games/Emulador.tsx', import.meta.url), 'utf8');
   assert.ok(tela.includes('URL.createObjectURL'), 'blob URL da ROM/BIOS/pai');
-  assert.ok(tela.includes('mergeArcadeZips'), 'BIOS/pai fundidos no zip do jogo (externalFiles não escreve no FS)');
+  assert.ok(tela.includes('mergeArcadeBlobs'), 'BIOS/pai fundidos no zip do jogo (externalFiles não escreve no FS)');
   assert.ok(tela.includes('coreForFile(system, fileName, coreRef.current)'), 'core escolhido preservado');
   assert.ok(tela.includes("encodeURIComponent(entry.path)"), 'path especial encoded na rota arquivo');
   assert.ok(tela.includes('gameUrl: rom.url'), 'gameUrl direto no player padrão');
@@ -316,6 +316,7 @@ test('causa raiz: File quebra o EmulatorJS; blob+gameName com extensão e BIOS e
   assert.ok(!html.includes('EJS_biosUrl'), 'biosUrl com File/blob nunca mais');
   assert.ok(html.includes('arena-emulador-etapa'), 'avisa quando o jogo começa');
   assert.ok(html.includes('EJS_onGameStart'));
+  assert.ok(html.includes('EJS_cacheLimit = 0'), 'sem gravar ROM pesada no IndexedDB do motor');
 });
 
 test('clone split kf2k2mp2: pai kof2002.zip ao lado da ROM e da BIOS no FS', () => {
@@ -341,7 +342,7 @@ test('clone split kf2k2mp2: pai kof2002.zip ao lado da ROM e da BIOS no FS', () 
 });
 
 
-test('fusão arcade: jogo+pai+BIOS num zip, alias sp-s3.sp1, jogo vence repetido', () => {
+test('fusão arcade otimizada: só necessários, alias sp-s3.sp1, sem readme/papel duplicado', async () => {
   // Zip mínimo stored, montado à mão.
   const enc = new TextEncoder();
   const crcTable = Array.from({length:256},(_,n)=>{let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;return c>>>0});
@@ -368,13 +369,14 @@ test('fusão arcade: jogo+pai+BIOS num zip, alias sp-s3.sp1, jogo vence repetido
     for (const part of [...parts,...centrals,eocd]) { out.set(part,p); p+=part.length; }
     return out;
   };
-  const merged = mergeArcadeZips([
-    zipOf([['201-c1.bin','jogo'],['readme.html','do-jogo']]),
-    zipOf([['265-c1.c1','pai'],['readme.html','do-pai']]),
-    zipOf([['asia-s3.rom','bios'],['sm1.sm1','bios2']]),
-  ]);
+  const merged = new Uint8Array(await (await mergeArcadeBlobs([
+    { blob: new Blob([zipOf([['k2k2m2p1.bin','jogo'],['readme.html','do-jogo']])]), kind: 'game' },
+    { blob: new Blob([zipOf([['265-c1.c1','pai'],['265-p1.p1','pai-p1'],['readme.html','do-pai']])]), kind: 'parent' },
+    { blob: new Blob([zipOf([['asia-s3.rom','bios'],['sm1.sm1','bios2'],['uni-bios_4_0.rom','uni'],['000-lo.lo','lo'],['sfix.sfix','sfix']])]), kind: 'bios' },
+  ])).arrayBuffer());
   const text = new TextDecoder('latin1').decode(merged);
-  for (const name of ['201-c1.bin','265-c1.c1','asia-s3.rom','sp-s3.sp1','sm1.sm1']) assert.ok(text.includes(name), name);
-  assert.equal(text.split('readme.html').length - 1, 2, 'repetido entra uma vez (local+central)');
-  assert.ok(text.includes('do-jogo') && !text.includes('do-pai'), 'jogo vence nome repetido');
+  for (const name of ['k2k2m2p1.bin','265-c1.c1','asia-s3.rom','sp-s3.sp1','sm1.sm1','000-lo.lo','sfix.sfix']) assert.ok(text.includes(name), name);
+  assert.ok(!text.includes('readme.html'), 'readme fora da fusão');
+  assert.ok(!text.includes('265-p1.p1') && !text.includes('pai-p1'), 'pai com papel que o clone já traz é descartado');
+  assert.ok(!text.includes('uni-bios'), 'BIOS Neo Geo só com os arquivos necessários');
 });

@@ -30,5 +30,5 @@ test('HTML padrão: sem controles customizados nem settings semeados', () => {
   assert.ok(!html.includes('localStorage'), 'nenhum settings semeado');
   assert.ok(!html.includes('postMessage({ type: "arena-emulador-arquivo"'), 'sem handshake de arquivo');
   assert.ok(html.includes('EJS_gameUrl = "blob:http://arena.local/rom"'), 'gameUrl direto');
-  assert.ok(html.includes('<script src="https://cdn.emulatorjs.org/stable/data/loader.js"></script>'), 'loader padrão');
+  assert.ok(html.includes('<script src="/emulador/data/loader.js"></script>'), 'loader padrão');
 });
