@@ -69,6 +69,8 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
   const [library, setLibrary] = useState<Library | null>(null);
   const [libraryError, setLibraryError] = useState('');
   const [loadingFile, setLoadingFile] = useState('');
+  const [downloadPct, setDownloadPct] = useState<number | null>(null);
+  const [libraryRetry, setLibraryRetry] = useState(0);
   const [coverUrls, setCoverUrls] = useState<Record<string, string>>({});
   const [panel, setPanel] = useState<Panel>(null);
   const [view, setView] = useState<View>('carrossel');
@@ -145,11 +147,29 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
     return () => window.cancelAnimationFrame(raf);
   }, [panel]);
 
-  const fetchLibraryFile = useCallback(async (entry: LibraryEntry): Promise<Blob> => {
-    const res = await fetch('/api/emulador/arquivo?system=' + encodeURIComponent(system.id)
-      + '&path=' + encodeURIComponent(entry.path));
-    if (!res.ok) throw new Error('Não foi possível baixar da sua pasta privada.');
-    return res.blob();
+  const fetchLibraryFile = useCallback(async (entry: LibraryEntry, onProgress?: (pct: number) => void): Promise<Blob> => {
+    const ctrl = new AbortController();
+    let stall = window.setTimeout(() => ctrl.abort(), 30000);
+    const kick = () => { window.clearTimeout(stall); stall = window.setTimeout(() => ctrl.abort(), 30000); };
+    try {
+      const res = await fetch('/api/emulador/arquivo?system=' + encodeURIComponent(system.id)
+        + '&path=' + encodeURIComponent(entry.path), { signal: ctrl.signal });
+      if (!res.ok) throw new Error('Não foi possível baixar da sua pasta privada.');
+      if (!res.body || !onProgress) return await res.blob();
+      const total = Number(res.headers.get('content-length')) || entry.size || 0;
+      const reader = res.body.getReader();
+      const chunks: Uint8Array[] = []; let got = 0;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        kick(); chunks.push(value); got += value.length;
+        if (total > 0) onProgress(Math.min(100, Math.round((got / total) * 100)));
+      }
+      return new Blob(chunks as BlobPart[]);
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') throw new Error('O download parou (sem dados por 30s). Confira a conexão e tente de novo.');
+      throw err;
+    } finally { window.clearTimeout(stall); }
   }, [system.id]);
 
   // Pai/BIOS pesados (kof2002.zip = 82 MB) ficam no cache do aparelho:
@@ -163,10 +183,11 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
       const key = url + '&size=' + entry.size;
       const hit = await cache.match(key);
       if (hit) return hit.blob();
-      const res = await fetch(url);
-      if (!res.ok) throw new Error('Não foi possível baixar da sua pasta privada.');
-      await cache.put(key, res.clone());
-      return res.blob();
+      const blob = await fetchLibraryFile(entry, pct => setNotice('Baixando ' + entry.name + '… ' + pct + '%'));
+      setNotice('');
+      // Guardar no cache em segundo plano: falhar aqui nunca refaz o download.
+      void cache.put(key, new Response(blob)).catch(() => {});
+      return blob;
     } catch (err) {
       if (err instanceof Error && err.message.includes('pasta privada')) throw err;
       return fetchLibraryFile(entry);
@@ -177,7 +198,7 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
   useEffect(() => {
     if (!isAdmin) return;
     let alive = true;
-    fetch('/api/emulador/roms?system=' + encodeURIComponent(system.id))
+    fetch('/api/emulador/roms?system=' + encodeURIComponent(system.id), { signal: AbortSignal.timeout(20000) })
       .then(async res => {
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || 'Não foi possível listar a biblioteca.');
@@ -186,7 +207,7 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
       .then(data => { if (alive) setLibrary(data); })
       .catch(err => { if (alive) setLibraryError(err instanceof Error ? err.message : 'Não foi possível listar a biblioteca.'); });
     return () => { alive = false; };
-  }, [isAdmin, system.id]);
+  }, [isAdmin, system.id, libraryRetry]);
 
   // Capas da pasta COVERS viram blob local pro card do jogo. Biblioteca
   // grande (centenas de ROMs): busca com concorrência limitada, sem
@@ -308,11 +329,12 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
     setLoadingFile(entry.path);
     setError('');
     try {
-      const blob = await fetchLibraryFile(entry);
+      const blob = await fetchLibraryFile(entry, pct => setDownloadPct(pct));
+      setDownloadPct(null);
       await startRom(entry.name, blob.size, blob, favoriteKeyForLibrary(entry.path));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Não foi possível baixar da sua pasta privada.');
-    } finally { setLoadingFile(''); }
+    } finally { setLoadingFile(''); setDownloadPct(null); }
   };
   const downloadSave = async (entry: LibraryEntry) => {
     setLoadingFile(entry.path);
@@ -588,7 +610,7 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
         </div>
       );
     }
-    if (libraryError) return <div className="emu-clean-empty"><p className="emulador-error" role="alert">{libraryError}</p></div>;
+    if (libraryError) return <div className="emu-clean-empty"><p className="emulador-error" role="alert">{libraryError}</p><button type="button" className="primary" onClick={() => { setLibraryError(''); setLibraryRetry(v => v + 1); }}>Tentar de novo</button></div>;
     if (!library) return <div className="emu-clean-empty"><LoaderCircle size={32} className="emulador-spin" /><p>Carregando sua biblioteca…</p></div>;
     if (library.roms.length === 0) {
       return (
@@ -621,7 +643,7 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
               <span className="emu-grid-name">{displayNameOf(entry.name)}</span>
               <button type="button" className="emu-play-btn" disabled={loadingFile !== ''}
                 onClick={() => void playFromLibrary(entry)}>
-                {loadingFile === entry.path ? <LoaderCircle size={15} className="emulador-spin" /> : <Play size={15} />} Jogar
+                {loadingFile === entry.path ? <LoaderCircle size={15} className="emulador-spin" /> : <Play size={15} />} {loadingFile === entry.path && downloadPct !== null ? 'Baixando ' + downloadPct + '%' : 'Jogar'}
               </button>
             </li>
           ))}
@@ -642,7 +664,7 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
               {favButton(favoriteKeyForLibrary(entry.path), displayNameOf(entry.name))}
               <button type="button" className="emu-play-btn" disabled={loadingFile !== ''}
                 onClick={() => void playFromLibrary(entry)}>
-                {loadingFile === entry.path ? <LoaderCircle size={15} className="emulador-spin" /> : <Play size={15} />} Jogar
+                {loadingFile === entry.path ? <LoaderCircle size={15} className="emulador-spin" /> : <Play size={15} />} {loadingFile === entry.path && downloadPct !== null ? 'Baixando ' + downloadPct + '%' : 'Jogar'}
               </button>
             </li>
           ))}
