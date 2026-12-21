@@ -42,3 +42,26 @@ test('CSS: controle só aparece ≤720px', () => {
   assert.match(mobile, /@media \(max-width: 720px\)/);
   assert.match(mobile, /\.emu-pad-stick/);
 });
+
+import { padButtonClass, padSkinFor } from '../src/games/emuladorConfig.ts';
+
+test('visual do controle real: skin por sistema e classe por botão', () => {
+  assert.equal(padSkinFor('snes', 'snes'), 'snes');
+  assert.equal(padSkinFor('psx', 'psx'), 'psx');
+  assert.equal(padSkinFor('megadrive', 'segaMD'), 'megadrive');
+  assert.equal(padSkinFor('n64', 'n64'), 'n64');
+  assert.equal(padSkinFor('arcade', 'arcade'), 'arcade');
+  assert.equal(padSkinFor('mastersystem', 'segaMS'), 'mastersystem');
+  assert.equal(padSkinFor('gameboy', 'gba'), 'gba');
+  assert.equal(padSkinFor('gameboy', 'gb'), 'gb');
+  assert.equal(padSkinFor('nes', 'nes'), 'nes');
+  assert.equal(padButtonClass('△'), 'btn-triangulo');
+  assert.equal(padButtonClass('C▲'), 'btn-c-cima');
+  assert.equal(padButtonClass('A'), 'btn-a');
+  const css = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8');
+  for (const skin of ['snes', 'psx', 'megadrive', 'n64', 'arcade', 'mastersystem', 'gba', 'gb', 'nes']) {
+    assert.match(css, new RegExp('\\.skin-' + skin + ' \\{'), 'skin ' + skin);
+  }
+  // skins vivem dentro do bloco só-celular (PC intocado)
+  assert.ok(css.indexOf('.skin-snes {') > css.indexOf('Controle do celular'));
+});
