@@ -288,7 +288,7 @@ test('arquivo novo: admin baixa ROMS/BIOS/SAVES/COVERS; comum 403; traversal 404
   assert.equal((await dlPsx('PS1/ROMS/DAN.txt')).status, 404);
   const cover = await dl('arcade/COVERS/mslug.png');
   assert.equal(cover.headers.get('content-type'), 'image/png');
-  assert.equal(cover.headers.get('cache-control'), 'private, no-store');
+  assert.equal(cover.headers.get('cache-control'), 'private, max-age=31536000, immutable');
   for (const bad of ['arcade/ROMS/../BIOS/neogeo.zip', 'snes/ROMS/jogo.sfc', 'arcade/OUTRA/x.zip', '../mslug.zip']) {
     assert.equal((await dl(bad)).status, 404, bad);
   }
