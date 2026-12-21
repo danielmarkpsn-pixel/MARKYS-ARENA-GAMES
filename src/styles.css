@@ -2764,3 +2764,13 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
     .emu-mobile-pad { padding: 12px; }
   }
 }
+
+/* Menu Qualidade (Leve/Normal) no player, celular e PC. */
+.emu-quality { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+.emu-quality > span { font-size: 12px; font-weight: 800; letter-spacing: .08em; color: var(--gold); text-transform: uppercase; }
+.emu-quality button {
+  min-height: 40px; padding: 8px 14px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--gold-border-soft); background: #1c170e; color: #f0d79c;
+  font: inherit; font-size: 13px; font-weight: 700;
+}
+.emu-quality button.active { background: #d9b66d; color: #1a1405; }
