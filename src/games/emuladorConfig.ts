@@ -801,6 +801,70 @@ export async function mergeArcadeBlobs(
   return new Blob(blobParts, { type: 'application/zip' });
 }
 
+
+// --- Controle de toque do celular (foto de dan, 2026-12-21) ---
+// Tela do jogo em cima, controle embaixo: joystick à esquerda,
+// Select/Start no centro, botões do sistema à direita, L/R no topo do
+// controle. Slots são os do RetroPad do motor (simulateInput):
+// 0=B 1=Y 2=Select 3=Start 4..7=direções 8=A 9=X 10=L 11=R 12=L2 13=R2.
+export type PadButton = { label: string; slot: number; pos: string };
+export type MobilePad = {
+  shoulders: PadButton[]; buttons: PadButton[];
+  selectLabel: string | null; startLabel: string;
+};
+const diamond = (top: PadButton, left: PadButton, right: PadButton, bottom: PadButton) =>
+  [{ ...top, pos: 'top' }, { ...left, pos: 'left' }, { ...right, pos: 'right' }, { ...bottom, pos: 'bottom' }];
+export function mobilePadFor(systemId: EmulatorSystemId, core: string): MobilePad {
+  switch (systemId) {
+    case 'snes': return {
+      shoulders: [{ label: 'L', slot: 10, pos: 'l' }, { label: 'R', slot: 11, pos: 'r' }],
+      buttons: diamond({ label: 'X', slot: 9, pos: '' }, { label: 'Y', slot: 1, pos: '' },
+        { label: 'A', slot: 8, pos: '' }, { label: 'B', slot: 0, pos: '' }),
+      selectLabel: 'Select', startLabel: 'Start' };
+    case 'psx': return {
+      shoulders: [{ label: 'L2', slot: 12, pos: 'l2' }, { label: 'L1', slot: 10, pos: 'l' },
+        { label: 'R1', slot: 11, pos: 'r' }, { label: 'R2', slot: 13, pos: 'r2' }],
+      buttons: diamond({ label: '△', slot: 9, pos: '' }, { label: '□', slot: 1, pos: '' },
+        { label: '○', slot: 8, pos: '' }, { label: '✕', slot: 0, pos: '' }),
+      selectLabel: 'Select', startLabel: 'Start' };
+    case 'megadrive': return {
+      shoulders: [],
+      buttons: [
+        { label: 'X', slot: 10, pos: 'top-left' }, { label: 'Y', slot: 9, pos: 'top' }, { label: 'Z', slot: 11, pos: 'top-right' },
+        { label: 'A', slot: 1, pos: 'bottom-left' }, { label: 'B', slot: 0, pos: 'bottom' }, { label: 'C', slot: 8, pos: 'bottom-right' }],
+      selectLabel: 'Mode', startLabel: 'Start' };
+    case 'n64': return {
+      shoulders: [{ label: 'L', slot: 10, pos: 'l' }, { label: 'Z', slot: 12, pos: 'z' }, { label: 'R', slot: 11, pos: 'r' }],
+      buttons: [
+        { label: 'C▲', slot: 20, pos: 'top' }, { label: 'C◀', slot: 22, pos: 'left' },
+        { label: 'C▶', slot: 23, pos: 'right' }, { label: 'C▼', slot: 21, pos: 'bottom' },
+        { label: 'B', slot: 1, pos: 'bottom-left' }, { label: 'A', slot: 0, pos: 'bottom-right' }],
+      selectLabel: null, startLabel: 'Start' };
+    case 'arcade': return {
+      shoulders: [],
+      buttons: [
+        { label: 'A', slot: 0, pos: 'bottom-left' }, { label: 'B', slot: 8, pos: 'bottom' },
+        { label: 'C', slot: 1, pos: 'bottom-right' }, { label: 'D', slot: 9, pos: 'top' }],
+      selectLabel: 'Ficha', startLabel: 'Start' };
+    case 'mastersystem': return {
+      shoulders: [],
+      buttons: [{ label: '1', slot: 0, pos: 'left' }, { label: '2', slot: 8, pos: 'right' }],
+      selectLabel: null, startLabel: 'Pause' };
+    case 'gameboy': return core === 'gba' ? {
+      shoulders: [{ label: 'L', slot: 10, pos: 'l' }, { label: 'R', slot: 11, pos: 'r' }],
+      buttons: [{ label: 'B', slot: 0, pos: 'left' }, { label: 'A', slot: 8, pos: 'right' }],
+      selectLabel: 'Select', startLabel: 'Start' } : {
+      shoulders: [],
+      buttons: [{ label: 'B', slot: 0, pos: 'left' }, { label: 'A', slot: 8, pos: 'right' }],
+      selectLabel: 'Select', startLabel: 'Start' };
+    default: return { // nes
+      shoulders: [],
+      buttons: [{ label: 'B', slot: 0, pos: 'left' }, { label: 'A', slot: 8, pos: 'right' }],
+      selectLabel: 'Select', startLabel: 'Start' };
+  }
+}
+export const EMULATOR_COMMAND_MESSAGE = 'arena-emu-comando';
+
 export const EMULATOR_ERROR_MESSAGE = 'arena-emulador-erro';
 export const EMULATOR_STAGE_MESSAGE = 'arena-emulador-etapa';
 
@@ -854,7 +918,11 @@ export function buildEmulatorHtml(opts: {
     '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
     '<style>html,body{margin:0;padding:0;background:#000;height:100%;overflow:hidden}',
-    '#game{width:100%;height:100%}</style></head><body>',
+    '#game{width:100%;height:100%}',
+    // Celular: controle é o nosso (fora do iframe, embaixo da tela); o
+    // virtual gamepad e a barra do motor saem pra não duplicar.
+    '@media (max-width:720px){.ejs_virtualGamepad_parent,.ejs_menu_bar,.ejs_menu_button,.ejs_virtualGamepad_open{display:none!important}}',
+    '</style></head><body>',
     '<div id="game"></div>',
     '<script>',
     'EJS_player = "#game";',
@@ -903,6 +971,20 @@ export function buildEmulatorHtml(opts: {
     '    } catch (err) {}',
     '    return original.apply(console, arguments);',
     '  };',
+    '});',
+    // Ponte do controle do celular: a tela (pai) manda toque/comando e
+    // aqui vira entrada de verdade no motor (simulateInput do RetroPad,
+    // pausar/reiniciar/salvar/carregar estado do próprio EmulatorJS).
+    'window.addEventListener("message", function (e) {',
+    '  var d = e.data; if (!d || d.type !== "arena-emu-comando") return;',
+    '  var emu = window.EJS_emulator; if (!emu || !emu.gameManager) return;',
+    '  try {',
+    '    if (d.acao === "input") emu.gameManager.simulateInput(0, d.slot | 0, d.valor ? (d.slot >= 16 ? 32767 : 1) : 0);',
+    '    else if (d.acao === "pausar" && emu.togglePlaying) emu.togglePlaying();',
+    '    else if (d.acao === "reiniciar") emu.gameManager.restart();',
+    '    else if (d.acao === "salvar") emu.gameManager.quickSave(1);',
+    '    else if (d.acao === "carregar") emu.gameManager.quickLoad(1);',
+    '  } catch (err) {}',
     '});',
     'window.addEventListener("error", function (e) {',
     '  parent.postMessage({ type: ' + jsString(EMULATOR_ERROR_MESSAGE)
