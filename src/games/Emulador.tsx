@@ -385,12 +385,49 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
   };
   const [paused, setPaused] = useState(false);
   const [knob, setKnob] = useState({ x: 0, y: 0 });
+  const [pressedSlots, setPressedSlots] = useState<Set<number>>(new Set());
   const stickDirsRef = useRef<Set<number>>(new Set());
-  const sendCommand = (acao: string, slot?: number, valor?: boolean) => {
+  const stickPointerRef = useRef<number | null>(null);
+  // Quem segura cada slot (multi-touch): slot só solta quando o último
+  // dedo sai — botão nunca fica pressionado/trancado (dan, 2026-12-21).
+  const holdersRef = useRef<Map<number, Set<number>>>(new Map());
+  const sendCommand = (acao: string, slot?: number, valor?: boolean | number) => {
     frameRef.current?.contentWindow?.postMessage(
       { type: EMULATOR_COMMAND_MESSAGE, acao, slot, valor }, '*');
   };
-  const padPress = (slot: number, down: boolean) => sendCommand('input', slot, down);
+  // Valor assinado pros eixos analógicos (C do N64): cima/esquerda negativos.
+  const slotValue = (slot: number, down: boolean) =>
+    !down ? 0 : slot === 16 || slot === 17 ? 32767 : true;
+  const padPress = (slot: number, down: boolean, pointerId = -1, signed?: number) => {
+    const holders = holdersRef.current.get(slot) ?? new Set<number>();
+    if (down) {
+      if (holders.has(pointerId)) return;
+      holders.add(pointerId); holdersRef.current.set(slot, holders);
+      if (holders.size === 1) {
+        sendCommand('input', slot, signed ?? slotValue(slot, true));
+        setPressedSlots(prev => new Set(prev).add(slot));
+      }
+    } else {
+      holders.delete(pointerId);
+      if (holders.size === 0) {
+        holdersRef.current.delete(slot);
+        sendCommand('input', slot, 0);
+        setPressedSlots(prev => { const n = new Set(prev); n.delete(slot); return n; });
+      } else holdersRef.current.set(slot, holders);
+    }
+  };
+  const releaseAllPad = useCallback(() => {
+    holdersRef.current.forEach((_h, slot) => sendCommand('input', slot, 0));
+    holdersRef.current.clear(); stickDirsRef.current.clear();
+    stickPointerRef.current = null; setPressedSlots(new Set()); setKnob({ x: 0, y: 0 });
+  }, []);
+  useEffect(() => {
+    const onVis = () => { if (document.hidden) releaseAllPad(); };
+    window.addEventListener('blur', releaseAllPad);
+    document.addEventListener('visibilitychange', onVis);
+    return () => { window.removeEventListener('blur', releaseAllPad);
+      document.removeEventListener('visibilitychange', onVis); };
+  }, [releaseAllPad]);
   const stickMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
     let dx = (e.clientX - (rect.left + rect.width / 2)) / (rect.width / 2);
@@ -401,13 +438,16 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
     const want = new Set<number>();
     if (dy < -0.35) want.add(4); if (dy > 0.35) want.add(5);
     if (dx < -0.35) want.add(6); if (dx > 0.35) want.add(7);
-    stickDirsRef.current.forEach(slot => { if (!want.has(slot)) padPress(slot, false); });
-    want.forEach(slot => { if (!stickDirsRef.current.has(slot)) padPress(slot, true); });
+    const pid = stickPointerRef.current ?? -2;
+    stickDirsRef.current.forEach(slot => { if (!want.has(slot)) padPress(slot, false, pid); });
+    want.forEach(slot => { if (!stickDirsRef.current.has(slot)) padPress(slot, true, pid); });
     stickDirsRef.current = want;
   };
-  const stickEnd = () => {
-    stickDirsRef.current.forEach(slot => padPress(slot, false));
-    stickDirsRef.current = new Set(); setKnob({ x: 0, y: 0 });
+  const stickEnd = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (stickPointerRef.current !== e.pointerId) return;
+    stickDirsRef.current.forEach(slot => padPress(slot, false, e.pointerId));
+    stickDirsRef.current = new Set(); stickPointerRef.current = null; setKnob({ x: 0, y: 0 });
+    try { e.currentTarget.releasePointerCapture(e.pointerId); } catch { /* já solto */ }
   };
   const fullscreen = () => {
     (stageRef.current ?? frameRef.current)?.requestFullscreen?.().catch(() => {});
@@ -915,23 +955,24 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
                   />
                 )}
               </div>
-              {(() => { const pad = mobilePadFor(system.id, core); const btn = (b: { label: string; slot: number; pos: string }, cls: string) => (
-                <button key={b.label + b.slot} type="button" aria-label={'Botão ' + b.label}
-                  className={cls + ' pos-' + b.pos + ' ' + padButtonClass(b.label)}
-                  onPointerDown={e => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); padPress(b.slot, true); }}
-                  onPointerUp={() => padPress(b.slot, false)}
-                  onPointerCancel={() => padPress(b.slot, false)}
+              {(() => { const pad = mobilePadFor(system.id, core); const btn = (b: { label: string; slot: number; pos: string; signed?: number }, cls: string) => (
+                <button key={b.label + b.slot + (b.signed ?? '')} type="button" aria-label={'Botão ' + b.label}
+                  className={cls + ' pos-' + b.pos + ' ' + padButtonClass(b.label) + (pressedSlots.has(b.slot) ? ' pressed' : '')}
+                  onPointerDown={e => { e.preventDefault(); try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* sem captura */ } padPress(b.slot, true, e.pointerId, b.signed); }}
+                  onPointerUp={e => { padPress(b.slot, false, e.pointerId); try { e.currentTarget.releasePointerCapture(e.pointerId); } catch { /* já solto */ } }}
+                  onPointerCancel={e => padPress(b.slot, false, e.pointerId)}
+                  onLostPointerCapture={e => padPress(b.slot, false, e.pointerId)}
                   onContextMenu={e => e.preventDefault()}>{b.label}</button>); return (
               <div className={'emu-mobile-pad skin-' + padSkinFor(system.id, core)} aria-label={'Controle de ' + system.shortName}>
                 {pad.shoulders.length > 0 && (
                   <div className="emu-pad-shoulders">{pad.shoulders.map(b => btn(b, 'emu-pad-shoulder'))}</div>)}
                 <div className="emu-pad-main">
-                  <div className="emu-pad-stick" role="application" aria-label="Joystick direcional"
-                    onPointerDown={e => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); stickMove(e); }}
-                    onPointerMove={e => { if (e.buttons) stickMove(e); }}
-                    onPointerUp={stickEnd} onPointerCancel={stickEnd}
+                  <div className="emu-pad-stick" role="application" aria-label="Direcional"
+                    onPointerDown={e => { e.preventDefault(); if (stickPointerRef.current !== null) return; stickPointerRef.current = e.pointerId; try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* sem captura */ } stickMove(e); }}
+                    onPointerMove={e => { if (stickPointerRef.current === e.pointerId) stickMove(e); }}
+                    onPointerUp={stickEnd} onPointerCancel={stickEnd} onLostPointerCapture={stickEnd}
                     onContextMenu={e => e.preventDefault()}>
-                    <span className="emu-pad-knob" style={{ transform: `translate(${knob.x * 34}px, ${knob.y * 34}px)` }} />
+                    <span className="emu-pad-knob" style={{ transform: `translate(${knob.x * 26}px, ${knob.y * 26}px)` }} />
                   </div>
                   <div className="emu-pad-center">
                     {pad.selectLabel && btn({ label: pad.selectLabel, slot: 2, pos: 'select' }, 'emu-pad-pill')}
