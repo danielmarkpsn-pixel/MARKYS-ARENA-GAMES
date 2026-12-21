@@ -2145,18 +2145,21 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
      sem botões próximo/anterior. */
   .emu-carousel-wrap { padding-left: 0; padding-right: 0; }
   .emu-carousel {
+    /* Capa central grande: boa parte da largura, vizinhas espiando dos
+       lados; em tela baixa, encolhe pra caber com título e botão Jogar. */
+    --emu-cover-w: min(76vw, calc((100dvh - 340px) * 0.75));
     width: 100%; aspect-ratio: auto; display: flex; gap: 14px; align-items: center;
     overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory;
     -webkit-overflow-scrolling: touch; scrollbar-width: none;
-    padding: 14px calc(50% - 31vw);
+    padding: 14px calc(50% - var(--emu-cover-w) / 2);
   }
   .emu-carousel::-webkit-scrollbar { display: none; }
   .emu-carousel-card, .emu-carousel-card.far {
-    display: block; position: relative; inset: auto; flex: 0 0 62vw; aspect-ratio: 3 / 4;
-    scroll-snap-align: center; transform: none !important; opacity: .55 !important;
-    transition: opacity .25s ease, box-shadow .25s ease;
+    display: block; position: relative; inset: auto; flex: 0 0 var(--emu-cover-w); aspect-ratio: 3 / 4;
+    scroll-snap-align: center; transform: scale(.93) !important; opacity: .55 !important;
+    transition: opacity .25s ease, box-shadow .25s ease, transform .25s ease;
   }
-  .emu-carousel-card.selected { opacity: 1 !important; }
+  .emu-carousel-card.selected { opacity: 1 !important; transform: scale(1) !important; }
   .emu-carousel-nav button { display: none; }
   /* Jogando no celular: jogo em tela máxima, sem rolagem. Cabeçalho da
      biblioteca sai, trilho vira barra inferior de botões grandes e o
