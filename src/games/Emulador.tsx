@@ -728,6 +728,16 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
       <div className="emu-carousel-wrap">
         <div className="emu-carousel" role="listbox" aria-label={`Jogos de ${system.shortName}`}
           tabIndex={0}
+          onScroll={e => {
+            // Celular: deslizar pelo touch (scroll-snap); a capa central vira a selecionada.
+            if (window.innerWidth > 720) return;
+            const el = e.currentTarget;
+            const card = el.children[0] as HTMLElement | undefined;
+            if (!card) return;
+            const step = card.offsetWidth + 14;
+            const idx = Math.max(0, Math.min(games.length - 1, Math.round(el.scrollLeft / step)));
+            if (idx !== sel) setSelected(idx);
+          }}
           onKeyDown={e => {
             if (e.key === 'ArrowLeft') setSelected(s => Math.max(0, s - 1));
             if (e.key === 'ArrowRight') setSelected(s => Math.min(games.length - 1, s + 1));
@@ -735,11 +745,10 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
           }}>
           {games.map((entry, i) => {
             const offset = i - sel;
-            if (Math.abs(offset) > 4) return null;
             return (
               <button key={entry.path} type="button" role="option" aria-selected={offset === 0}
                 aria-label={displayNameOf(entry.name)}
-                className={offset === 0 ? 'emu-carousel-card selected' : 'emu-carousel-card'}
+                className={(offset === 0 ? 'emu-carousel-card selected' : 'emu-carousel-card') + (Math.abs(offset) > 4 ? ' far' : '')}
                 style={{
                   transform: `translateX(${offset * 62}%) translateZ(${-Math.abs(offset) * 130}px) rotateY(${-offset * 34}deg)`,
                   zIndex: 10 - Math.abs(offset),
