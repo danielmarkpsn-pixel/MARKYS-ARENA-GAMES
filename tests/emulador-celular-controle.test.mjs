@@ -1,0 +1,44 @@
+// Controle do celular (foto de dan 2026-12-21): botões por sistema,
+// ponte de comando pro motor e CSS só ≤720px (PC intocado).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { buildEmulatorHtml, mobilePadFor } from '../src/games/emuladorConfig.ts';
+
+const labels = pad => [...pad.shoulders, ...pad.buttons].map(b => b.label);
+
+test('SNES: L/R + X Y A B nos slots RetroPad certos', () => {
+  const pad = mobilePadFor('snes', 'snes');
+  assert.deepEqual(labels(pad), ['L', 'R', 'X', 'Y', 'A', 'B']);
+  assert.deepEqual(pad.buttons.map(b => b.slot), [9, 1, 8, 0]);
+  assert.equal(pad.selectLabel, 'Select');
+});
+test('Mega Drive: ABC + XYZ; PS1: L1/L2/R1/R2 + símbolos; Arcade: ABCD + Ficha', () => {
+  assert.deepEqual(labels(mobilePadFor('megadrive', 'segaMD')), ['X', 'Y', 'Z', 'A', 'B', 'C']);
+  assert.deepEqual(labels(mobilePadFor('psx', 'psx')), ['L2', 'L1', 'R1', 'R2', '△', '□', '○', '✕']);
+  const arc = mobilePadFor('arcade', 'arcade');
+  assert.deepEqual(labels(arc), ['A', 'B', 'C', 'D']);
+  assert.equal(arc.selectLabel, 'Ficha');
+});
+test('GBA tem L/R, GB/NES/Master não; N64 tem Z e C', () => {
+  assert.deepEqual(labels(mobilePadFor('gameboy', 'gba')), ['L', 'R', 'B', 'A']);
+  assert.deepEqual(labels(mobilePadFor('gameboy', 'gb')), ['B', 'A']);
+  assert.deepEqual(labels(mobilePadFor('nes', 'nes')), ['B', 'A']);
+  assert.deepEqual(labels(mobilePadFor('mastersystem', 'segaMS')), ['1', '2']);
+  assert.ok(labels(mobilePadFor('n64', 'n64')).includes('Z'));
+});
+test('iframe: ponte simulateInput/pausar/salvar e esconde pad do motor no celular', () => {
+  const html = buildEmulatorHtml({ gameFileName: 'jogo.smc', gameUrl: 'blob:x', gameId: 1, core: 'snes', systemId: 'snes' });
+  assert.match(html, /arena-emu-comando/);
+  assert.match(html, /simulateInput\(0, d\.slot/);
+  assert.match(html, /quickSave\(1\)/);
+  assert.match(html, /quickLoad\(1\)/);
+  assert.match(html, /@media \(max-width:720px\)\{\.ejs_virtualGamepad_parent,\.ejs_menu_bar,\.ejs_menu_button,\.ejs_virtualGamepad_open\{display:none!important\}\}/);
+});
+test('CSS: controle só aparece ≤720px', () => {
+  const css = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8');
+  assert.match(css, /\.emu-mobile-head, \.emu-mobile-pad \{ display: none; \}/);
+  const mobile = css.slice(css.indexOf('Controle do celular'));
+  assert.match(mobile, /@media \(max-width: 720px\)/);
+  assert.match(mobile, /\.emu-pad-stick/);
+});
