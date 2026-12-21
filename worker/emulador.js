@@ -216,10 +216,13 @@ async function listLibrary(env, systemId) {
     .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', { numeric: true }));
   const covers = sorted('COVERS');
   const coverByBase = new Map();
+  // Capa otimizada vence: mesmo jogo com .webp (thumb ~90 KB) e .png
+  // (~1,7 MB) na pasta — serve a MENOR, senão a biblioteca arrasta.
   for (const cover of covers) {
-    if (COVER_EXTENSIONS.includes(extensionOf(cover.name)) && !coverByBase.has(baseNameOf(cover.name))) {
-      coverByBase.set(baseNameOf(cover.name), cover);
-    }
+    if (!COVER_EXTENSIONS.includes(extensionOf(cover.name))) continue;
+    const base = baseNameOf(cover.name);
+    const atual = coverByBase.get(base);
+    if (!atual || (cover.size > 0 && cover.size < atual.size)) coverByBase.set(base, cover);
   }
   const roms = sorted('ROMS').map(rom => ({ ...rom, cover: coverByBase.get(baseNameOf(rom.name)) ?? null }));
   return json(200, {
@@ -250,11 +253,16 @@ async function downloadPath(env, systemId, path, request) {
     : await env.ROMS.get(parsed.path);
   if (!object) return json(404, { error: 'Não encontrado.' });
   const ascii = parsed.name.replace(/[^\x20-\x7e]/g, '_').replace(/"/g, '');
+  // Capa é imagem de vitrine: cache longo no aparelho (private: só o
+  // admin logado) e inline pro <img> lazy. ROM/BIOS/save seguem
+  // no-store + attachment como sempre.
+  const isCover = parsed.kind === 'COVERS';
   const headers = {
     'content-type': contentTypeFor(parsed.name),
-    'cache-control': 'private, no-store',
+    'cache-control': isCover ? 'private, max-age=31536000, immutable' : 'private, no-store',
     'accept-ranges': 'bytes',
-    'content-disposition': `attachment; filename="${ascii}"; filename*=UTF-8''${encodeFilenameStar(parsed.name)}`,
+    'content-disposition': isCover ? 'inline'
+      : `attachment; filename="${ascii}"; filename*=UTF-8''${encodeFilenameStar(parsed.name)}`,
     'x-content-type-options': 'nosniff',
   };
   const size = typeof object.size === 'number' ? object.size : 0;
