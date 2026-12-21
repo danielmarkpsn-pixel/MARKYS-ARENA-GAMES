@@ -2074,6 +2074,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
 }
 .emu-carousel-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .emu-carousel-card.selected { box-shadow: 0 30px 80px #000, 0 0 0 2px var(--gold-border-soft); }
+.emu-carousel-card.far { display: none; }
 .emu-carousel-nav { display: flex; align-items: center; gap: 14px; color: var(--text-soft); font-size: 13px; font-weight: 700; }
 .emu-selected-info { text-align: center; display: grid; gap: 4px; justify-items: center; }
 .emu-selected-info h3 { margin: 0; color: #fff; font-size: 26px; }
@@ -2140,7 +2141,23 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
   .emu-panel { width: 262px; }
   .emu-search { order: 3; flex-basis: 100%; max-width: none; margin-left: 0; }
   .emulador-169 { width: 100%; max-height: none; }
-  .emu-carousel { width: min(260px, 58vw); }
+  /* Biblioteca no celular: desliza pelo touch, capa central em destaque,
+     sem botões próximo/anterior. */
+  .emu-carousel-wrap { padding-left: 0; padding-right: 0; }
+  .emu-carousel {
+    width: 100%; aspect-ratio: auto; display: flex; gap: 14px; align-items: center;
+    overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch; scrollbar-width: none;
+    padding: 14px calc(50% - 31vw);
+  }
+  .emu-carousel::-webkit-scrollbar { display: none; }
+  .emu-carousel-card, .emu-carousel-card.far {
+    display: block; position: relative; inset: auto; flex: 0 0 62vw; aspect-ratio: 3 / 4;
+    scroll-snap-align: center; transform: none !important; opacity: .55 !important;
+    transition: opacity .25s ease, box-shadow .25s ease;
+  }
+  .emu-carousel-card.selected { opacity: 1 !important; }
+  .emu-carousel-nav button { display: none; }
   /* Jogando no celular: jogo em tela máxima, sem rolagem. Cabeçalho da
      biblioteca sai, trilho vira barra inferior de botões grandes e o
      painel abre por cima (recolhido não cobre o jogo). */
