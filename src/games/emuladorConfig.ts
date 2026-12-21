@@ -807,7 +807,7 @@ export async function mergeArcadeBlobs(
 // Select/Start no centro, botões do sistema à direita, L/R no topo do
 // controle. Slots são os do RetroPad do motor (simulateInput):
 // 0=B 1=Y 2=Select 3=Start 4..7=direções 8=A 9=X 10=L 11=R 12=L2 13=R2.
-export type PadButton = { label: string; slot: number; pos: string };
+export type PadButton = { label: string; slot: number; pos: string; signed?: number };
 export type MobilePad = {
   shoulders: PadButton[]; buttons: PadButton[];
   selectLabel: string | null; startLabel: string;
@@ -836,8 +836,8 @@ export function mobilePadFor(systemId: EmulatorSystemId, core: string): MobilePa
     case 'n64': return {
       shoulders: [{ label: 'L', slot: 10, pos: 'l' }, { label: 'Z', slot: 12, pos: 'z' }, { label: 'R', slot: 11, pos: 'r' }],
       buttons: [
-        { label: 'C▲', slot: 20, pos: 'top' }, { label: 'C◀', slot: 22, pos: 'left' },
-        { label: 'C▶', slot: 23, pos: 'right' }, { label: 'C▼', slot: 21, pos: 'bottom' },
+        { label: 'C▲', slot: 17, pos: 'top', signed: -32767 }, { label: 'C◀', slot: 16, pos: 'left', signed: -32767 },
+        { label: 'C▶', slot: 16, pos: 'right', signed: 32767 }, { label: 'C▼', slot: 17, pos: 'bottom', signed: 32767 },
         { label: 'B', slot: 1, pos: 'bottom-left' }, { label: 'A', slot: 0, pos: 'bottom-right' }],
       selectLabel: null, startLabel: 'Start' };
     case 'arcade': return {
@@ -845,7 +845,7 @@ export function mobilePadFor(systemId: EmulatorSystemId, core: string): MobilePa
       buttons: [
         { label: 'A', slot: 0, pos: 'bottom-left' }, { label: 'B', slot: 8, pos: 'bottom' },
         { label: 'C', slot: 1, pos: 'bottom-right' }, { label: 'D', slot: 9, pos: 'top' }],
-      selectLabel: 'Ficha', startLabel: 'Start' };
+      selectLabel: '🪙 Ficha', startLabel: '▶ Start' };
     case 'mastersystem': return {
       shoulders: [],
       buttons: [{ label: '1', slot: 0, pos: 'left' }, { label: '2', slot: 8, pos: 'right' }],
@@ -878,7 +878,7 @@ export function padSkinFor(systemId: EmulatorSystemId, core: string): PadSkin {
 export function padButtonClass(label: string): string {
   const map: Record<string, string> = {
     '△': 'triangulo', '□': 'quadrado', '○': 'circulo', '✕': 'xis',
-    'C▲': 'c-cima', 'C◀': 'c-esquerda', 'C▶': 'c-direita', 'C▼': 'c-baixo',
+    '🪙 Ficha': 'ficha', '▶ Start': 'start', 'C▲': 'c-cima', 'C◀': 'c-esquerda', 'C▶': 'c-direita', 'C▼': 'c-baixo',
   };
   return 'btn-' + (map[label] ?? label.toLowerCase());
 }
@@ -998,7 +998,7 @@ export function buildEmulatorHtml(opts: {
     '  var d = e.data; if (!d || d.type !== "arena-emu-comando") return;',
     '  var emu = window.EJS_emulator; if (!emu || !emu.gameManager) return;',
     '  try {',
-    '    if (d.acao === "input") emu.gameManager.simulateInput(0, d.slot | 0, d.valor ? (d.slot >= 16 ? 32767 : 1) : 0);',
+    '    if (d.acao === "input") emu.gameManager.simulateInput(0, d.slot | 0, typeof d.valor === "number" ? d.valor : d.valor ? 1 : 0);',
     '    else if (d.acao === "pausar" && emu.togglePlaying) emu.togglePlaying();',
     '    else if (d.acao === "reiniciar") emu.gameManager.restart();',
     '    else if (d.acao === "salvar") emu.gameManager.quickSave(1);',
