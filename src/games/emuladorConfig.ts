@@ -863,6 +863,25 @@ export function mobilePadFor(systemId: EmulatorSystemId, core: string): MobilePa
       selectLabel: 'Select', startLabel: 'Start' };
   }
 }
+// Visual de cada controle seguindo o controle REAL do sistema (dan,
+// 2026-12-21): forma e cores desenhadas em CSS, sem imagem nem nome de
+// marca. A classe skin-* no pad escolhe o desenho em styles.css.
+export type PadSkin = 'snes' | 'psx' | 'megadrive' | 'n64' | 'arcade'
+  | 'mastersystem' | 'gba' | 'gb' | 'nes';
+export function padSkinFor(systemId: EmulatorSystemId, core: string): PadSkin {
+  if (systemId === 'gameboy') return core === 'gba' ? 'gba' : 'gb';
+  if (systemId === 'dreamcast') return 'arcade';
+  return systemId;
+}
+// Classe por botão pro CSS pintar cada um na cor do controle real
+// (ex.: X/Y lilás e A/B roxo no SNES, símbolos coloridos no PS1).
+export function padButtonClass(label: string): string {
+  const map: Record<string, string> = {
+    '△': 'triangulo', '□': 'quadrado', '○': 'circulo', '✕': 'xis',
+    'C▲': 'c-cima', 'C◀': 'c-esquerda', 'C▶': 'c-direita', 'C▼': 'c-baixo',
+  };
+  return 'btn-' + (map[label] ?? label.toLowerCase());
+}
 export const EMULATOR_COMMAND_MESSAGE = 'arena-emu-comando';
 
 export const EMULATOR_ERROR_MESSAGE = 'arena-emulador-erro';

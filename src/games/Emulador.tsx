@@ -8,7 +8,7 @@ import GameHud from './GameHud';
 import {
   CONTROL_ACTIONS, autoCoverFor, buildEmulatorHtml, checkBiosFile, checkRomFile, coreForFile,
   displayNameOf, extensionsLabel, favoriteKeyForLibrary, favoriteKeyForLocal, formatBytes,
-  EMULATOR_COMMAND_MESSAGE, gameIdFor, gamepadButtonName, libraryFolder, matchesSearch, mergeArcadeBlobs, mobilePadFor, parentSetFor, pickAutoBios,
+  EMULATOR_COMMAND_MESSAGE, gameIdFor, gamepadButtonName, libraryFolder, matchesSearch, mergeArcadeBlobs, mobilePadFor, padButtonClass, padSkinFor, parentSetFor, pickAutoBios,
   probableFailureReasons,
   sanitizeFavorites, systemById, toggleFavorite,
   type EmulatorSystemId, type LibraryKind,
@@ -908,12 +908,12 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
               </div>
               {(() => { const pad = mobilePadFor(system.id, core); const btn = (b: { label: string; slot: number; pos: string }, cls: string) => (
                 <button key={b.label + b.slot} type="button" aria-label={'Botão ' + b.label}
-                  className={cls + ' pos-' + b.pos}
+                  className={cls + ' pos-' + b.pos + ' ' + padButtonClass(b.label)}
                   onPointerDown={e => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); padPress(b.slot, true); }}
                   onPointerUp={() => padPress(b.slot, false)}
                   onPointerCancel={() => padPress(b.slot, false)}
                   onContextMenu={e => e.preventDefault()}>{b.label}</button>); return (
-              <div className="emu-mobile-pad" aria-label={'Controle de ' + system.shortName}>
+              <div className={'emu-mobile-pad skin-' + padSkinFor(system.id, core)} aria-label={'Controle de ' + system.shortName}>
                 {pad.shoulders.length > 0 && (
                   <div className="emu-pad-shoulders">{pad.shoulders.map(b => btn(b, 'emu-pad-shoulder'))}</div>)}
                 <div className="emu-pad-main">
