@@ -8,7 +8,7 @@ import GameHud from './GameHud';
 import {
   CONTROL_ACTIONS, autoCoverFor, buildEmulatorHtml, checkBiosFile, checkRomFile, coreForFile,
   displayNameOf, extensionsLabel, favoriteKeyForLibrary, favoriteKeyForLocal, formatBytes,
-  gameIdFor, gamepadButtonName, libraryFolder, matchesSearch, mergeArcadeBlobs, parentSetFor, pickAutoBios,
+  EMULATOR_COMMAND_MESSAGE, gameIdFor, gamepadButtonName, libraryFolder, matchesSearch, mergeArcadeBlobs, mobilePadFor, padButtonClass, padSkinFor, parentSetFor, pickAutoBios,
   probableFailureReasons,
   sanitizeFavorites, systemById, toggleFavorite,
   type EmulatorSystemId, type LibraryKind,
@@ -333,6 +333,7 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
     // Extensão inequívoca dita o core (.sms/.gg → segaMS); .zip preserva a
     // escolha FBNeo ⇄ MAME 2003 feita no painel.
     setCore(coreForFile(system, fileName, coreRef.current));
+    setPaused(false);
     setRom({ name: check.gameName, fileName, size, url, favKey });
     setPanel(null);
     setSession(s => s + 1);
@@ -381,6 +382,32 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
     setStarted(false);
     setSlowLoad(false);
     if (fileRef.current) fileRef.current.value = '';
+  };
+  const [paused, setPaused] = useState(false);
+  const [knob, setKnob] = useState({ x: 0, y: 0 });
+  const stickDirsRef = useRef<Set<number>>(new Set());
+  const sendCommand = (acao: string, slot?: number, valor?: boolean) => {
+    frameRef.current?.contentWindow?.postMessage(
+      { type: EMULATOR_COMMAND_MESSAGE, acao, slot, valor }, '*');
+  };
+  const padPress = (slot: number, down: boolean) => sendCommand('input', slot, down);
+  const stickMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    let dx = (e.clientX - (rect.left + rect.width / 2)) / (rect.width / 2);
+    let dy = (e.clientY - (rect.top + rect.height / 2)) / (rect.height / 2);
+    const len = Math.hypot(dx, dy);
+    if (len > 1) { dx /= len; dy /= len; }
+    setKnob({ x: dx, y: dy });
+    const want = new Set<number>();
+    if (dy < -0.35) want.add(4); if (dy > 0.35) want.add(5);
+    if (dx < -0.35) want.add(6); if (dx > 0.35) want.add(7);
+    stickDirsRef.current.forEach(slot => { if (!want.has(slot)) padPress(slot, false); });
+    want.forEach(slot => { if (!stickDirsRef.current.has(slot)) padPress(slot, true); });
+    stickDirsRef.current = want;
+  };
+  const stickEnd = () => {
+    stickDirsRef.current.forEach(slot => padPress(slot, false));
+    stickDirsRef.current = new Set(); setKnob({ x: 0, y: 0 });
   };
   const fullscreen = () => {
     (stageRef.current ?? frameRef.current)?.requestFullscreen?.().catch(() => {});
@@ -835,6 +862,18 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
           {!rom && libraryView()}
           {rom && (
             <div className="emulador-stage">
+              <div className="emu-mobile-head">
+                <span className="emu-mobile-system">MARKYS ARENA · {system.shortName.toUpperCase()}</span>
+                <b className="emu-mobile-title">{displayNameOf(rom.fileName)}</b>
+                <div className="emu-mobile-actions">
+                  <button type="button" onClick={() => { sendCommand('pausar'); setPaused(v => !v); }}>
+                    {paused ? 'Continuar' : 'Pausar'}</button>
+                  <button type="button" onClick={() => sendCommand('reiniciar')}>Reiniciar</button>
+                  <button type="button" onClick={() => sendCommand('salvar')}>Salvar estado</button>
+                  <button type="button" onClick={() => sendCommand('carregar')}>Carregar estado</button>
+                  <button type="button" onClick={fullscreen}>Tela cheia</button>
+                </div>
+              </div>
               <div className="emulador-169" ref={stageRef}>
                 {loadError ? (
                   <div className="emu-clean-empty">
@@ -867,6 +906,31 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
                   />
                 )}
               </div>
+              {(() => { const pad = mobilePadFor(system.id, core); const btn = (b: { label: string; slot: number; pos: string }, cls: string) => (
+                <button key={b.label + b.slot} type="button" aria-label={'Botão ' + b.label}
+                  className={cls + ' pos-' + b.pos + ' ' + padButtonClass(b.label)}
+                  onPointerDown={e => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); padPress(b.slot, true); }}
+                  onPointerUp={() => padPress(b.slot, false)}
+                  onPointerCancel={() => padPress(b.slot, false)}
+                  onContextMenu={e => e.preventDefault()}>{b.label}</button>); return (
+              <div className={'emu-mobile-pad skin-' + padSkinFor(system.id, core)} aria-label={'Controle de ' + system.shortName}>
+                {pad.shoulders.length > 0 && (
+                  <div className="emu-pad-shoulders">{pad.shoulders.map(b => btn(b, 'emu-pad-shoulder'))}</div>)}
+                <div className="emu-pad-main">
+                  <div className="emu-pad-stick" role="application" aria-label="Joystick direcional"
+                    onPointerDown={e => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); stickMove(e); }}
+                    onPointerMove={e => { if (e.buttons) stickMove(e); }}
+                    onPointerUp={stickEnd} onPointerCancel={stickEnd}
+                    onContextMenu={e => e.preventDefault()}>
+                    <span className="emu-pad-knob" style={{ transform: `translate(${knob.x * 34}px, ${knob.y * 34}px)` }} />
+                  </div>
+                  <div className="emu-pad-center">
+                    {pad.selectLabel && btn({ label: pad.selectLabel, slot: 2, pos: 'select' }, 'emu-pad-pill')}
+                    {btn({ label: pad.startLabel, slot: system.id === 'mastersystem' ? 3 : 3, pos: 'start' }, 'emu-pad-pill')}
+                  </div>
+                  <div className="emu-pad-buttons">{pad.buttons.map(b => btn(b, 'emu-pad-btn'))}</div>
+                </div>
+              </div>); })()}
               {(refused || slowLoad) && (
                 <div className="emu-refused" role="alert">
                   <b>{refused ? 'O core recusou este jogo' : 'O jogo ainda não deu sinal de vida'}</b>
