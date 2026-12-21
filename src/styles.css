@@ -2063,16 +2063,17 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
   gap: 8px; padding: 18px 10px 22px; min-height: 0;
 }
 .emu-carousel {
-  position: relative; width: min(340px, 62vw); aspect-ratio: 1;
+  position: relative; width: min(320px, 62vw); aspect-ratio: 3 / 4;
   perspective: 1100px; outline: 0;
 }
 .emu-carousel-card {
   position: absolute; inset: 0; padding: 0; border: 0; cursor: pointer;
-  background: transparent; border-radius: 18px; overflow: hidden;
+  background: #000; border-radius: 18px; overflow: hidden;
   transition: transform .35s ease, opacity .35s ease;
   box-shadow: 0 24px 60px #000c;
 }
-.emu-carousel-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* Capa inteira, sem corte: proporção 3:4 da arte, centralizada. */
+.emu-carousel-card img { width: 100%; height: 100%; object-fit: contain; object-position: center; display: block; }
 .emu-carousel-card.selected { box-shadow: 0 30px 80px #000, 0 0 0 2px var(--gold-border-soft); }
 .emu-carousel-card.far { display: none; }
 .emu-carousel-nav { display: flex; align-items: center; gap: 14px; color: var(--text-soft); font-size: 13px; font-weight: 700; }
@@ -2094,9 +2095,9 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
 .emu-grid-card .emu-fav { position: absolute; top: 14px; right: 14px; z-index: 1; }
 .emu-grid-cover {
   padding: 0; border: 0; cursor: pointer; background: #000; border-radius: 10px; overflow: hidden;
-  aspect-ratio: 1;
+  aspect-ratio: 3 / 4;
 }
-.emu-grid-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.emu-grid-cover img { width: 100%; height: 100%; object-fit: contain; object-position: center; display: block; }
 .emu-grid-name { color: #fff; font-weight: 700; font-size: 14px; overflow-wrap: anywhere; }
 .emu-play-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
@@ -2116,7 +2117,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
   background: transparent; border: 0; cursor: pointer; font: inherit; text-align: left; padding: 0;
 }
 .emu-list-cover { flex: 0 0 auto; width: 58px; height: 74px; border-radius: 8px; overflow: hidden; background: #000; }
-.emu-list-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.emu-list-cover img { width: 100%; height: 100%; object-fit: contain; object-position: center; display: block; }
 .emu-list-cover .emu-cover-fallback b { font-size: 15px; }
 .emu-list-cover .emu-cover-fallback small { display: none; }
 .emu-list-name { flex: 1 1 auto; min-width: 0; color: #fff; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -2152,10 +2153,13 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
     overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory;
     -webkit-overflow-scrolling: touch; scrollbar-width: none;
     padding: 14px calc(50% - var(--emu-cover-w) / 2);
+    /* Altura exata da capa 3:4 + respiro: nada corta topo/base. */
+    flex: 0 0 auto; min-height: calc(var(--emu-cover-w) * 4 / 3 + 28px);
   }
   .emu-carousel::-webkit-scrollbar { display: none; }
   .emu-carousel-card, .emu-carousel-card.far {
-    display: block; position: relative; inset: auto; flex: 0 0 var(--emu-cover-w); aspect-ratio: 3 / 4;
+    display: block; position: relative; inset: auto; flex: 0 0 var(--emu-cover-w);
+    width: var(--emu-cover-w); height: calc(var(--emu-cover-w) * 4 / 3); aspect-ratio: 3 / 4;
     scroll-snap-align: center; transform: scale(.93) !important; opacity: .55 !important;
     transition: opacity .25s ease, box-shadow .25s ease, transform .25s ease;
   }
