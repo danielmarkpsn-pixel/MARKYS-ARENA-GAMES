@@ -15,7 +15,8 @@ test('aceita .zip de arcade e extrai o nome do set', () => {
 
 test('sem limitador: qualquer formato/tamanho entra, com aviso fora do recomendado', () => {
   assert.equal(checkRomFile('jogo.7z', 1000).ok, true);
-  assert.match(checkRomFile('jogo.7z', 1000).warning, /sem limitador/);
+  assert.equal(checkRomFile('jogo.7z', 1000).warning, undefined); // .7z é do FBNeo
+  assert.match(checkRomFile('jogo.rar', 1000).warning, /sem limitador/);
   assert.equal(checkRomFile('mslug.zip', 5 * 1024 * 1024 * 1024).ok, true);
   assert.equal(checkRomFile('sem-extensao', 1000).ok, true);
   assert.equal(checkRomFile('.zip', 1000).ok, false);
@@ -46,7 +47,7 @@ test('HTML do iframe: integração padrão, gameUrl direto, CDN oficial', () => 
   assert.ok(html.includes('EJS_player = "#game"'));
   assert.ok(html.includes('EJS_core = "arcade"'));
   assert.ok(html.includes('EJS_gameUrl = "blob:http://arena.local/rom"'), 'gameUrl direto, sem handshake');
-  assert.ok(!html.includes('localStorage'), 'sem settings semeados');
+  assert.ok(!html.includes('controlSettings'), 'sem settings semeados (só a limpeza única)');
   assert.ok(!html.includes('EJS_defaultControls'), 'controles padrão do motor');
   assert.ok(html.includes('EJS_gameName = "mslug.zip"'), 'gameName com extensão: nome do set no FS do core');
   assert.ok(html.includes('EJS_gameID = 123456789'));

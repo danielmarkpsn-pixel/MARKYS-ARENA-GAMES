@@ -1,6 +1,6 @@
-# Emulador Arcade (MAME/FBNeo) no Fliperama
+# Emulador Arcade (MAME/FBNeo) nos Jogos Retrô
 
-O Fliperama ganhou o **Emulador Arcade**: o jogador carrega a **própria ROM**
+Os Jogos Retrô ganharam o **Emulador Arcade**: o jogador carrega a **própria ROM**
 (`.zip`) do aparelho e joga no navegador. Login pra jogar, como os outros
 jogos; navegar no catálogo continua livre.
 
@@ -37,7 +37,7 @@ baixa nada dela; pra ele o emulador segue "traga sua ROM" local.
    `kof98.zip`, `sf2.zip`. Nome renomeado = core não reconhece o jogo.
 5. Jogos **Neo Geo** pedem a BIOS junto: suba também o **`neogeo.zip`**
    (ele fica na biblioteca marcado como BIOS).
-6. Volte à Arena logado como DanMarkys → Fliperama → Emulador Arcade: a
+6. Volte à Arena logado como DanMarkys → Jogos retrô → Emulador Arcade: a
    ROM aparece em "Minha biblioteca privada". Toque em **Jogar**.
 
 Pra tirar uma ROM da biblioteca, apague o arquivo no mesmo bucket pelo
@@ -50,14 +50,18 @@ painel. Jogadores comuns nunca enxergam essa lista.
   servidor entrega é a da biblioteca privada, só pra conta admin do dono.
   Pro jogador, o arquivo escolhido vira **blob URL local** no aparelho dele
   e é revogado ao trocar de ROM, fechar ou sair da tela.
-- **Motor**: [EmulatorJS](https://emulatorjs.org) pelo **CDN oficial**
-  (`https://cdn.emulatorjs.org/stable/data/`), carregado **sob demanda** só
-  ao abrir o emulador com uma ROM escolhida. Se o CDN falhar, a tela mostra
-  erro honesto com "Tentar de novo".
+- **Motor auto-hospedado** (ordem de dan, 2026-12-19): [EmulatorJS](https://emulatorjs.org)
+  baixado do CDN oficial e servido pela própria origem, sem CDN externo.
+  Base (loader/src/css/localização, ~1,9 MB) em `public/emulador/data/`;
+  cores (10 sistemas × normal/legacy, ~43 MB) no R2 `markys-arena-emulador`,
+  servidos pelo Worker em `/emulador/data/cores/*` (binding `MOTOR`, cache
+  imutável de 1 ano). `EJS_pathtodata = /emulador/data/`. Licença GPL-3.0
+  e avisos em `public/emulador/LICENSE` + `NOTICE.md`. Carregado **sob
+  demanda** só ao abrir o emulador com uma ROM escolhida.
 - **Iframe próprio**: a doc oficial do EmulatorJS manda não rodar direto numa
   SPA (ele mexe no DOM global). A tela monta um iframe via `srcDoc`
   (`src/games/emuladorConfig.ts` → `buildEmulatorHtml`) só com: blob local da
-  ROM, core escolhido e o loader do CDN. A config recusa qualquer `gameUrl`
+  ROM, core escolhido e o loader próprio. A config recusa qualquer `gameUrl`
   que não seja `blob:` — ROM hospedada não entra nem por engano.
 - **Cores**: `arcade` (FBNeo, padrão) e `mame2003_plus` (MAME 2003), com
   seletor no topo da tela. Trocar o core reinicia o emulador com a mesma ROM.
@@ -83,7 +87,7 @@ painel. Jogadores comuns nunca enxergam essa lista.
 - `src/games/emuladorConfig.ts` — validação, cores, ID de save, HTML do iframe.
 - `worker/emulador.js` — API da biblioteca privada (só admin, R2 `ROMS`).
 - `wrangler.jsonc` — binding R2 `ROMS` → `markys-arena-roms` (prod + previews).
-- `src/App.tsx` — card no Fliperama (primeiro da seção), Detalhes, rota
+- `src/App.tsx` — card nos Jogos Retrô (primeiro da seção), Detalhes, rota
   `emulador` atrás de login como os demais jogos.
 - `public/capas/emulador.webp` — capa gerada 640×640.
 - `tests/emulador.test.mjs` — validação, ID, montagem e recusas da config.
@@ -224,3 +228,12 @@ do catálogo.
   homebrew NES gerada por código (jogo abre e renderiza frames).
 - Estados/saves ficam no aparelho (IndexedDB), separados por ROM — a pasta
   SAVES do bucket é arquivo guardado/baixável, não sincroniza sozinha.
+- **Capa automática**: jogo sem capa em COVERS ganha capa procedural
+  determinística (cor/padrão próprios derivados do nome, título limpo sem
+  tags de região, emblema com iniciais, selo do sistema, preto/dourado da
+  casa) no carrossel, na grade e na lista. Capa real de COVERS vence.
+- **Core recusou ≠ menu mudo**: o iframe captura as linhas de falha do
+  console do motor e a tela mostra "O core recusou este jogo" com o motivo
+  provável (formato que pede par .bin+.cue, BIOS faltando, clone sem pai,
+  .7z no MAME, core GBA×GB no .zip, romset fora da versão). Sem sinal de
+  jogo em 60s, o mesmo aviso aparece sem derrubar o player.

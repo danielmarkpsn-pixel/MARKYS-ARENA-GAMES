@@ -724,7 +724,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
   .sinuca-shoot { width: 100%; }
 }
 
-.platform-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.platform-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (max-width: 560px) { .platform-grid { grid-template-columns: repeat(1, minmax(0, 1fr)); } }
 
 /* Snake clássico: campo verde quadriculado */
@@ -1822,14 +1822,16 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
 .galaga-fire { padding: 14px 34px; letter-spacing: 2px; }
 @media (max-width: 560px) { .galaga-table { padding: 8px; } }
 
-/* Perfil: avatar quadrado sem moldura, rosto inteiro (object-fit
-   contain, sem corte) e grade de escolha dos 24 avatares grátis. */
-.avatar-box { display: inline-grid; place-items: center; border-radius: 12%; flex: none; overflow: hidden; background: #000; box-sizing: border-box; position: relative; border: 2px solid #ffffff22; }
-.avatar-box img { width: 100%; height: 100%; object-fit: contain; display: block; }
+/* Avatar quadrado inteiro (object-fit: contain, sem corte) dentro da
+   moldura dourada da casa: gradiente dourado + filete interno, imagem
+   recuada da borda pra moldura nunca cobrir/cortar o rosto. */
+.avatar-box { display: inline-grid; place-items: center; border-radius: 14%; flex: none; box-sizing: border-box; position: relative; padding: 7%; background: linear-gradient(145deg, #f6e2a8 0%, #d9b66d 28%, #8a6d2f 52%, #e9cf8f 76%, #a37f35 100%); box-shadow: inset 0 0 0 1px #5c4718, inset 0 1px 0 #fff8, 0 4px 14px #000a; }
+.avatar-box img { width: 100%; height: 100%; object-fit: contain; display: block; border-radius: 8%; background: #000; box-shadow: 0 0 0 1px #5c4718; }
+.avatar-sm { padding: 2px; }
 .avatar-sm { width: 28px; height: 28px; }
 .avatar-md { width: 72px; height: 72px; }
 .avatar-lg { width: 128px; height: 128px; }
-.avatar-initial-fill { display: grid; place-items: center; width: 100%; height: 100%; background: linear-gradient(160deg, #3b82f6, #1e3a8a); color: #fff; font-weight: 800; }
+.avatar-initial-fill { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 8%; background: linear-gradient(160deg, #2a2110, #14100a); color: var(--gold); font-weight: 800; box-shadow: 0 0 0 1px #5c4718; }
 .avatar-sm .avatar-initial-fill { font-size: 14px; }
 .avatar-md .avatar-initial-fill { font-size: 30px; }
 .avatar-lg .avatar-initial-fill { font-size: 54px; }
@@ -1850,8 +1852,10 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
 .avatar-option.selected { border-color: #d9b66d; background: #d9b66d14; color: #fff; cursor: default; }
 .avatar-option small { display: inline-flex; align-items: center; gap: 4px; color: var(--gold); font-size: 11px; text-transform: uppercase; letter-spacing: .4px; }
 .avatar-option:disabled:not(.selected) { opacity: .55; cursor: wait; }
-.avatar-option-art { width: 100%; aspect-ratio: 1; display: grid; place-items: center; border-radius: 12%; overflow: hidden; background: #000; }
-.avatar-option-art img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.avatar-option-art { width: 100%; aspect-ratio: 1; display: grid; place-items: center; border-radius: 14%; box-sizing: border-box; padding: 7%; background: linear-gradient(145deg, #f6e2a8 0%, #d9b66d 28%, #8a6d2f 52%, #e9cf8f 76%, #a37f35 100%); box-shadow: inset 0 0 0 1px #5c4718, inset 0 1px 0 #fff8; }
+.avatar-option-art img { width: 100%; height: 100%; object-fit: contain; display: block; border-radius: 8%; background: #000; box-shadow: 0 0 0 1px #5c4718; }
+.avatar-upload { display: flex; gap: 10px; flex-wrap: wrap; }
+.avatar-upload button { display: inline-flex; align-items: center; gap: 8px; }
 /* Apoie o projeto: Pix voluntário, sem loja */
 .apoie { max-width: 560px; }
 .apoie-card { justify-items: start; }
@@ -2110,7 +2114,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
   flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 12px;
   background: transparent; border: 0; cursor: pointer; font: inherit; text-align: left; padding: 0;
 }
-.emu-list-cover { flex: 0 0 auto; width: 46px; height: 46px; border-radius: 8px; overflow: hidden; background: #000; }
+.emu-list-cover { flex: 0 0 auto; width: 58px; height: 74px; border-radius: 8px; overflow: hidden; background: #000; }
 .emu-list-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .emu-list-cover .emu-cover-fallback b { font-size: 15px; }
 .emu-list-cover .emu-cover-fallback small { display: none; }
@@ -2218,3 +2222,92 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
 @media (max-width: 720px) {
   .ranking-pos { min-width: 36px; font-size: 17px; }
 }
+
+/* Capa automática procedural (sem COVERS): cor/padrão do jogo, casa preto/dourado. */
+.emu-auto-cover {
+  --cover-hue: 45; --cover-hue2: 200; --cover-angle: 150deg;
+  position: relative; width: 100%; height: 100%; display: flex; flex-direction: column;
+  align-items: center; justify-content: space-between; gap: 4px;
+  padding: 9% 8% 7%; box-sizing: border-box; text-align: center; overflow: hidden;
+  border-radius: inherit; color: #fff; isolation: isolate;
+  background:
+    radial-gradient(120% 80% at 50% -10%, hsl(var(--cover-hue) 85% 55% / .85), transparent 60%),
+    linear-gradient(var(--cover-angle), hsl(var(--cover-hue) 70% 26%), hsl(var(--cover-hue2) 75% 14%) 55%, #0a0806 105%);
+  box-shadow: inset 0 0 0 1px #d9b66d88, inset 0 0 0 5px #00000055, inset 0 0 0 6px #d9b66d55;
+}
+.emu-auto-cover::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; opacity: .5;
+}
+.emu-auto-cover.pattern-0::before {
+  background: repeating-conic-gradient(from -90deg at 50% 38%, #ffffff14 0 6deg, transparent 6deg 14deg);
+}
+.emu-auto-cover.pattern-1::before {
+  background:
+    repeating-linear-gradient(0deg, #ffffff10 0 1px, transparent 1px 14px),
+    repeating-linear-gradient(90deg, #ffffff10 0 1px, transparent 1px 14px);
+}
+.emu-auto-cover.pattern-2::before {
+  background: repeating-linear-gradient(135deg, #ffffff12 0 10px, transparent 10px 26px);
+}
+.emu-auto-cover.pattern-3::before {
+  background: repeating-radial-gradient(circle at 50% 38%, transparent 0 16px, #ffffff14 16px 18px, transparent 18px 34px);
+}
+.emu-auto-cover.pattern-4::before {
+  background: radial-gradient(#ffffff26 1.6px, transparent 1.7px); background-size: 16px 16px;
+}
+.emu-auto-cover::after {
+  content: ""; position: absolute; inset: auto -20% -35% -20%; height: 55%; z-index: -1;
+  background: radial-gradient(60% 100% at 50% 100%, hsl(var(--cover-hue2) 90% 50% / .55), transparent 70%);
+}
+.emu-auto-cover-system {
+  font-size: 10px; font-weight: 900; letter-spacing: .22em; color: #f2e6c8;
+  border: 1px solid #d9b66daa; border-radius: 999px; padding: 2px 9px;
+  background: #00000066; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis;
+}
+.emu-auto-cover-emblem {
+  display: grid; place-items: center; width: 42%; aspect-ratio: 1; border-radius: 50%;
+  font-size: clamp(18px, 3.2vw, 34px); font-weight: 900; letter-spacing: .04em; color: #1a1405;
+  background: radial-gradient(circle at 32% 28%, #fff3cf, #d9b66d 55%, #8a6d2f);
+  box-shadow: 0 8px 24px #000a, inset 0 0 0 2px #fff8, inset 0 0 0 5px #8a6d2f66;
+}
+.emu-auto-cover.big .emu-auto-cover-emblem { font-size: clamp(30px, 6vw, 58px); }
+.emu-auto-cover-title {
+  font-weight: 900; line-height: 1.12; font-size: clamp(13px, 2vw, 20px);
+  text-shadow: 0 2px 10px #000d, 0 1px 0 #000; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+.emu-auto-cover.big .emu-auto-cover-title { font-size: clamp(20px, 4vw, 34px); }
+.emu-auto-cover-foot { font-size: 8.5px; font-weight: 900; letter-spacing: .3em; color: #d9b66dcc; }
+/* Na lista a capa automática aparece inteira, só menor: sistema, emblema
+   e título — nada de inicial genérica sozinha. */
+.emu-list-cover .emu-auto-cover { padding: 5px 4px 4px; gap: 2px; }
+.emu-list-cover .emu-auto-cover-system { font-size: 5.5px; letter-spacing: .12em; padding: 1px 4px; }
+.emu-list-cover .emu-auto-cover-emblem { width: 44%; font-size: 11px; }
+.emu-list-cover .emu-auto-cover-title { font-size: 8px; -webkit-line-clamp: 2; }
+.emu-list-cover .emu-auto-cover-foot { display: none; }
+
+/* Core recusou / jogo sem sinal: motivo provável, sem menu mudo. */
+.emu-refused {
+  width: min(100%, 760px); display: grid; gap: 5px; text-align: left;
+  border: 1px solid #d9b66d88; border-radius: 12px; padding: 12px 16px;
+  background: #1c1508e6; color: #f2e6c8; font-size: 13.5px; line-height: 1.5;
+}
+.emu-refused b { color: var(--gold); font-size: 15px; }
+.emu-refused ul { margin: 2px 0; padding-left: 18px; display: grid; gap: 3px; }
+
+
+/* Chat da sala / entre amigos: limpo, preto/dourado da casa. */
+.chat { display: grid; gap: 10px; width: 100%; }
+.chat h3 { margin: 0; color: #fff; display: flex; align-items: center; gap: 8px; font-size: 16px; }
+.chat-list { display: grid; gap: 8px; max-height: 300px; overflow-y: auto; padding: 12px; border: 1px solid var(--gold-border-soft); border-radius: 14px; background: #0a0a0c; align-content: start; }
+.chat-empty { margin: 0; color: var(--text-soft); font-size: 14px; }
+.chat-msg { display: flex; gap: 8px; align-items: flex-end; }
+.chat-msg.mine { flex-direction: row-reverse; }
+.chat-bubble { max-width: 78%; padding: 8px 12px; border-radius: 14px; background: #1a1a1e; border: 1px solid #ffffff14; }
+.chat-msg.mine .chat-bubble { background: #d9b66d22; border-color: var(--gold-border-soft); }
+.chat-bubble b { display: block; color: var(--gold); font-size: 12px; margin-bottom: 2px; }
+.chat-bubble p { margin: 0; color: #fff; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+.chat-form { display: flex; gap: 10px; }
+.chat-form input { flex: 1; min-width: 0; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--gold-border-soft); background: #111114; color: #fff; font: inherit; }
+.chat-form button { display: inline-flex; align-items: center; gap: 7px; }
+.online-table .chat { margin-top: 16px; text-align: left; }

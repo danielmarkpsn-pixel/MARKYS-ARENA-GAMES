@@ -6,9 +6,10 @@ import {
 } from 'lucide-react';
 import GameHud from './GameHud';
 import {
-  CONTROL_ACTIONS, buildEmulatorHtml, checkBiosFile, checkRomFile, coreForFile,
+  CONTROL_ACTIONS, autoCoverFor, buildEmulatorHtml, checkBiosFile, checkRomFile, coreForFile,
   displayNameOf, extensionsLabel, favoriteKeyForLibrary, favoriteKeyForLocal, formatBytes,
-  gameIdFor, gamepadButtonName, libraryFolder, matchesSearch, parentSetFor, pickAutoBios,
+  gameIdFor, gamepadButtonName, libraryFolder, matchesSearch, mergeArcadeBlobs, parentSetFor, pickAutoBios,
+  probableFailureReasons,
   sanitizeFavorites, systemById, toggleFavorite,
   type EmulatorSystemId, type LibraryKind,
 } from './emuladorConfig';
@@ -54,15 +55,22 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
   const [rom, setRom] = useState<{ name: string; fileName: string; size: number; url: string; favKey: string } | null>(null);
   const [bios, setBios] = useState<{ name: string; url: string; auto: boolean } | null>(null);
   const [parent, setParent] = useState<{ name: string; url: string } | null>(null);
+  const [mergedArcade, setMergedArcade] = useState(false);
   const [error, setError] = useState('');
   const [warning, setWarning] = useState('');
   const [notice, setNotice] = useState('');
   const [loadError, setLoadError] = useState(false);
+  const [refused, setRefused] = useState('');
+  const [started, setStarted] = useState(false);
+  const [slowLoad, setSlowLoad] = useState(false);
+  const [parentMissing, setParentMissing] = useState<string | null>(null);
   const [loadDiag, setLoadDiag] = useState('');
   const [session, setSession] = useState(0);
   const [library, setLibrary] = useState<Library | null>(null);
   const [libraryError, setLibraryError] = useState('');
   const [loadingFile, setLoadingFile] = useState('');
+  const [downloadPct, setDownloadPct] = useState<number | null>(null);
+  const [libraryRetry, setLibraryRetry] = useState(0);
   const [coverUrls, setCoverUrls] = useState<Record<string, string>>({});
   const [panel, setPanel] = useState<Panel>(null);
   const [view, setView] = useState<View>('carrossel');
@@ -97,16 +105,28 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       if (event.source !== frameRef.current?.contentWindow) return;
-      const data = event.data as { type?: string; message?: string; diag?: string } | null;
-      if (data?.type === 'arena-emulador-erro') {
+      const data = event.data as { type?: string; message?: string; diag?: string; refused?: boolean } | null;
+      if (data?.type === 'arena-emulador-erro' && data.refused) {
+        // Core recusou o conteúdo (menu do RetroArch): mantém o player e
+        // mostra o motivo provável em vez de menu mudo.
+        setRefused(data.message ?? 'o core recusou este jogo');
+      } else if (data?.type === 'arena-emulador-erro') {
         setLoadDiag([data.diag, data.message].filter(Boolean).join(' · '));
         setLoadError(true);
       }
-      if (data?.type === 'arena-emulador-etapa') setLoadError(false);
+      if (data?.type === 'arena-emulador-etapa') { setLoadError(false); setStarted(true); setSlowLoad(false); }
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
   }, []);
+
+  // Sem sinal de jogo rodando em 60s (PS1/N64 grandes demoram): avisa com
+  // o motivo provável, sem derrubar o player.
+  useEffect(() => {
+    if (!rom || started) return;
+    const timer = window.setTimeout(() => setSlowLoad(true), 60000);
+    return () => window.clearTimeout(timer);
+  }, [rom, started, session]);
 
   // Controle USB/Bluetooth: teste ao vivo no painel CONTROLES (quem
   // remapeia é o menu Control Settings do próprio emulador).
@@ -127,18 +147,82 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
     return () => window.cancelAnimationFrame(raf);
   }, [panel]);
 
-  const fetchLibraryFile = useCallback(async (entry: LibraryEntry): Promise<Blob> => {
-    const res = await fetch('/api/emulador/arquivo?system=' + encodeURIComponent(system.id)
-      + '&path=' + encodeURIComponent(entry.path));
-    if (!res.ok) throw new Error('Não foi possível baixar da sua pasta privada.');
-    return res.blob();
+  // Download com progresso real e retomada: qualquer dado que chega
+  // renova o prazo (download lento mas vivo nunca é morto). Se parar de
+  // vez (45s sem um byte) ou a rede cair, repete 1x automaticamente
+  // retomando do byte onde parou (Range), sem recomeçar do zero.
+  const fetchLibraryFile = useCallback(async (entry: LibraryEntry, onProgress?: (pct: number) => void): Promise<Blob> => {
+    const url = '/api/emulador/arquivo?system=' + encodeURIComponent(system.id)
+      + '&path=' + encodeURIComponent(entry.path);
+    let chunks: Uint8Array[] = []; let got = 0;
+    let lastErr: unknown = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const ctrl = new AbortController();
+      let stall = window.setTimeout(() => ctrl.abort(), 45000);
+      const kick = () => { window.clearTimeout(stall); stall = window.setTimeout(() => ctrl.abort(), 45000); };
+      try {
+        const res = await fetch(url, {
+          signal: ctrl.signal,
+          headers: got > 0 ? { range: 'bytes=' + got + '-' } : undefined,
+        });
+        kick(); // cabeçalho chegou: conexão viva, prazo renova
+        if (!res.ok && res.status !== 206) throw new Error('Não foi possível baixar da sua pasta privada.');
+        if (got > 0 && res.status === 200) { chunks = []; got = 0; } // servidor ignorou o Range: recomeça
+        if (!res.body) {
+          const blob = await res.blob();
+          return got > 0 ? new Blob([...chunks, blob] as BlobPart[]) : blob;
+        }
+        const rangeTotal = Number((res.headers.get('content-range') || '').split('/')[1]) || 0;
+        const total = rangeTotal || (got + (Number(res.headers.get('content-length')) || 0)) || entry.size || 0;
+        const reader = res.body.getReader();
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          kick(); chunks.push(value); got += value.length;
+          if (total > 0) onProgress?.(Math.min(100, Math.round((got / total) * 100)));
+        }
+        if (total > 0 && got < total) throw new Error('download incompleto');
+        onProgress?.(100);
+        return new Blob(chunks as BlobPart[]);
+      } catch (err) {
+        lastErr = err;
+        if (err instanceof Error && err.message.includes('pasta privada')) throw err;
+        // 1ª falha: retoma do byte onde parou; 2ª: erro nomeado.
+      } finally { window.clearTimeout(stall); }
+    }
+    if (lastErr instanceof Error && lastErr.name === 'AbortError') {
+      throw new Error('O download parou (sem dados por 45s, mesmo retomando). Confira a conexão e tente de novo.');
+    }
+    throw lastErr instanceof Error ? lastErr : new Error('Não foi possível baixar da sua pasta privada.');
   }, [system.id]);
+
+  // Pai/BIOS pesados (kof2002.zip = 82 MB) ficam no cache do aparelho:
+  // abrir o clone de novo não baixa tudo outra vez. Só admin, só neste
+  // aparelho; chave inclui o tamanho pra trocar quando o arquivo mudar.
+  const fetchLibraryFileCached = useCallback(async (entry: LibraryEntry): Promise<Blob> => {
+    const url = '/api/emulador/arquivo?system=' + encodeURIComponent(system.id)
+      + '&path=' + encodeURIComponent(entry.path);
+    try {
+      const cache = await caches.open('arena-emulador-v1');
+      const key = url + '&size=' + entry.size;
+      const hit = await cache.match(key);
+      if (hit) return hit.blob();
+      const blob = await fetchLibraryFile(entry, pct => setNotice('Baixando ' + entry.name + '… ' + pct + '%'));
+      setNotice('');
+      // Guardar no cache em segundo plano: falhar aqui nunca refaz o download.
+      void cache.put(key, new Response(blob)).catch(() => {});
+      return blob;
+    } catch (err) {
+      if (err instanceof Error && err.message.includes('pasta privada')) throw err;
+      return fetchLibraryFile(entry);
+    }
+  }, [system.id, fetchLibraryFile]);
 
   // Biblioteca privada: só admin busca; jogador comum nem sabe dela.
   useEffect(() => {
     if (!isAdmin) return;
     let alive = true;
-    fetch('/api/emulador/roms?system=' + encodeURIComponent(system.id))
+    fetch('/api/emulador/roms?system=' + encodeURIComponent(system.id), { signal: AbortSignal.timeout(20000) })
       .then(async res => {
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || 'Não foi possível listar a biblioteca.');
@@ -147,7 +231,7 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
       .then(data => { if (alive) setLibrary(data); })
       .catch(err => { if (alive) setLibraryError(err instanceof Error ? err.message : 'Não foi possível listar a biblioteca.'); });
     return () => { alive = false; };
-  }, [isAdmin, system.id]);
+  }, [isAdmin, system.id, libraryRetry]);
 
   // Capas da pasta COVERS viram blob local pro card do jogo. Biblioteca
   // grande (centenas de ROMs): busca com concorrência limitada, sem
@@ -189,7 +273,7 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
     if (isAdmin && !biosFileRef.current) {
       const auto = libraryRef.current ? pickAutoBios(system, libraryRef.current.bios) : null;
       if (auto) {
-        try { setBiosFile(auto.name, await fetchLibraryFile(auto), true); }
+        try { setBiosFile(auto.name, await fetchLibraryFileCached(auto), true); }
         catch { setNotice('Não consegui carregar a BIOS automática da pasta — o jogo abre sem ela.'); }
       }
     }
@@ -197,22 +281,55 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
     // automática na biblioteca; sem pai, avisa em vez de cair no menu
     // do RetroArch sem explicação.
     setParent(null);
+    setParentMissing(null);
+    let parentBlob: Blob | null = null;
     const parentSet = system.id === 'arcade' ? parentSetFor(fileName) : null;
     if (parentSet) {
       const entry = libraryRef.current?.roms.find(r => r.name.toLowerCase() === parentSet + '.zip');
       if (entry) {
         try {
-          const parentBlob = await fetchLibraryFile(entry);
+          parentBlob = await fetchLibraryFileCached(entry);
           setParent({ name: entry.name, url: makeBlobUrl(parentBlob) });
         } catch { setNotice('Não consegui carregar a ROM pai ' + parentSet + '.zip — este clone não abre sem ela.'); }
       } else {
+        setParentMissing(parentSet);
         setNotice('Este jogo é clone e precisa da ROM pai ' + parentSet + '.zip na pasta MAME/ROMS pra abrir.');
       }
     }
-    const url = makeBlobUrl(blob);
+    // Arcade: BIOS/pai fundidos DENTRO do zip do jogo. O externalFiles
+    // do EmulatorJS não escreve no FS do motor (provado 2026-12-19 com
+    // o set real: FBNeo "romset missing", MAME no menu) — dentro do
+    // zip o core acha tudo e abre.
+    let gameBlob = blob;
+    const biosBlob = biosFileRef.current;
+    if (system.id === 'arcade' && /\.zip$/i.test(fileName) && (biosBlob || parentBlob)) {
+      const totalSize = blob.size + (parentBlob?.size ?? 0) + (biosBlob?.size ?? 0);
+      if (totalSize > 30 * 1024 * 1024) {
+        setNotice('Jogo pesado (' + formatBytes(totalSize) + ' com pai/BIOS): preparando sem travar a tela — no celular pode demorar pra abrir.');
+      }
+      try {
+        gameBlob = await mergeArcadeBlobs([
+          { blob, kind: 'game' },
+          ...(parentBlob ? [{ blob: parentBlob, kind: 'parent' as const }] : []),
+          ...(biosBlob ? [{ blob: biosBlob, kind: 'bios' as const }] : []),
+        ], (done, total) => {
+          if (totalSize > 30 * 1024 * 1024) {
+            setNotice('Preparando o jogo… ' + Math.round((done / total) * 100) + '% (' + formatBytes(totalSize) + ')');
+          }
+        });
+        setMergedArcade(true);
+        setNotice('');
+      } catch { setMergedArcade(false); }
+    } else {
+      setMergedArcade(false);
+    }
+    const url = makeBlobUrl(gameBlob);
     setError('');
     setWarning(check.warning ?? '');
     setLoadError(false);
+    setRefused('');
+    setStarted(false);
+    setSlowLoad(false);
     // Extensão inequívoca dita o core (.sms/.gg → segaMS); .zip preserva a
     // escolha FBNeo ⇄ MAME 2003 feita no painel.
     setCore(coreForFile(system, fileName, coreRef.current));
@@ -236,11 +353,12 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
     setLoadingFile(entry.path);
     setError('');
     try {
-      const blob = await fetchLibraryFile(entry);
+      const blob = await fetchLibraryFile(entry, pct => setDownloadPct(pct));
+      setDownloadPct(null);
       await startRom(entry.name, blob.size, blob, favoriteKeyForLibrary(entry.path));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Não foi possível baixar da sua pasta privada.');
-    } finally { setLoadingFile(''); }
+    } finally { setLoadingFile(''); setDownloadPct(null); }
   };
   const downloadSave = async (entry: LibraryEntry) => {
     setLoadingFile(entry.path);
@@ -259,6 +377,9 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
     setRom(null);
     setWarning('');
     setLoadError(false);
+    setRefused('');
+    setStarted(false);
+    setSlowLoad(false);
     if (fileRef.current) fileRef.current.value = '';
   };
   const fullscreen = () => {
@@ -278,14 +399,25 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
   const autoBios = library ? pickAutoBios(system, library.bios) : null;
   const coreLabel = system.cores.find(c => c.id === core)?.label ?? core;
 
-  const coverOf = (entry: LibraryEntry, big = false) => coverUrls[entry.path]
-    ? <img src={coverUrls[entry.path]} alt={`Capa de ${displayNameOf(entry.name)}`} draggable={false} />
-    : (
-      <span className={big ? 'emu-cover-fallback big' : 'emu-cover-fallback'} aria-hidden="true">
-        <b>{displayNameOf(entry.name).split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase()}</b>
-        <small>{displayNameOf(entry.name)}</small>
+  // Capa real de COVERS vence; sem ela, capa automática procedural:
+  // cor/padrão próprios do jogo sobre preto/dourado da casa.
+  const coverOf = (entry: LibraryEntry, big = false) => {
+    if (coverUrls[entry.path]) {
+      return <img src={coverUrls[entry.path]} alt={`Capa de ${displayNameOf(entry.name)}`} draggable={false} />;
+    }
+    const cover = autoCoverFor(system, entry.name);
+    return (
+      <span className={'emu-auto-cover pattern-' + cover.pattern + (big ? ' big' : '')} aria-hidden="true"
+        style={{
+          '--cover-hue': cover.hue, '--cover-hue2': cover.hue2, '--cover-angle': cover.angle + 'deg',
+        } as React.CSSProperties}>
+        <span className="emu-auto-cover-system">{cover.systemLabel}</span>
+        <span className="emu-auto-cover-emblem">{cover.initials}</span>
+        <span className="emu-auto-cover-title">{cover.title}</span>
+        <span className="emu-auto-cover-foot">MARKYS ARENA</span>
       </span>
     );
+  };
 
   const favButton = (key: string, label: string) => (
     <button type="button" className={favorites.includes(key) ? 'emu-fav active' : 'emu-fav'}
@@ -502,7 +634,7 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
         </div>
       );
     }
-    if (libraryError) return <div className="emu-clean-empty"><p className="emulador-error" role="alert">{libraryError}</p></div>;
+    if (libraryError) return <div className="emu-clean-empty"><p className="emulador-error" role="alert">{libraryError}</p><button type="button" className="primary" onClick={() => { setLibraryError(''); setLibraryRetry(v => v + 1); }}>Tentar de novo</button></div>;
     if (!library) return <div className="emu-clean-empty"><LoaderCircle size={32} className="emulador-spin" /><p>Carregando sua biblioteca…</p></div>;
     if (library.roms.length === 0) {
       return (
@@ -535,7 +667,7 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
               <span className="emu-grid-name">{displayNameOf(entry.name)}</span>
               <button type="button" className="emu-play-btn" disabled={loadingFile !== ''}
                 onClick={() => void playFromLibrary(entry)}>
-                {loadingFile === entry.path ? <LoaderCircle size={15} className="emulador-spin" /> : <Play size={15} />} Jogar
+                {loadingFile === entry.path ? <LoaderCircle size={15} className="emulador-spin" /> : <Play size={15} />} {loadingFile === entry.path && downloadPct !== null ? 'Baixando ' + downloadPct + '%' : 'Jogar'}
               </button>
             </li>
           ))}
@@ -556,7 +688,7 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
               {favButton(favoriteKeyForLibrary(entry.path), displayNameOf(entry.name))}
               <button type="button" className="emu-play-btn" disabled={loadingFile !== ''}
                 onClick={() => void playFromLibrary(entry)}>
-                {loadingFile === entry.path ? <LoaderCircle size={15} className="emulador-spin" /> : <Play size={15} />} Jogar
+                {loadingFile === entry.path ? <LoaderCircle size={15} className="emulador-spin" /> : <Play size={15} />} {loadingFile === entry.path && downloadPct !== null ? 'Baixando ' + downloadPct + '%' : 'Jogar'}
               </button>
             </li>
           ))}
@@ -727,14 +859,27 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
                       gameId: gameIdFor(rom.name, rom.size, system.id),
                       core,
                       systemId: system.id,
-                      bios: bios ? { name: bios.name, url: bios.url } : undefined,
-                      parent: parent ? { name: parent.name, url: parent.url } : undefined,
+                      bios: bios && !mergedArcade ? { name: bios.name, url: bios.url } : undefined,
+                      parent: parent && !mergedArcade ? { name: parent.name, url: parent.url } : undefined,
                     })}
                     allow="autoplay; fullscreen; gamepad"
                     allowFullScreen
                   />
                 )}
               </div>
+              {(refused || slowLoad) && (
+                <div className="emu-refused" role="alert">
+                  <b>{refused ? 'O core recusou este jogo' : 'O jogo ainda não deu sinal de vida'}</b>
+                  <span>{refused || 'Pode ser download grande (PS1/N64), conexão lenta — ou o core recusou o conteúdo e caiu no menu do RetroArch.'}</span>
+                  <ul>
+                    {probableFailureReasons({
+                      system, fileName: rom.fileName, core,
+                      biosName: bios?.name ?? null, parentMissing,
+                    }).map(reason => <li key={reason}>{reason}</li>)}
+                  </ul>
+                  <span>Se nada disso for o caso, me diga o nome exato do arquivo e o sistema que eu confiro esse jogo.</span>
+                </div>
+              )}
               <p className="emulador-note">
                 {displayNameOf(rom.fileName)} · {coreLabel}{bios ? ` · BIOS ${bios.name}${bios.auto ? ' (automática)' : ''}` : ''}{parent ? ` · pai ${parent.name} (automática)` : ''}
               </p>

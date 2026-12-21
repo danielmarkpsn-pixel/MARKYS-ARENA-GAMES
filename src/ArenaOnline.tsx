@@ -10,7 +10,7 @@ import {
 // jogador logado, amigo ou não. Sem texto jogado na tela.
 type Room = {
   id: string; game: string; status: string; mine: boolean;
-  host: { id: string; nickname: string; avatarId: string; online: boolean };
+  host: { id: string; nickname: string; avatarId: string; avatarCustom?: boolean; avatarVersion?: string | null; online: boolean };
   matchId: string | null; createdAt: string;
 };
 
@@ -103,7 +103,7 @@ export default function ArenaOnline({ notify, onOpenMatch }: Props) {
         {openRooms.map((room) => (
           <div className="amigo-row" key={room.id}>
             <span className="amigo-avatar">
-              <Avatar nickname={room.host.nickname} avatarId={room.host.avatarId} size="md" />
+              <Avatar nickname={room.host.nickname} avatarId={room.host.avatarId} size="md" userId={room.host.id} avatarCustom={room.host.avatarCustom} avatarVersion={room.host.avatarVersion} />
               <i className={room.host.online ? 'presence-dot on' : 'presence-dot'} aria-hidden="true" />
             </span>
             <div className="amigo-id">
@@ -125,7 +125,7 @@ export default function ArenaOnline({ notify, onOpenMatch }: Props) {
           <h3><Swords size={20} /> Minhas partidas</h3>
           {active.map((match) => (
             <div className="amigo-row" key={match.id}>
-              <Avatar nickname={match.opponent.nickname} avatarId={match.opponent.avatarId} size="md" />
+              <Avatar nickname={match.opponent.nickname} avatarId={match.opponent.avatarId} size="md" userId={match.opponent.id} avatarCustom={match.opponent.avatarCustom} avatarVersion={match.opponent.avatarVersion} />
               <div className="amigo-id">
                 <b>{ONLINE_GAME_NAMES[match.game] ?? match.game} contra {match.opponent.nickname}</b>
                 <small>{matchStatusLabel(match)}</small>

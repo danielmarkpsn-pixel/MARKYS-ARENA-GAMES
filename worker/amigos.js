@@ -4,7 +4,8 @@
 // entre os dois (worker/online.js) — os 10 são online.
 // Presença não é socket: online = heartbeat nos últimos 3 minutos.
 // Nunca expõe e-mail, senha ou token de outro jogador.
-import { json, sameOrigin, readJsonBody, userFromSession, nicknameKey, normalizeAvatarId } from './auth.js';
+import { json, sameOrigin, readJsonBody, userFromSession, nicknameKey, normalizeAvatarId, avatarFields } from './auth.js';
+import { unreadCounts, takeNotifications } from './chat.js';
 import { ONLINE_GAMES, activeMatchesFor, createMatchFromInvite, matchesNeedingAttention } from './online.js';
 
 export { ONLINE_GAMES };
@@ -28,6 +29,7 @@ function publicPlayer(row, now = Date.now()) {
     id: row.id,
     nickname: row.nickname,
     avatarId: normalizeAvatarId(row.avatar_id),
+    ...avatarFields(row),
     bio: row.bio ?? '',
     online: isOnline(row.last_seen_at, now),
     lastSeenAt: row.last_seen_at ?? null,
@@ -67,14 +69,18 @@ async function counts(db, meId, activeMatches = null) {
   // Partida esperando o jogador (entrar, vez dele, revanche) também chama
   // no badge: é assim que quem convidou descobre que a sala foi criada.
   const matches = matchesNeedingAttention(activeMatches ?? await activeMatchesFor(db, meId));
-  return { requests, invites, matches, total: requests + invites + matches };
+  const unread = await unreadCounts(db, meId);
+  return {
+    requests, invites, matches, chat: unread.chat, notifications: unread.notifications,
+    total: requests + invites + matches + unread.chat + unread.notifications,
+  };
 }
 
 async function listAll(db, me) {
   const now = Date.now();
   const { results: rels } = await db.prepare(
     `SELECT f.status, f.requester_id, f.addressee_id, f.created_at AS since,
-            u.id, u.nickname, u.avatar_id, u.bio, u.last_seen_at
+            u.id, u.nickname, u.avatar_id, u.avatar_image, u.avatar_updated_at, u.bio, u.last_seen_at
      FROM friendships f
      JOIN users u ON u.id = CASE WHEN f.requester_id = ? THEN f.addressee_id ELSE f.requester_id END
      WHERE f.requester_id = ? OR f.addressee_id = ?
@@ -99,7 +105,7 @@ async function listAll(db, me) {
   await expireInvites(db);
   const { results: inviteRows } = await db.prepare(
     `SELECT i.id, i.game_id, i.status, i.created_at, i.expires_at,
-            u.id AS pid, u.nickname, u.avatar_id, u.bio, u.last_seen_at
+            u.id AS pid, u.nickname, u.avatar_id, u.avatar_image, u.avatar_updated_at, u.bio, u.last_seen_at
      FROM game_invites i JOIN users u ON u.id = i.from_id
      WHERE i.to_id = ? AND i.status = 'pending'
      ORDER BY i.created_at DESC`,
@@ -113,7 +119,7 @@ async function listAll(db, me) {
   }));
   const { results: sentRows } = await db.prepare(
     `SELECT i.id, i.game_id, i.status, i.created_at, i.expires_at,
-            u.id AS pid, u.nickname, u.avatar_id, u.bio, u.last_seen_at
+            u.id AS pid, u.nickname, u.avatar_id, u.avatar_image, u.avatar_updated_at, u.bio, u.last_seen_at
      FROM game_invites i JOIN users u ON u.id = i.to_id
      WHERE i.from_id = ? AND i.status = 'pending'
      ORDER BY i.created_at DESC`,
@@ -139,7 +145,7 @@ async function search(db, me, query) {
   if (q.length < 2) return json(400, { error: 'Busque por pelo menos 2 letras do apelido.' });
   const like = `%${q.replace(/[\\%_]/g, '\\$&')}%`;
   const { results } = await db.prepare(
-    `SELECT id, nickname, avatar_id, bio, last_seen_at
+    `SELECT id, nickname, avatar_id, avatar_image, avatar_updated_at, bio, last_seen_at
      FROM users
      WHERE id <> ? AND nickname_key LIKE ? ESCAPE '\\'
      ORDER BY nickname_key LIMIT 20`,
@@ -185,7 +191,10 @@ export async function handleAmigos(request, env) {
 
   if (path === '/api/amigos/presenca') {
     await db.prepare('UPDATE users SET last_seen_at = ? WHERE id = ?').bind(nowIso(), me.id).run();
-    return json(200, { ok: true, counts: await counts(db, me.id) });
+    // Notificação nova (ex.: alguém entrou na sua sala) vai no heartbeat
+    // e é marcada como lida: o cliente mostra o toast uma vez.
+    const notifications = await takeNotifications(db, me.id);
+    return json(200, { ok: true, counts: await counts(db, me.id), notifications });
   }
 
   if (path === '/api/amigos/pedir') {

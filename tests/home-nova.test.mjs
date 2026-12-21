@@ -12,7 +12,7 @@ test('home: pergaminho com texto exato do dan, sem hero antigo', () => {
 });
 test('home: ícones dourados do menu existem e destaques honestos', () => {
   // Loja/inventário fora do menu; Apoie o projeto no lugar (ícone reusado).
-  for (const n of ['inicio','classicos','fliperama','retro','online','amigos','ranking','loja','perfil','painel']) {
+  for (const n of ['inicio','classicos','retro','online','amigos','ranking','loja','perfil','painel']) {
     assert.ok(existsSync(new URL('../public/icones/'+n+'.webp', import.meta.url)), n);
     assert.ok(app.includes('/icones/'+n+'.webp'), n);
   }

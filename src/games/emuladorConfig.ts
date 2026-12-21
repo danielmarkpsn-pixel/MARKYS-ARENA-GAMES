@@ -1,8 +1,8 @@
 // Configuração dos emuladores (Arcade MAME/FBNeo + Retrô) via EmulatorJS.
 // A ROM é sempre do jogador: arquivo local (File com nome+extensão) entregue
 // ao iframe do player no aparelho dele. Nada é enviado nem hospedado pela
-// Arena pro jogador; o CDN oficial só entrega o emulador (loader + core),
-// sob demanda, ao abrir a tela.
+// Arena pro jogador; o motor EmulatorJS é auto-hospedado no próprio site
+// (base no repo, cores no R2), sob demanda, ao abrir a tela.
 // Exceção só do dono: a biblioteca privada dele (R2, API só-admin).
 //
 // Cada sistema declara suas EXIGÊNCIAS de forma explícita (BIOS, formatos,
@@ -10,7 +10,10 @@
 // nos Detalhes do catálogo; a tela do emulador é biblioteca limpa, sem
 // painel de exigências (ordem de dan, referência DuckStation Library).
 
-export const EMULATOR_CDN_DATA = 'https://cdn.emulatorjs.org/stable/data/';
+// Motor auto-hospedado (ordem de dan, 2026-12-19): base em
+// public/emulador/data/, cores no R2 markys-arena-emulador servidos pelo
+// próprio site em /emulador/data/cores/ com cache longo. Sem CDN externo.
+export const EMULATOR_CDN_DATA = '/emulador/data/';
 export const EMULATOR_LOADER_URL = EMULATOR_CDN_DATA + 'loader.js';
 
 const MB = 1024 * 1024;
@@ -81,15 +84,19 @@ export const EMULATOR_SYSTEMS: readonly EmulatorSystem[] = [
     id: 'arcade',
     name: 'Emulador Arcade',
     shortName: 'Arcade',
-    subtitle: 'MAME: traga sua ROM e jogue no navegador',
+    subtitle: 'FBNeo e MAME: traga sua ROM e jogue no navegador',
     color: '#8a6d2f',
     folder: 'MAME',
     folderNote: 'Sua pasta do arcade é a MAME: ROMs em MAME/ROMS e a BIOS neogeo.zip em MAME/BIOS entram automática nos jogos Neo Geo.',
     cores: [
-      { id: 'mame2003_plus', label: 'MAME 2003 Plus', hint: 'Padrão do Fliperama: Neo Geo e clássicos do MAME' },
-      { id: 'arcade', label: 'FBNeo', hint: 'Alternativa: CPS, Neo Geo, Sega, Konami e mais' },
+      // FBNeo padrão: provado com o set real de dan (2026-12-19) — os
+      // romsets dele são modernos (nomeação FBNeo) e o MAME 2003 Plus
+      // recusa (cai no menu do RetroArch); FBNeo abre. MAME segue como
+      // alternativa pra set antigo.
+      { id: 'arcade', label: 'FBNeo', hint: 'Padrão do Arcade: Neo Geo, CPS, Sega, Konami e mais' },
+      { id: 'mame2003_plus', label: 'MAME 2003 Plus', hint: 'Alternativa: clássicos em romset antigo do MAME' },
     ],
-    extensions: ['zip'],
+    extensions: ['zip', '7z'],
     bios: {
       level: 'recomendada',
       label: 'BIOS só pra Neo Geo (neogeo.zip)',
@@ -115,7 +122,7 @@ export const EMULATOR_SYSTEMS: readonly EmulatorSystem[] = [
     color: '#5b6ab8',
     folder: 'PS1',
     cores: [{ id: 'psx', label: 'PlayStation', hint: 'Core pcsx_rearmed do EmulatorJS' }],
-    extensions: ['zip', 'iso', 'bin', 'cue', 'chd', 'pbp'],
+    extensions: ['zip', 'iso', 'bin', 'cue', 'chd', 'pbp', 'img', 'm3u'],
     bios: {
       level: 'recomendada',
       label: 'BIOS do PS1 recomendada (ex.: scph5501.bin)',
@@ -141,7 +148,7 @@ export const EMULATOR_SYSTEMS: readonly EmulatorSystem[] = [
     color: '#7a5fb0',
     folder: 'SUPER NINTENDO',
     cores: [{ id: 'snes', label: 'Super Nintendo', hint: 'Core snes9x do EmulatorJS' }],
-    extensions: ['zip', 'smc', 'sfc'],
+    extensions: ['zip', 'smc', 'sfc', 'fig', 'swc'],
     bios: {
       level: 'nenhuma',
       label: 'Sem BIOS',
@@ -181,7 +188,7 @@ export const EMULATOR_SYSTEMS: readonly EmulatorSystem[] = [
     color: '#b05d40',
     folder: 'NINTENDO 64',
     cores: [{ id: 'n64', label: 'Nintendo 64', hint: 'Core mupen64plus_next do EmulatorJS' }],
-    extensions: ['zip', 'n64', 'z64', 'v64'],
+    extensions: ['zip', 'n64', 'z64', 'v64', 'ndd', 'rom'],
     bios: {
       level: 'nenhuma',
       label: 'Sem BIOS',
@@ -204,7 +211,7 @@ export const EMULATOR_SYSTEMS: readonly EmulatorSystem[] = [
     color: '#a34f4f',
     folder: 'MASTER SYSTEM',
     cores: [{ id: 'segaMS', label: 'Master System', hint: 'Core genesis_plus_gx do EmulatorJS (SMS/Game Gear)' }],
-    extensions: ['zip', 'sms', 'gg'],
+    extensions: ['zip', 'sms', 'gg', 'sg'],
     bios: {
       level: 'nenhuma',
       label: 'Sem BIOS',
@@ -227,7 +234,7 @@ export const EMULATOR_SYSTEMS: readonly EmulatorSystem[] = [
       { id: 'gba', label: 'GBA', hint: 'Game Boy Advance (core mgba)' },
       { id: 'gb', label: 'GB / Color', hint: 'Game Boy e Game Boy Color (core gambatte)' },
     ],
-    extensions: ['zip', 'gba', 'gb', 'gbc'],
+    extensions: ['zip', 'gba', 'gb', 'gbc', 'sgb', 'dmg'],
     bios: {
       level: 'nenhuma',
       label: 'Sem BIOS',
@@ -250,7 +257,7 @@ export const EMULATOR_SYSTEMS: readonly EmulatorSystem[] = [
     color: '#8a8f98',
     folder: 'NINTENDO',
     cores: [{ id: 'nes', label: 'Nintendo (NES)', hint: 'Core fceumm do EmulatorJS' }],
-    extensions: ['zip', 'nes'],
+    extensions: ['zip', 'nes', 'unf', 'fds'],
     bios: {
       level: 'nenhuma',
       label: 'Sem BIOS',
@@ -347,8 +354,9 @@ const CORE_BY_EXTENSION: Record<string, string> = {
   sms: 'segaMS', gg: 'segaMS',
   md: 'segaMD', gen: 'segaMD', smd: 'segaMD',
   nes: 'nes', smc: 'snes', sfc: 'snes',
-  gba: 'gba', gb: 'gb', gbc: 'gb',
-  n64: 'n64', z64: 'n64', v64: 'n64',
+  gba: 'gba', gb: 'gb', gbc: 'gb', sgb: 'gb', dmg: 'gb',
+  n64: 'n64', z64: 'n64', v64: 'n64', ndd: 'n64',
+  fig: 'snes', swc: 'snes', sg: 'segaMS', unf: 'nes', fds: 'nes',
 };
 export function coreForFile(system: EmulatorSystem, name: string, currentCore?: string): string {
   const dictated = CORE_BY_EXTENSION[extensionOf(name)];
@@ -545,6 +553,89 @@ function jsString(value: string): string {
   return JSON.stringify(value).replace(/</g, '\\u003c');
 }
 
+
+// --- Capa automática (sem COVERS) ---
+// Arte procedural determinística por jogo: mesma ROM, mesma capa sempre;
+// jogos diferentes ganham cor/padrão próprios derivados do nome, sobre a
+// identidade preto/dourado/branco da casa + cor do sistema. Capa real da
+// pasta COVERS continua vencendo — isto só entra quando ela não existe.
+export type AutoCover = {
+  title: string; initials: string; systemLabel: string;
+  hue: number; hue2: number; pattern: number; angle: number;
+};
+export function cleanGameTitle(fileName: string): string {
+  return displayNameOf(fileName)
+    .replace(/\([^)]*\)|\[[^\]]*\]/g, ' ')
+    .replace(/\s+/g, ' ').trim() || displayNameOf(fileName);
+}
+export function autoCoverFor(system: EmulatorSystem, fileName: string): AutoCover {
+  const title = cleanGameTitle(fileName);
+  let hash = 2166136261;
+  const text = system.id + ':' + title.toLowerCase();
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  const h = hash >>> 0;
+  const words = title.split(' ').filter(w => /[a-z0-9]/i.test(w));
+  const initials = (words.slice(0, 2).map(w => w[0]).join('') || title.slice(0, 2)).toUpperCase();
+  return {
+    title, initials, systemLabel: system.shortName.toUpperCase(),
+    hue: h % 360, hue2: (h >> 9) % 360, pattern: h % 5, angle: 120 + (h % 90),
+  };
+}
+
+// --- Diagnóstico provável quando o core recusa o jogo ---
+// Em vez de menu mudo do RetroArch, a tela nomeia o motivo provável:
+// formato que pede par, BIOS faltando, clone sem pai, core errado pro
+// formato, set fora da versão do core.
+export function probableFailureReasons(opts: {
+  system: EmulatorSystem; fileName: string; core: string;
+  biosName?: string | null; parentMissing?: string | null;
+}): string[] {
+  const { system, fileName, core } = opts;
+  const ext = extensionOf(fileName);
+  const reasons: string[] = [];
+  if (isSaveFileName(fileName)) reasons.push('Isso é um save (.srm), não o jogo.');
+  if (ext && !system.extensions.includes(ext)) {
+    reasons.push(`Formato .${ext} fora do recomendado pro ${system.shortName} (${extensionsLabel(system)}).`);
+  }
+  if (system.id === 'psx' && ext === 'cue') {
+    reasons.push('.cue sozinho não tem o jogo: ele aponta pro .bin do par. Compacte .bin + .cue num .zip ou use .iso/.chd/.pbp de arquivo único.');
+  }
+  if (system.id === 'psx' && ext === 'bin') {
+    reasons.push('.bin de PS1 costuma vir com um .cue do lado; sem o par pode não abrir ou abrir sem áudio. Prefira .zip com os dois, ou .iso/.chd/.pbp.');
+  }
+  if (system.id === 'psx' && ext === 'm3u') {
+    reasons.push('.m3u é lista que aponta pra outros arquivos (discos); sozinho ele não carrega. Abra o disco direto (.iso/.chd/.pbp).');
+  }
+  if (system.id === 'psx' && !opts.biosName) {
+    reasons.push('Sem BIOS do PS1: muitos jogos abrem na BIOS interna, mas alguns só abrem com a BIOS real (scph5501.bin) na pasta BIOS ou escolhida no menu BIOS.');
+  }
+  if (system.id === 'arcade' && ext === '7z' && core === 'mame2003_plus') {
+    reasons.push('MAME 2003 Plus só abre .zip; .7z é do FBNeo — troque o core no menu ROMS ou use o set em .zip.');
+  }
+  if (system.id === 'arcade' && opts.parentMissing) {
+    reasons.push(`Clone sem a ROM pai ${opts.parentMissing}.zip na pasta MAME/ROMS: o zip do clone só traz a diferença.`);
+  }
+  if (system.id === 'arcade' && !opts.biosName) {
+    reasons.push('Se for Neo Geo, falta a neogeo.zip na pasta MAME/BIOS — sem ela esses títulos não abrem.');
+  }
+  if (system.id === 'arcade') {
+    reasons.push('Set fora da versão do core também recusa: romset muito novo pro MAME 2003 Plus abre no FBNeo (menu ROMS), e o nome do arquivo precisa ser o nome do set (ex.: mslug.zip).');
+  }
+  if (system.id === 'gameboy' && ext === 'zip') {
+    reasons.push('Em .zip a tela não sabe se é GBA ou GB/Color: confira o core no menu ROMS (GBA pra Advance, GB / Color pros demais).');
+  }
+  if (system.id === 'nes' && ext === 'fds') {
+    reasons.push('.fds (Famicom Disk System) pede a BIOS disksys.rom, que esta tela não anexa — prefira a ROM .nes do jogo.');
+  }
+  if (system.id === 'n64') {
+    reasons.push('N64 no navegador é pesado e nem todo jogo roda no core: gráfico quebrado ou recusa pode ser limite do core, não da ROM. PC recomendado.');
+  }
+  return reasons;
+}
+
 // HTML do iframe do emulador — integração PADRÃO documentada do
 // EmulatorJS (que já é o RetroArch compilado pra WebAssembly: trocar de
 // motor não mudaria nada, o problema era nossa camada por cima).
@@ -570,6 +661,146 @@ function jsString(value: string): string {
 // - Único ajuste: MAME com EJS_defaultOptions pra pular
 //   disclaimer/warnings/menu de setup e ir direto ao jogo (opção
 //   documentada do EmulatorJS, nomes reais do core).
+// Fusão otimizada pra jogo pesado (Neo Geo clone+pai+BIOS ≈ 86 MB):
+// dan relatou travamento no aparelho. Medido com os arquivos reais
+// (2026-12-19): kof2002.zip tem 82 MB e as ROMs C/V NÃO comprimem
+// (deflate nível 9 = mesmo tamanho), então recomprimir não ganha nada.
+// O que travava era memória: a fusão antiga copiava tudo pra arrays na
+// heap (partes + saída + blob ≈ 3× 86 MB) na thread principal.
+// Esta versão monta o zip final só com REFERÊNCIAS (Blob.slice das
+// entradas originais, sem copiar os dados) + diretório central pequeno,
+// cedendo a thread a cada entrada e reportando progresso. E enxuga o
+// que não é necessário:
+// - BIOS Neo Geo: só os 4 arquivos que o FBNeo pede (000-lo.lo,
+//   sfix.sfix, sm1.sm1, sp-s3.sp1 via asia-s3.rom) — 73 KB em vez de
+//   1,3 MB de uni-bios e variantes que ninguém usa aqui.
+// - readme.html/txt fora.
+// - Pai: entrada cujo papel (p1/p2/s1/m1/v1/c1...) o clone já traz é
+//   descartada (o driver do clone carrega a dele; a do pai é peso morto).
+export type ArcadeZipPart = { blob: Blob; kind: 'game' | 'parent' | 'bios' };
+const NEOGEO_BIOS_NEEDED = new Set(['000-lo.lo', 'sfix.sfix', 'sm1.sm1', 'asia-s3.rom', 'sp-s3.sp1']);
+function arcadeRole(name: string): string | null {
+  const m = name.toLowerCase().match(/([psmvc])(\d+)(?:\.[^.]+)?$/);
+  return m ? m[1] + m[2] : null;
+}
+export async function mergeArcadeBlobs(
+  parts: ArcadeZipPart[],
+  onProgress?: (done: number, total: number) => void,
+): Promise<Blob> {
+  type Entry = { name: string; local: BlobPart; central: Uint8Array; size: number };
+  const seen = new Set<string>();
+  const gameRoles = new Set<string>();
+  const entries: Entry[] = [];
+  const parsed: { part: ArcadeZipPart; list: { name: string; localOff: number; compSize: number; central: Uint8Array }[] }[] = [];
+  for (const part of parts) {
+    const blob = part.blob;
+    const tailSize = Math.min(blob.size, 22 + 65536);
+    const tail = new Uint8Array(await blob.slice(blob.size - tailSize).arrayBuffer());
+    const tv = new DataView(tail.buffer, tail.byteOffset, tail.byteLength);
+    let eocd = -1;
+    for (let i = tail.length - 22; i >= 0; i--) {
+      if (tv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd < 0) throw new Error('zip inválido');
+    const count = tv.getUint16(eocd + 10, true);
+    const centralOff = tv.getUint32(eocd + 16, true);
+    const centralSize = tv.getUint32(eocd + 12, true);
+    const central = new Uint8Array(await blob.slice(centralOff, centralOff + centralSize).arrayBuffer());
+    const cv = new DataView(central.buffer, central.byteOffset, central.byteLength);
+    const list = [];
+    let off = 0;
+    for (let n = 0; n < count; n++) {
+      if (cv.getUint32(off, true) !== 0x02014b50) throw new Error('zip inválido');
+      const nameLen = cv.getUint16(off + 28, true);
+      const extraLen = cv.getUint16(off + 30, true);
+      const commentLen = cv.getUint16(off + 32, true);
+      const name = new TextDecoder().decode(central.subarray(off + 46, off + 46 + nameLen));
+      list.push({
+        name,
+        localOff: cv.getUint32(off + 42, true),
+        compSize: cv.getUint32(off + 20, true),
+        central: central.slice(off, off + 46 + nameLen + extraLen + commentLen),
+      });
+      off += 46 + nameLen + extraLen + commentLen;
+    }
+    parsed.push({ part, list });
+  }
+  const total = parsed.reduce((a, p) => a + p.list.length, 0);
+  let done = 0;
+  for (const { part, list } of parsed) {
+    const isNeogeoBios = part.kind === 'bios'
+      && list.some(e => NEOGEO_BIOS_NEEDED.has(e.name.toLowerCase()));
+    for (const e of list) {
+      done++;
+      onProgress?.(done, total);
+      const lower = e.name.toLowerCase();
+      if (lower.endsWith('/') || /^readme\./.test(lower)) continue;
+      if (isNeogeoBios && !NEOGEO_BIOS_NEEDED.has(lower)) continue;
+      if (part.kind === 'parent') {
+        const role = arcadeRole(e.name);
+        if (role && gameRoles.has(role)) continue;
+      }
+      if (seen.has(lower)) continue;
+      // Cabeçalho local (30 bytes + nome/extra) pra saber onde os dados
+      // começam; os dados em si entram como slice, sem cópia.
+      const head = new Uint8Array(await part.blob.slice(e.localOff, e.localOff + 30).arrayBuffer());
+      const hv = new DataView(head.buffer, head.byteOffset, head.byteLength);
+      const localLen = 30 + hv.getUint16(26, true) + hv.getUint16(28, true) + e.compSize;
+      const addEntry = (name: string, local: BlobPart, central: Uint8Array, size: number) => {
+        if (seen.has(name.toLowerCase())) return;
+        seen.add(name.toLowerCase());
+        entries.push({ name, local, central, size });
+        if (part.kind === 'game') {
+          const role = arcadeRole(name);
+          if (role) gameRoles.add(role);
+        }
+      };
+      addEntry(e.name, part.blob.slice(e.localOff, e.localOff + localLen), e.central, localLen);
+      if (lower === 'asia-s3.rom') {
+        const alias = 'sp-s3.sp1';
+        const enc = new TextEncoder().encode(alias);
+        const aliasHead = head.slice();
+        const av = new DataView(aliasHead.buffer);
+        av.setUint16(26, enc.length, true);
+        av.setUint16(28, 0, true);
+        const dataOff = e.localOff + 30 + hv.getUint16(26, true) + hv.getUint16(28, true);
+        const aliasCentral = e.central.slice(0, 46 + enc.length);
+        const acv = new DataView(aliasCentral.buffer);
+        acv.setUint16(28, enc.length, true);
+        acv.setUint16(30, 0, true);
+        acv.setUint16(32, 0, true);
+        aliasCentral.set(enc, 46);
+        addEntry(alias,
+          new Blob([aliasHead as BlobPart, enc as BlobPart, part.blob.slice(dataOff, dataOff + e.compSize)]),
+          aliasCentral, 30 + enc.length + e.compSize);
+      }
+      // Cede a thread: aba não trava durante a fusão.
+      await new Promise(r => setTimeout(r, 0));
+    }
+  }
+  const blobParts: BlobPart[] = [];
+  const centrals: Uint8Array[] = [];
+  let pos = 0;
+  for (const e of entries) {
+    const central = e.central.slice();
+    new DataView(central.buffer, central.byteOffset, central.byteLength).setUint32(42, pos, true);
+    centrals.push(central);
+    blobParts.push(e.local);
+    pos += e.size;
+  }
+  const centralStart = pos;
+  for (const c of centrals) { blobParts.push(c as BlobPart); pos += c.length; }
+  const eocd = new Uint8Array(22);
+  const ev = new DataView(eocd.buffer);
+  ev.setUint32(0, 0x06054b50, true);
+  ev.setUint16(8, entries.length, true);
+  ev.setUint16(10, entries.length, true);
+  ev.setUint32(12, pos - centralStart, true);
+  ev.setUint32(16, centralStart, true);
+  blobParts.push(eocd as BlobPart);
+  return new Blob(blobParts, { type: 'application/zip' });
+}
+
 export const EMULATOR_ERROR_MESSAGE = 'arena-emulador-erro';
 export const EMULATOR_STAGE_MESSAGE = 'arena-emulador-etapa';
 
@@ -635,12 +866,44 @@ export function buildEmulatorHtml(opts: {
     'EJS_language = "pt-BR";',
     'EJS_color = "#d9b66d";',
     'EJS_startOnLoaded = true;',
+    // Limpeza única dos ajustes semeados pelas versões quebradas do
+    // player (settings gravados à mão, webgl2/core antigos): eles
+    // moram no localStorage do aparelho e sobrevivem ao deploy novo,
+    // então o jogo seguia sem carregar mesmo com o código corrigido.
+    'try { if (localStorage.getItem("arena-ejs-limpeza") !== "1") {'
+      + ' Object.keys(localStorage).filter(function (k) { return k === "ejs-settings" || /^ejs-.*-settings$/.test(k); })'
+      + '.forEach(function (k) { localStorage.removeItem(k); });'
+      + ' localStorage.setItem("arena-ejs-limpeza", "1"); } } catch (e) {}',
+    // Sem bancos do motor (IndexedDB de ROM/BIOS/core): gravar zip
+    // fundido de 83 MB (clone Neo Geo) congela o aparelho e cache
+    // velho de core/ROM das versões quebradas volta a assombrar.
+    // Core vem do nosso Cloudflare com cache HTTP imutável; save
+    // state é banco separado e continua. ATENÇÃO à caixa: o loader
+    // lê EJS_CacheLimit (C maiúsculo) — EJS_cacheLimit era ignorado
+    // e o motor gravava a ROM pesada mesmo assim (provado lendo o
+    // loader.js auto-hospedado, 2026-12-19).
+    'EJS_CacheLimit = 0;',
+    'EJS_disableDatabases = true;',
     ...(defaultOptions
       ? ['EJS_defaultOptions = ' + JSON.stringify(defaultOptions).replace(/</g, '\\u003c') + ';'] : []),
     ...(Object.keys(external).length
       ? ['EJS_externalFiles = ' + JSON.stringify(external).replace(/</g, '\\u003c') + ';'] : []),
     'EJS_onGameStart = function () { parent.postMessage({ type: '
       + jsString(EMULATOR_STAGE_MESSAGE) + ', stage: "jogando", diag: ' + jsString(diag) + ' }, "*"); };',
+    // Core recusando conteúdo cai no menu do RetroArch e loga no console:
+    // captura as linhas de falha e avisa a tela, que nomeia o motivo.
+    '["error", "warn", "log"].forEach(function (level) {',
+    '  var original = console[level];',
+    '  console[level] = function () {',
+    '    try {',
+    '      var text = Array.prototype.map.call(arguments, String).join(" ");',
+    '      if (/failed to load|no content|content.*(fail|error)|could not (load|open)|unknown (game|rom)|missing.*(rom|bios|file)/i.test(text)) {',
+    '        parent.postMessage({ type: ' + jsString(EMULATOR_ERROR_MESSAGE) + ', message: "core recusou: " + text.slice(0, 180), diag: ' + jsString(diag) + ', refused: true }, "*");',
+    '      }',
+    '    } catch (err) {}',
+    '    return original.apply(console, arguments);',
+    '  };',
+    '});',
     'window.addEventListener("error", function (e) {',
     '  parent.postMessage({ type: ' + jsString(EMULATOR_ERROR_MESSAGE)
       + ', message: String(e.message || "erro"), diag: ' + jsString(diag) + ' }, "*");',

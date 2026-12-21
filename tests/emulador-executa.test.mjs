@@ -11,7 +11,7 @@ import { handleEmulador, parseLibraryPath } from '../worker/emulador.js';
 import {
   buildEmulatorHtml,
   checkRomFile, coreForFile, displayNameOf, favoriteKeyForLibrary, parentSetFor,
-  isSaveFileName, pickAutoBios, sanitizeFavorites, systemById,
+  isSaveFileName, mergeArcadeBlobs, pickAutoBios, sanitizeFavorites, systemById,
 } from '../src/games/emuladorConfig.ts';
 
 const SPECIAL = "Alex Kidd in Miracle World (USA, Europe) [!].sms";
@@ -20,7 +20,7 @@ const APOSTROPHE = "Wonder Boy III - The Dragon's Trap (USA) [!].sms";
 
 function makeEnv(extraFiles = [], { maxPage = Infinity } = {}) {
   const sqlite = new DatabaseSync(':memory:');
-  for (const file of ['0001_login.sql', '0002_admin.sql', '0003_perfil.sql', '0004_amigos.sql', '0005_online.sql']) {
+  for (const file of ['0001_login.sql', '0002_admin.sql', '0003_perfil.sql', '0004_amigos.sql', '0005_online.sql', '0006_salas_ranking_loja.sql', '0007_avatar_chat_notificacoes.sql']) {
     sqlite.exec(readFileSync(new URL(`../migrations/${file}`, import.meta.url), 'utf8'));
   }
   const DB = {
@@ -201,7 +201,7 @@ test('nomes especiais ponta a ponta: listagem, capa, download, favorito, player'
   });
   assert.ok(html.includes('EJS_gameUrl = "blob:http://arena.local/rom"'), 'gameUrl direto');
   assert.ok(html.includes('EJS_gameName = "' + SPECIAL + '"'), 'nome exato com extensão');
-  assert.ok(!html.includes('localStorage'), 'sem settings semeados');
+  assert.ok(!html.includes('controlSettings'), 'sem settings semeados (só a limpeza única)');
 });
 
 test('MAME pula disclaimer/menu via defaultOptions; resto é padrão do motor', () => {
@@ -222,7 +222,7 @@ test('MAME pula disclaimer/menu via defaultOptions; resto é padrão do motor', 
   assert.ok(!fbneo.includes('skip_disclaimer'));
   assert.ok(!fbneo.includes('EJS_defaultOptions'), 'FBNeo sem ajuste nosso');
   for (const h of [html, fbneo]) {
-    assert.ok(!h.includes('localStorage'), 'nenhum settings semeado');
+    assert.ok(!h.includes('controlSettings'), 'nenhum settings semeado (só a limpeza única)');
     assert.ok(!h.includes('EJS_defaultControls'), 'controles padrão');
     assert.ok(!h.includes('EJS_Buttons'), 'menu/botões padrão do motor');
     assert.ok(!h.includes('ejs_settings_parent'), 'painel de settings não é escondido');
@@ -246,8 +246,8 @@ test('core pela extensão sem resetar a escolha do jogador', () => {
   // .zip ambíguo preserva FBNeo ⇄ MAME 2003 escolhido no painel.
   assert.equal(coreForFile(arcade, 'mslug.zip', 'mame2003_plus'), 'mame2003_plus');
   assert.equal(coreForFile(arcade, 'mslug.zip', 'arcade'), 'arcade');
-  assert.equal(coreForFile(arcade, 'mslug.zip'), 'mame2003_plus');
-  assert.equal(coreForFile(arcade, 'mslug.zip', 'core-lixo'), 'mame2003_plus');
+  assert.equal(coreForFile(arcade, 'mslug.zip'), 'arcade'); // FBNeo padrão: romset moderno de dan
+  assert.equal(coreForFile(arcade, 'mslug.zip', 'core-lixo'), 'arcade');
   const gb = systemById('gameboy');
   assert.equal(coreForFile(gb, 'jogo.zip', 'gb'), 'gb');
   assert.equal(coreForFile(gb, 'jogo.gba', 'gb'), 'gba');
@@ -256,7 +256,7 @@ test('core pela extensão sem resetar a escolha do jogador', () => {
   assert.equal(coreForFile(ms, 'jogo.sms'), 'segaMS');
   assert.equal(coreForFile(ms, 'jogo.gg'), 'segaMS');
   assert.equal(coreForFile(ms, 'jogo.zip'), 'segaMS');
-  assert.deepEqual([...ms.extensions], ['zip', 'sms', 'gg']);
+  assert.deepEqual([...ms.extensions], ['zip', 'sms', 'gg', 'sg']);
 });
 
 test('BIOS automática não quebra: sem BIOS no sistema = nada anexado', () => {
@@ -284,7 +284,7 @@ test('.srm é save: aviso claro e nunca ROM recomendada', () => {
 test('tela entrega blob URL direto ao player e preserva o core escolhido', () => {
   const tela = readFileSync(new URL('../src/games/Emulador.tsx', import.meta.url), 'utf8');
   assert.ok(tela.includes('URL.createObjectURL'), 'blob URL da ROM/BIOS/pai');
-  assert.ok(!tela.includes('arrayBuffer()'), 'sem postMessage de ArrayBuffer');
+  assert.ok(tela.includes('mergeArcadeBlobs'), 'BIOS/pai fundidos no zip do jogo (externalFiles não escreve no FS)');
   assert.ok(tela.includes('coreForFile(system, fileName, coreRef.current)'), 'core escolhido preservado');
   assert.ok(tela.includes("encodeURIComponent(entry.path)"), 'path especial encoded na rota arquivo');
   assert.ok(tela.includes('gameUrl: rom.url'), 'gameUrl direto no player padrão');
@@ -316,6 +316,12 @@ test('causa raiz: File quebra o EmulatorJS; blob+gameName com extensão e BIOS e
   assert.ok(!html.includes('EJS_biosUrl'), 'biosUrl com File/blob nunca mais');
   assert.ok(html.includes('arena-emulador-etapa'), 'avisa quando o jogo começa');
   assert.ok(html.includes('EJS_onGameStart'));
+  // Caixa exata que o loader lê (EJS_CacheLimit): a grafia errada era
+  // ignorada e o motor gravava ROM pesada no IndexedDB mesmo assim.
+  assert.ok(html.includes('EJS_CacheLimit = 0'), 'sem gravar ROM pesada no IndexedDB do motor');
+  assert.ok(!html.includes('EJS_cacheLimit'), 'grafia ignorada pelo loader nunca mais');
+  assert.ok(html.includes('EJS_disableDatabases = true'), 'sem banco de ROM/core velho assombrando');
+  assert.ok(html.includes('arena-ejs-limpeza'), 'limpeza única dos ajustes semeados antigos');
 });
 
 test('clone split kf2k2mp2: pai kof2002.zip ao lado da ROM e da BIOS no FS', () => {
@@ -338,4 +344,44 @@ test('clone split kf2k2mp2: pai kof2002.zip ao lado da ROM e da BIOS no FS', () 
   const tela = readFileSync(new URL('../src/games/Emulador.tsx', import.meta.url), 'utf8');
   assert.ok(tela.includes('parentSetFor(fileName)'), 'tela busca o pai automático');
   assert.ok(tela.includes('precisa da ROM pai'), 'sem pai na pasta, aviso honesto');
+});
+
+
+test('fusão arcade otimizada: só necessários, alias sp-s3.sp1, sem readme/papel duplicado', async () => {
+  // Zip mínimo stored, montado à mão.
+  const enc = new TextEncoder();
+  const crcTable = Array.from({length:256},(_,n)=>{let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;return c>>>0});
+  const crc = (b)=>{let c=0xffffffff;for(const x of b)c=crcTable[(c^x)&255]^(c>>>8);return (c^0xffffffff)>>>0};
+  const zipOf = (files) => {
+    const parts=[]; const centrals=[]; let off=0;
+    for (const [name,data] of files) {
+      const nb=enc.encode(name); const db=enc.encode(data);
+      const local=new Uint8Array(30+nb.length+db.length); const lv=new DataView(local.buffer);
+      lv.setUint32(0,0x04034b50,true); lv.setUint16(4,20,true); lv.setUint32(14,crc(db),true);
+      lv.setUint32(18,db.length,true); lv.setUint32(22,db.length,true); lv.setUint16(26,nb.length,true);
+      local.set(nb,30); local.set(db,30+nb.length); parts.push(local);
+      const central=new Uint8Array(46+nb.length); const cv=new DataView(central.buffer);
+      cv.setUint32(0,0x02014b50,true); cv.setUint16(4,20,true); cv.setUint16(6,20,true);
+      cv.setUint32(16,crc(db),true); cv.setUint32(20,db.length,true); cv.setUint32(24,db.length,true);
+      cv.setUint16(28,nb.length,true); cv.setUint32(42,off,true); central.set(nb,46); centrals.push(central);
+      off+=local.length;
+    }
+    const centralSize=centrals.reduce((a,c)=>a+c.length,0);
+    const eocd=new Uint8Array(22); const ev=new DataView(eocd.buffer);
+    ev.setUint32(0,0x06054b50,true); ev.setUint16(8,files.length,true); ev.setUint16(10,files.length,true);
+    ev.setUint32(12,centralSize,true); ev.setUint32(16,off,true);
+    const out=new Uint8Array(off+centralSize+22); let p=0;
+    for (const part of [...parts,...centrals,eocd]) { out.set(part,p); p+=part.length; }
+    return out;
+  };
+  const merged = new Uint8Array(await (await mergeArcadeBlobs([
+    { blob: new Blob([zipOf([['k2k2m2p1.bin','jogo'],['readme.html','do-jogo']])]), kind: 'game' },
+    { blob: new Blob([zipOf([['265-c1.c1','pai'],['265-p1.p1','pai-p1'],['readme.html','do-pai']])]), kind: 'parent' },
+    { blob: new Blob([zipOf([['asia-s3.rom','bios'],['sm1.sm1','bios2'],['uni-bios_4_0.rom','uni'],['000-lo.lo','lo'],['sfix.sfix','sfix']])]), kind: 'bios' },
+  ])).arrayBuffer());
+  const text = new TextDecoder('latin1').decode(merged);
+  for (const name of ['k2k2m2p1.bin','265-c1.c1','asia-s3.rom','sp-s3.sp1','sm1.sm1','000-lo.lo','sfix.sfix']) assert.ok(text.includes(name), name);
+  assert.ok(!text.includes('readme.html'), 'readme fora da fusão');
+  assert.ok(!text.includes('265-p1.p1') && !text.includes('pai-p1'), 'pai com papel que o clone já traz é descartado');
+  assert.ok(!text.includes('uni-bios'), 'BIOS Neo Geo só com os arquivos necessários');
 });

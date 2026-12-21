@@ -239,19 +239,31 @@ function encodeFilenameStar(name) {
   return encodeURIComponent(name).replace(/['()*]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase());
 }
 
-async function downloadPath(env, systemId, path) {
+async function downloadPath(env, systemId, path, request) {
   const parsed = parseLibraryPath(path, systemId);
   if (!parsed) return json(404, { error: 'Não encontrado.' });
-  const object = await env.ROMS.get(parsed.path);
+  // Range: download que parou retoma do byte onde estava, sem recomeçar.
+  const rangeMatch = /^bytes=(\d+)-$/.exec(request?.headers.get('range') || '');
+  const offset = rangeMatch ? Number(rangeMatch[1]) : 0;
+  const object = offset > 0
+    ? await env.ROMS.get(parsed.path, { range: { offset } })
+    : await env.ROMS.get(parsed.path);
   if (!object) return json(404, { error: 'Não encontrado.' });
   const ascii = parsed.name.replace(/[^\x20-\x7e]/g, '_').replace(/"/g, '');
   const headers = {
     'content-type': contentTypeFor(parsed.name),
     'cache-control': 'private, no-store',
+    'accept-ranges': 'bytes',
     'content-disposition': `attachment; filename="${ascii}"; filename*=UTF-8''${encodeFilenameStar(parsed.name)}`,
     'x-content-type-options': 'nosniff',
   };
-  if (typeof object.size === 'number') headers['content-length'] = String(object.size);
+  const size = typeof object.size === 'number' ? object.size : 0;
+  if (offset > 0 && size > offset) {
+    headers['content-range'] = `bytes ${offset}-${size - 1}/${size}`;
+    headers['content-length'] = String(size - offset);
+    return new Response(object.body, { status: 206, headers });
+  }
+  if (size) headers['content-length'] = String(size);
   return new Response(object.body, { status: 200, headers });
 }
 
@@ -273,7 +285,7 @@ export async function handleEmulador(request, env) {
     const systemId = resolveSystemId(url.searchParams.get('system') || 'arcade');
     const filePath = url.searchParams.get('path') || '';
     if (!systemId) return json(404, { error: 'Não encontrado.' });
-    return downloadPath(env, systemId, filePath);
+    return downloadPath(env, systemId, filePath, request);
   }
   // Legado: /api/emulador/roms/<nome> (arcade raiz) e /roms/<sistema>/<nome>.
   if (path.startsWith('/api/emulador/roms/')) {
@@ -281,14 +293,14 @@ export async function handleEmulador(request, env) {
     try { rest = decodeURIComponent(path.slice('/api/emulador/roms/'.length)); }
     catch { return json(404, { error: 'Não encontrado.' }); }
     const parts = rest.split('/');
-    if (parts.length === 1) return downloadPath(env, 'arcade', parts[0]);
+    if (parts.length === 1) return downloadPath(env, 'arcade', parts[0], request);
     if (parts.length === 2 && LIBRARY_SYSTEMS[parts[0]] && parts[0] !== 'arcade') {
-      return downloadPath(env, parts[0], parts[0] + '/' + parts[1]);
+      return downloadPath(env, parts[0], parts[0] + '/' + parts[1], request);
     }
     if (parts.length === 2) {
       const byFolder = Object.entries(LIBRARY_SYSTEMS)
         .find(([, sys]) => libraryFolders(sys).includes(parts[0]));
-      if (byFolder) return downloadPath(env, byFolder[0], parts[0] + '/' + parts[1]);
+      if (byFolder) return downloadPath(env, byFolder[0], parts[0] + '/' + parts[1], request);
     }
     return json(404, { error: 'Não encontrado.' });
   }

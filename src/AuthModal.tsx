@@ -6,6 +6,8 @@ export type ArenaUser = {
   email: string;
   nickname: string;
   avatarId: string;
+  avatarCustom?: boolean;
+  avatarVersion?: string | null;
   bio: string;
   createdAt: string | null;
   isAdmin: boolean;

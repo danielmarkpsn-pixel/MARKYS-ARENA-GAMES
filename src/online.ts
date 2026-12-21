@@ -13,7 +13,7 @@ export const isOnlineGame = (gameId: string) =>
   (ONLINE_GAMES as readonly string[]).includes(gameId);
 
 export type OnlinePlayer = {
-  id: string; nickname: string; avatarId: string;
+  id: string; nickname: string; avatarId: string; avatarCustom?: boolean; avatarVersion?: string | null;
   online: boolean; lastSeenAt: string | null;
 };
 export type MatchSummary = {

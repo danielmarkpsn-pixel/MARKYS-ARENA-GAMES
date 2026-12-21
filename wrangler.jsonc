@@ -6,7 +6,7 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": ["/api/*", "/emulador/data/cores/*"]
   },
   "d1_databases": [
     {
@@ -25,6 +25,10 @@
     {
       "binding": "ROMS",
       "bucket_name": "markys-arena-roms"
+    },
+    {
+      "binding": "MOTOR",
+      "bucket_name": "markys-arena-emulador"
     }
   ],
   "previews": {
@@ -39,6 +43,10 @@
       {
         "binding": "ROMS",
         "bucket_name": "markys-arena-roms"
+      },
+      {
+        "binding": "MOTOR",
+        "bucket_name": "markys-arena-emulador"
       }
     ]
   }

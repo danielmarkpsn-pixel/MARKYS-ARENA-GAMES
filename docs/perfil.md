@@ -8,14 +8,14 @@ PROJETO** com Pix voluntário.
 
 - **Meu perfil** (logado): avatar grande, apelido, título **Lutador**,
   bio, e-mail e membro desde.
-- **24 avatares grátis pra todo mundo, sem moldura**: leão, lobo,
+- **24 avatares grátis pra todo mundo, na moldura dourada**: leão, lobo,
   águia, dragão, raposa, coruja, tigre, touro, panda, gato, cachorro,
   coelho, sapo, pinguim, tubarão, polvo, robô, alien, dinossauro,
   unicórnio, pirata, ninja, astronauta e cavaleiro
   (`public/avatares/<id>.webp`). No perfil, grade de avatares
   quadrados com o rosto inteiro (`object-fit: contain`); tocar escolhe
   e salva na conta. Avatar aparece no cabeçalho, amigos, salas,
-  ranking e painel admin — sempre sem moldura.
+  ranking e painel admin — sempre na moldura dourada.
 - Conta antiga com avatar fora da lista (premium da loja encerrada,
   `padrao`) normaliza pra um válido na leitura (`dragao-real` vira
   `dragao`; o resto cai em `leao`), sem migração e sem apagar dado.
@@ -54,3 +54,17 @@ mora em `worker/ranking.js`.
 
 Nenhuma migração nova e nenhuma destrutiva: as tabelas/colunas da loja
 ficam como estão, só sem uso.
+
+## Avatar próprio, chat e notificações (2026-12-19)
+
+- **Subir própria imagem**: no perfil, JPG/PNG/WebP até 8 MB; o aparelho
+  redimensiona pra 256px sem cortar, o servidor valida tipo/assinatura/
+  tamanho e guarda no D1 (`avatar_image`, migração 0007). Aparece em todo
+  lugar via `/api/avatar/:userId`; remover ou escolher da lista volta
+  pros 24. Moldura dourada da casa em volta, imagem sempre inteira
+  (`object-fit: contain`).
+- **Chat**: na sala online (só os dois participantes) e direto entre
+  amigos aceitos (bloqueio encerra), polling de ~3s declarado.
+- **Notificação**: quem entra numa sala criada avisa o dono com toast
+  (heartbeat de 15s) e badge; chat não lido também entra no badge.
+- Pinball retirado; Emulador Arcade mora nos Jogos Retrô (Fliperama fora).
