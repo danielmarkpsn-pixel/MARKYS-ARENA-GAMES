@@ -2336,7 +2336,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
   .emu-mobile-actions button:active { background: #d9b66d; color: #1a1405; }
   .emu-mobile-pad {
     display: flex; flex-direction: column; gap: 8px; width: calc(100% - 16px);
-    margin: 10px 8px 4px; padding: 12px; box-sizing: border-box;
+    margin: 10px 8px 4px; padding: 14px 16px; box-sizing: border-box;
     background: linear-gradient(160deg, #2a2418, #14100a 60%, #0c0a06);
     border: 1px solid var(--gold-border-soft); border-radius: 22px;
     box-shadow: inset 0 1px 0 #ffffff14, 0 14px 34px #000a;
@@ -2389,4 +2389,334 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
   .emu-pad-btn.pos-bottom-right { right: 0; bottom: 8px; width: 46px; height: 46px; }
   .emu-pad-buttons:has(.pos-top-left) .pos-top { left: 47px; top: 8px; width: 46px; height: 46px; }
   .emu-pad-buttons:has(.pos-top-left) .pos-bottom { left: 47px; bottom: 8px; width: 46px; height: 46px; }
+  /* Visual de cada controle = controle REAL do sistema (dan,
+     2026-12-21): forma e cores em CSS, sem imagem/logo de marca.
+     Touch e slots iguais; muda só o desenho. */
+  .emu-mobile-pad { position: relative; }
+  .emu-pad-main { position: relative; z-index: 1; }
+  .emu-pad-shoulders { position: relative; z-index: 1; }
+  /* Cruz direcional (D-pad) nos sistemas que têm cruz de verdade:
+     o knob vira a cruz e inclina pro lado do dedo. */
+  .skin-snes .emu-pad-knob, .skin-psx .emu-pad-knob, .skin-megadrive .emu-pad-knob,
+  .skin-gba .emu-pad-knob, .skin-gb .emu-pad-knob, .skin-nes .emu-pad-knob,
+  .skin-mastersystem .emu-pad-knob {
+    width: 82px; height: 82px; margin: -41px; border-radius: 8px;
+    clip-path: polygon(36% 0, 64% 0, 64% 36%, 100% 36%, 100% 64%, 64% 64%,
+      64% 100%, 36% 100%, 36% 64%, 0 64%, 0 36%, 36% 36%);
+    box-shadow: none;
+  }
+
+  /* SNES: corpo cinza claro arredondado, oval cinza escuro à direita,
+     X/Y lilás côncavos, A/B roxo escuro convexos, L/R cinza. */
+  .skin-snes {
+    background: linear-gradient(180deg, #d8d8dc, #bcbcc2 70%, #a8a8b0);
+    border-color: #8f8f98; border-radius: 52px;
+    box-shadow: inset 0 2px 0 #ffffffcc, inset 0 -6px 14px #0003, 0 14px 34px #000a;
+  }
+  .skin-snes .emu-pad-buttons::before {
+    content: ''; position: absolute; inset: 6px -4px; border-radius: 50%;
+    background: #a3a3ab; transform: rotate(-24deg);
+    box-shadow: inset 0 2px 8px #0004;
+  }
+  .skin-snes .emu-pad-btn { border-color: #00000033; color: #fff; }
+  .skin-snes .btn-x, .skin-snes .btn-y {
+    background: radial-gradient(circle at 50% 42%, #cdbfe6, #a58fc9 75%);
+    box-shadow: inset 0 4px 9px #0006, 0 3px 6px #0006;
+  }
+  .skin-snes .btn-a, .skin-snes .btn-b {
+    background: radial-gradient(circle at 38% 30%, #7d57b8, #4b2a7d 72%);
+    box-shadow: 0 5px 10px #0007, inset 0 -4px 7px #0007;
+  }
+  .skin-snes .emu-pad-shoulder {
+    background: linear-gradient(180deg, #cfcfd5, #a9a9b1); color: #3c3c44;
+    border-color: #8f8f98; border-radius: 16px 16px 8px 8px;
+  }
+  .skin-snes .emu-pad-pill {
+    background: linear-gradient(180deg, #9a9aa2, #7c7c85); color: #26262c;
+    border-color: #6d6d76; transform: rotate(-20deg); min-width: 58px;
+  }
+  .skin-snes .emu-pad-stick {
+    background: radial-gradient(circle, #c2c2c9 0 58%, #a9a9b1 78%, #94949d);
+    border-color: #8f8f98; box-shadow: inset 0 3px 10px #0005;
+  }
+  .skin-snes .emu-pad-knob { background: linear-gradient(160deg, #4a4a52, #26262c); }
+
+  /* Mega Drive 6 botões: corpo preto curvo, X/Y/Z menores em cima,
+     A/B/C maiores embaixo, Start vermelho. */
+  .skin-megadrive {
+    background: linear-gradient(180deg, #26272e, #101116 65%, #08090c);
+    border-color: #34353e; border-radius: 64px;
+    box-shadow: inset 0 2px 0 #ffffff2a, 0 14px 34px #000a;
+  }
+  .skin-megadrive::before {
+    content: ''; position: absolute; left: 14%; right: 14%; top: 8px; height: 3px;
+    border-radius: 2px; background: linear-gradient(90deg, transparent, #c8102e, transparent);
+  }
+  .skin-megadrive .emu-pad-buttons { width: 152px; }
+  .skin-megadrive .emu-pad-btn {
+    background: radial-gradient(circle at 38% 30%, #3d3f48, #14151a 74%);
+    border-color: #000; color: #f2f2f5;
+    box-shadow: 0 5px 10px #000b, inset 0 -4px 7px #000, inset 0 1px 0 #ffffff33;
+  }
+  .skin-megadrive .btn-x, .skin-megadrive .btn-y, .skin-megadrive .btn-z {
+    width: 42px; height: 42px; font-size: 14px;
+    background: radial-gradient(circle at 38% 30%, #55575f, #26272e 74%);
+  }
+  .skin-megadrive .pos-top-left { left: 6px; top: 14px; }
+  .skin-megadrive .pos-top { left: 56px; top: 10px; }
+  .skin-megadrive .pos-top-right { right: 6px; top: 14px; }
+  .skin-megadrive .pos-bottom-left { left: 2px; bottom: 6px; width: 50px; height: 50px; }
+  .skin-megadrive .pos-bottom { left: 54px; bottom: 2px; width: 50px; height: 50px; }
+  .skin-megadrive .pos-bottom-right { right: 2px; bottom: 6px; width: 50px; height: 50px; }
+  .skin-megadrive .btn-start {
+    background: linear-gradient(180deg, #e0344a, #a30d24); color: #fff; border-color: #6d0817;
+  }
+  .skin-megadrive .btn-mode {
+    background: linear-gradient(180deg, #33343c, #1a1b20); color: #cfcfd6; border-color: #000;
+  }
+  .skin-megadrive .emu-pad-stick {
+    background: radial-gradient(circle, #1d1e24 0 56%, #101116 78%, #26272e);
+    border-color: #34353e; box-shadow: inset 0 4px 12px #000c;
+  }
+  .skin-megadrive .emu-pad-knob { background: linear-gradient(160deg, #4a4c56, #26272e); }
+
+  /* PS1 DualShock: corpo cinza claro com pegadas, símbolos coloridos
+     em botões cinza escuros, L1/L2/R1/R2 cinza. */
+  .skin-psx {
+    background: linear-gradient(180deg, #d4d4d8, #b8b8be 70%, #a2a2a9);
+    border-color: #8c8c95; border-radius: 34px 34px 58px 58px;
+    box-shadow: inset 0 2px 0 #ffffffcc, inset 0 -8px 16px #0003, 0 14px 34px #000a;
+  }
+  .skin-psx .emu-pad-btn {
+    background: radial-gradient(circle at 38% 30%, #62636b, #38393f 74%);
+    border-color: #26272c; font-size: 21px;
+    box-shadow: 0 5px 10px #0007, inset 0 -4px 7px #0008;
+  }
+  .skin-psx .btn-triangulo { color: #35c37d; }
+  .skin-psx .btn-circulo { color: #e5566b; }
+  .skin-psx .btn-xis { color: #7d9be8; }
+  .skin-psx .btn-quadrado { color: #e08fc0; }
+  .skin-psx .emu-pad-shoulder {
+    background: linear-gradient(180deg, #c9c9cf, #a2a2a9); color: #3c3c44;
+    border-color: #8c8c95; border-radius: 10px;
+  }
+  .skin-psx .btn-l2, .skin-psx .btn-r2 { min-height: 36px; font-size: 13px; }
+  .skin-psx .emu-pad-pill {
+    background: linear-gradient(180deg, #bdbdc3, #9a9aa2); color: #33333b;
+    border-color: #83838c; min-width: 56px; min-height: 30px; font-size: 11.5px;
+  }
+  .skin-psx .emu-pad-stick {
+    background: radial-gradient(circle, #bcbcc2 0 58%, #a2a2a9 80%, #8c8c95);
+    border-color: #83838c; box-shadow: inset 0 3px 10px #0005;
+  }
+  .skin-psx .emu-pad-knob { background: linear-gradient(160deg, #6a6b73, #45464d); }
+
+  /* N64: corpo cinza, Start redondo vermelho, A azul grande,
+     B verde, botões C amarelos, stick cinza no centro-esquerda. */
+  .skin-n64 {
+    background: linear-gradient(180deg, #c9ccd2, #a9adb6 70%, #92969f);
+    border-color: #7d818a; border-radius: 44px 44px 64px 64px;
+    box-shadow: inset 0 2px 0 #ffffffcc, inset 0 -8px 16px #0003, 0 14px 34px #000a;
+  }
+  .skin-n64 .emu-pad-buttons { width: 152px; height: 152px; }
+  .skin-n64 .emu-pad-btn { border-color: #00000040; color: #fff; }
+  .skin-n64 .btn-c-cima, .skin-n64 .btn-c-esquerda,
+  .skin-n64 .btn-c-direita, .skin-n64 .btn-c-baixo {
+    width: 42px; height: 42px; font-size: 13px; color: #5c4703;
+    background: radial-gradient(circle at 38% 30%, #ffe27a, #eab607 74%);
+    box-shadow: 0 4px 8px #0006, inset 0 -3px 6px #0005;
+  }
+  .skin-n64 .pos-top { left: 55px; top: 0; }
+  .skin-n64 .pos-left { left: 16px; top: 38px; }
+  .skin-n64 .pos-right { right: 16px; top: 38px; }
+  .skin-n64 .pos-bottom { left: 55px; top: 76px; bottom: auto; }
+  .skin-n64 .btn-b {
+    width: 48px; height: 48px; left: 2px; bottom: 0;
+    background: radial-gradient(circle at 38% 30%, #4cc47c, #1e7a44 74%);
+    box-shadow: 0 5px 10px #0007, inset 0 -4px 7px #0006;
+  }
+  .skin-n64 .btn-a {
+    width: 58px; height: 58px; right: 0; bottom: 0; font-size: 19px;
+    background: radial-gradient(circle at 38% 30%, #4a74d6, #22448f 74%);
+    box-shadow: 0 5px 10px #0007, inset 0 -4px 7px #0006;
+  }
+  .skin-n64 .btn-start {
+    min-width: 54px; width: 54px; height: 54px; min-height: 54px; border-radius: 50%;
+    padding: 0; font-size: 11px; color: #fff; border-color: #7d0a18;
+    background: radial-gradient(circle at 38% 30%, #f0566b, #b80f27 74%);
+    box-shadow: 0 5px 10px #0007, inset 0 -4px 7px #0006;
+  }
+  .skin-n64 .emu-pad-shoulder {
+    background: linear-gradient(180deg, #c2c5cc, #9a9ea7); color: #33363d;
+    border-color: #7d818a; border-radius: 14px 14px 8px 8px;
+  }
+  .skin-n64 .btn-z { background: linear-gradient(180deg, #55585f, #33363d); color: #fff; }
+  .skin-n64 .emu-pad-stick {
+    border-radius: 26px;
+    background: radial-gradient(circle, #b4b8c0 0 52%, #9a9ea7 76%, #83878f);
+    border-color: #7d818a; box-shadow: inset 0 4px 12px #0006;
+  }
+  .skin-n64 .emu-pad-knob {
+    width: 58px; height: 58px; margin: -29px;
+    background: radial-gradient(circle at 50% 42%, #8b8f98, #5c5f67 72%, #43464d);
+    box-shadow: 0 7px 14px #0008, inset 0 3px 7px #ffffff55, inset 0 -5px 9px #0007;
+  }
+
+  /* GBA: corpo índigo largo, L/R índigo, A/B cinza claro na diagonal. */
+  .skin-gba {
+    background: linear-gradient(180deg, #5d4fc4, #40348f 70%, #322873);
+    border-color: #2a2163; border-radius: 30px;
+    box-shadow: inset 0 2px 0 #ffffff44, inset 0 -8px 16px #0006, 0 14px 34px #000a;
+  }
+  .skin-gba .emu-pad-btn {
+    background: radial-gradient(circle at 38% 30%, #e6e6ee, #b9b9c9 74%);
+    border-color: #2a2163; color: #322873;
+    box-shadow: 0 5px 10px #0008, inset 0 -4px 7px #0005;
+  }
+  .skin-gba .pos-left { left: 18px; top: 58px; }
+  .skin-gba .pos-right { right: 14px; top: 28px; }
+  .skin-gba .emu-pad-shoulder {
+    background: linear-gradient(180deg, #6d5ed6, #463a9e); color: #fff;
+    border-color: #2a2163; border-radius: 18px 18px 8px 8px;
+  }
+  .skin-gba .emu-pad-pill {
+    background: linear-gradient(180deg, #8f8fa3, #6d6d82); color: #1d1d2b;
+    border-color: #2a2163; transform: rotate(-20deg); min-width: 56px;
+  }
+  .skin-gba .emu-pad-stick {
+    background: radial-gradient(circle, #4c3fae 0 58%, #3a2f86 80%, #2a2163);
+    border-color: #2a2163; box-shadow: inset 0 3px 10px #0008;
+  }
+  .skin-gba .emu-pad-knob { background: linear-gradient(160deg, #3a3570, #211d4a); }
+
+  /* Game Boy: corpo cinza claro, canto inferior direito bem curvo,
+     A/B magenta na diagonal, LED vermelho. */
+  .skin-gb {
+    background: linear-gradient(180deg, #dcdcd4, #c2c2b8 70%, #abab9f);
+    border-color: #8f8f83; border-radius: 20px 20px 72px 20px;
+    box-shadow: inset 0 2px 0 #ffffffcc, inset 0 -8px 16px #0003, 0 14px 34px #000a;
+  }
+  .skin-gb::before {
+    content: ''; position: absolute; left: 16px; top: 12px; width: 9px; height: 9px;
+    border-radius: 50%; background: radial-gradient(circle at 40% 35%, #ff8a8a, #c8102e 75%);
+    box-shadow: 0 0 8px #c8102e99;
+  }
+  .skin-gb .emu-pad-btn {
+    background: radial-gradient(circle at 38% 30%, #c94f7c, #8e0f3c 74%);
+    border-color: #5c0826; color: #fff;
+    box-shadow: 0 5px 10px #0007, inset 0 -4px 7px #0007;
+  }
+  .skin-gb .pos-left { left: 18px; top: 58px; }
+  .skin-gb .pos-right { right: 14px; top: 28px; }
+  .skin-gb .emu-pad-pill {
+    background: linear-gradient(180deg, #9a9a92, #7c7c74); color: #26261f;
+    border-color: #6d6d63; transform: rotate(-24deg); min-width: 56px;
+  }
+  .skin-gb .emu-pad-stick {
+    background: radial-gradient(circle, #c9c9bf 0 58%, #b0b0a4 80%, #98988c);
+    border-color: #8f8f83; box-shadow: inset 0 3px 10px #0005;
+  }
+  .skin-gb .emu-pad-knob { background: linear-gradient(160deg, #3d3d38, #1c1c18); }
+
+  /* NES: retângulo cinza, faixa preta, A/B vermelhos, listras vermelhas. */
+  .skin-nes {
+    background: linear-gradient(180deg, #d2d2d2, #bdbdbd 70%, #a8a8a8);
+    border-color: #838383; border-radius: 12px;
+    box-shadow: inset 0 2px 0 #ffffffcc, inset 0 -8px 16px #0003, 0 14px 34px #000a;
+  }
+  .skin-nes::before {
+    content: ''; position: absolute; left: 0; right: 0; top: 34px; height: 54px;
+    background: linear-gradient(180deg, #26262a, #141417);
+    border-top: 3px solid #c8102e; border-bottom: 3px solid #c8102e;
+  }
+  .skin-nes .emu-pad-btn {
+    background: radial-gradient(circle at 38% 30%, #f0566b, #b80f27 74%);
+    border-color: #7d0a18; color: #fff;
+    box-shadow: 0 5px 10px #0007, inset 0 -4px 7px #0006, 0 0 0 5px #d9d9d9;
+  }
+  .skin-nes .pos-left { left: 8px; top: 62px; }
+  .skin-nes .pos-right { right: 8px; top: 62px; }
+  .skin-nes .emu-pad-pill {
+    background: linear-gradient(180deg, #a8a8a8, #838383); color: #26262a;
+    border-color: #6d6d6d; min-width: 58px;
+  }
+  .skin-nes .emu-pad-stick {
+    border-radius: 14px;
+    background: radial-gradient(circle, #c2c2c2 0 58%, #a8a8a8 80%, #8f8f8f);
+    border-color: #838383; box-shadow: inset 0 3px 10px #0005;
+  }
+  .skin-nes .emu-pad-knob { background: linear-gradient(160deg, #333338, #101013); }
+
+  /* Master System: corpo preto, faixa vermelha, botões 1/2 pretos. */
+  .skin-mastersystem {
+    background: linear-gradient(180deg, #26262c, #101014 70%, #08080a);
+    border-color: #34343c; border-radius: 16px;
+    box-shadow: inset 0 2px 0 #ffffff26, 0 14px 34px #000a;
+  }
+  .skin-mastersystem::before {
+    content: ''; position: absolute; left: 0; right: 0; top: 10px; height: 4px;
+    background: linear-gradient(90deg, transparent, #c8102e 18%, #c8102e 82%, transparent);
+  }
+  .skin-mastersystem .emu-pad-btn {
+    background: radial-gradient(circle at 38% 30%, #3d3d46, #141419 74%);
+    border-color: #000; color: #f2f2f5;
+    box-shadow: 0 5px 10px #000b, inset 0 -4px 7px #000, 0 0 0 4px #26262c;
+  }
+  .skin-mastersystem .pos-left { left: 8px; top: 44px; }
+  .skin-mastersystem .pos-right { right: 8px; top: 44px; }
+  .skin-mastersystem .emu-pad-pill {
+    background: linear-gradient(180deg, #33333c, #1a1a20); color: #f2f2f5; border-color: #000;
+  }
+  .skin-mastersystem .emu-pad-stick {
+    border-radius: 16px;
+    background: radial-gradient(circle, #1d1d23 0 58%, #101014 80%, #26262c);
+    border-color: #34343c; box-shadow: inset 0 4px 12px #000c;
+  }
+  .skin-mastersystem .emu-pad-knob { background: linear-gradient(160deg, #4a4a54, #26262c); }
+
+  /* Arcade: painel preto, manche bola vermelha, botões coloridos
+     côncavos com aro, Ficha dourada. */
+  .skin-arcade {
+    background: linear-gradient(180deg, #1d1d24, #0c0c10 70%, #060608);
+    border-color: #34343e; border-radius: 20px;
+    box-shadow: inset 0 2px 0 #ffffff22, 0 14px 34px #000a;
+  }
+  .skin-arcade .emu-pad-buttons { width: 152px; }
+  .skin-arcade .emu-pad-btn {
+    border-color: #000; color: #fff;
+    box-shadow: inset 0 5px 10px #0009, 0 4px 8px #000b, 0 0 0 5px #26262e;
+  }
+  .skin-arcade .btn-a { background: radial-gradient(circle at 50% 42%, #f0566b, #b80f27 76%); }
+  .skin-arcade .btn-b { background: radial-gradient(circle at 50% 42%, #ffd94d, #d99a06 76%); color: #4a3203; }
+  .skin-arcade .btn-c { background: radial-gradient(circle at 50% 42%, #4cc47c, #1e7a44 76%); }
+  .skin-arcade .btn-d { background: radial-gradient(circle at 50% 42%, #5b8ae8, #22448f 76%); }
+  .skin-arcade .pos-bottom-left { left: 2px; bottom: 10px; }
+  .skin-arcade .pos-bottom { left: 53px; bottom: 4px; }
+  .skin-arcade .pos-bottom-right { right: 2px; bottom: 10px; }
+  .skin-arcade .pos-top { left: 53px; top: 8px; }
+  .skin-arcade .btn-ficha {
+    background: linear-gradient(180deg, #f0d79c, #c9a24d); color: #3a2a05; border-color: #8a6420;
+  }
+  .skin-arcade .btn-start {
+    background: linear-gradient(180deg, #f2f2f5, #c9c9d2); color: #1a1a20; border-color: #83838c;
+  }
+  .skin-arcade .emu-pad-stick {
+    background: radial-gradient(circle, #26262e 0 34%, #141419 62%, #26262e 96%);
+    border-color: #34343e; box-shadow: inset 0 4px 14px #000e;
+  }
+  .skin-arcade .emu-pad-knob {
+    width: 62px; height: 62px; margin: -31px;
+    background: radial-gradient(circle at 34% 28%, #ffb3ba, #d81f38 52%, #7d0a18);
+    box-shadow: 0 8px 16px #000b, inset 0 -6px 10px #0007;
+  }
+
+  /* Distribuição em 360-430px (dan, 2026-12-21): o conjunto escala
+     proporcional em tela estreita — mesmo desenho, sem apertar/cortar. */
+  @media (max-width: 412px) {
+    .emu-pad-main { zoom: .93; }
+  }
+  @media (max-width: 380px) {
+    .emu-pad-main { zoom: .86; }
+    .emu-mobile-pad { padding: 12px; }
+  }
 }
