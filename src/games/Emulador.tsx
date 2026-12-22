@@ -9,7 +9,8 @@ import {
   CONTROL_ACTIONS, autoCoverFor, buildEmulatorHtml, checkBiosFile, checkRomFile, coreForFile,
   displayNameOf, extensionsLabel, favoriteKeyForLibrary, favoriteKeyForLocal, formatBytes,
   EMULATOR_COMMAND_MESSAGE, gameIdFor, gamepadButtonName, libraryFolder, matchesSearch, mergeArcadeBlobs, mobilePadFor, padButtonClass, padSkinFor, parentSetFor, pickAutoBios,
-  probableFailureReasons,
+  defaultQualityFor, probableFailureReasons,
+  type EmulatorQuality,
   sanitizeFavorites, systemById, toggleFavorite,
   type EmulatorSystemId, type LibraryKind,
 } from './emuladorConfig';
@@ -71,7 +72,6 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
   const [loadingFile, setLoadingFile] = useState('');
   const [downloadPct, setDownloadPct] = useState<number | null>(null);
   const [libraryRetry, setLibraryRetry] = useState(0);
-  const [coverUrls, setCoverUrls] = useState<Record<string, string>>({});
   const [panel, setPanel] = useState<Panel>(null);
   const [view, setView] = useState<View>('carrossel');
   const [query, setQuery] = useState('');
@@ -93,12 +93,10 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
   };
   const coreRef = useRef(core);
   coreRef.current = core;
-  const coverUrlsRef = useRef<string[]>([]);
   const libraryRef = useRef<Library | null>(null);
   libraryRef.current = library;
 
   useEffect(() => () => {
-    coverUrlsRef.current.forEach(u => URL.revokeObjectURL(u));
     blobUrlsRef.current.forEach(u => URL.revokeObjectURL(u));
   }, []);
 
@@ -233,28 +231,22 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
     return () => { alive = false; };
   }, [isAdmin, system.id, libraryRetry]);
 
-  // Capas da pasta COVERS viram blob local pro card do jogo. Biblioteca
-  // grande (centenas de ROMs): busca com concorrência limitada, sem
-  // disparar centenas de downloads de capa de uma vez.
+  // Capas: URL direta da API (cache longo no aparelho, ver worker) —
+  // nada de baixar TODAS como blob (SNES: 305 capas x 1,7 MB). O <img>
+  // lazy busca só o que aparece; aqui pré-carrega a central e vizinhas.
+  const coverUrlOf = useCallback((entry: LibraryEntry) => entry.cover
+    ? '/api/emulador/arquivo?system=' + encodeURIComponent(system.id)
+      + '&path=' + encodeURIComponent(entry.cover.path) + '&size=' + entry.cover.size
+    : null, [system.id]);
   useEffect(() => {
     if (!library) return;
-    let alive = true;
-    const withCover = library.roms.filter(r => r.cover);
-    let next = 0;
-    const worker = async () => {
-      while (alive && next < withCover.length) {
-        const romEntry = withCover[next++];
-        try {
-          const blob = await fetchLibraryFile(romEntry.cover as LibraryEntry);
-          const url = URL.createObjectURL(blob);
-          coverUrlsRef.current.push(url);
-          if (alive) setCoverUrls(prev => ({ ...prev, [romEntry.path]: url }));
-        } catch { /* capa é enfeite: sem ela o card segue sem imagem */ }
-      }
-    };
-    void Promise.all(Array.from({ length: Math.min(6, withCover.length) }, worker));
-    return () => { alive = false; };
-  }, [library, fetchLibraryFile]);
+    const roms = library.roms;
+    const sel = Math.min(selected, Math.max(roms.length - 1, 0));
+    for (let i = Math.max(0, sel - 2); i <= Math.min(roms.length - 1, sel + 2); i++) {
+      const url = coverUrlOf(roms[i]);
+      if (url) { const img = new Image(); img.src = url; }
+    }
+  }, [library, selected, coverUrlOf]);
 
   // File com nome exato (a BIOS precisa chegar ao core como "neogeo.zip",
   // "scph5501.bin"... — blob sem nome não é reconhecido).
@@ -384,6 +376,27 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
     if (fileRef.current) fileRef.current.value = '';
   };
   const [paused, setPaused] = useState(false);
+  // Qualidade: N64/PS1 nascem Leve; escolha fica neste aparelho por sistema.
+  // Trocar recarrega o jogo (opção de core só vale na abertura).
+  const [quality, setQuality] = useState<EmulatorQuality>(() => {
+    const saved = loadJson('arena-emulador-qualidade-' + system.id);
+    return saved === 'leve' || saved === 'normal' ? saved : defaultQualityFor(system.id);
+  });
+  const changeQuality = (q: EmulatorQuality) => {
+    if (q === quality) return;
+    setQuality(q);
+    saveJson('arena-emulador-qualidade-' + system.id, q);
+    setPaused(false); setStarted(false); setSession(v => v + 1);
+  };
+  const qualityMenu = (
+    <span className="emu-quality" role="group" aria-label="Qualidade">
+      <span>Qualidade</span>
+      <button type="button" className={quality === 'leve' ? 'active' : ''} aria-pressed={quality === 'leve'}
+        onClick={() => changeQuality('leve')}>Leve</button>
+      <button type="button" className={quality === 'normal' ? 'active' : ''} aria-pressed={quality === 'normal'}
+        onClick={() => changeQuality('normal')}>Normal</button>
+    </span>
+  );
   const [knob, setKnob] = useState({ x: 0, y: 0 });
   const [pressedSlots, setPressedSlots] = useState<Set<number>>(new Set());
   const stickDirsRef = useRef<Set<number>>(new Set());
@@ -469,8 +482,11 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
   // Capa real de COVERS vence; sem ela, capa automática procedural:
   // cor/padrão próprios do jogo sobre preto/dourado da casa.
   const coverOf = (entry: LibraryEntry, big = false) => {
-    if (coverUrls[entry.path]) {
-      return <img src={coverUrls[entry.path]} alt={`Capa de ${displayNameOf(entry.name)}`} draggable={false} />;
+    const coverUrl = coverUrlOf(entry);
+    if (coverUrl) {
+      return <img src={coverUrl} alt={`Capa de ${displayNameOf(entry.name)}`} draggable={false}
+        loading={big ? 'eager' : 'lazy'} decoding="async"
+        fetchPriority={big ? 'high' : 'low'} />;
     }
     const cover = autoCoverFor(system, entry.name);
     return (
@@ -922,6 +938,7 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
                   <button type="button" onClick={() => sendCommand('carregar')}>Carregar estado</button>
                   <button type="button" onClick={fullscreen}>Tela cheia</button>
                 </div>
+                <div className="emu-mobile-quality">{qualityMenu}</div>
               </div>
               <div className="emulador-169" ref={stageRef}>
                 {loadError ? (
@@ -937,7 +954,7 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
                   </div>
                 ) : (
                   <iframe
-                    key={session + ':' + core + ':' + rom.fileName + ':' + rom.size + ':' + (bios?.name ?? '') + ':' + (parent?.name ?? '')}
+                    key={session + ':' + quality + ':' + core + ':' + rom.fileName + ':' + rom.size + ':' + (bios?.name ?? '') + ':' + (parent?.name ?? '')}
                     ref={frameRef}
                     className="emulador-frame"
                     title={`${system.name} — ${rom.name}`}
@@ -946,6 +963,7 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
                       gameUrl: rom.url,
                       gameId: gameIdFor(rom.name, rom.size, system.id),
                       core,
+                      quality,
                       systemId: system.id,
                       bios: bios && !mergedArcade ? { name: bios.name, url: bios.url } : undefined,
                       parent: parent && !mergedArcade ? { name: parent.name, url: parent.url } : undefined,
@@ -995,7 +1013,7 @@ export default function Emulador({ onBack, isAdmin = false, systemId = 'arcade' 
                 </div>
               )}
               <p className="emulador-note">
-                {displayNameOf(rom.fileName)} · {coreLabel}{bios ? ` · BIOS ${bios.name}${bios.auto ? ' (automática)' : ''}` : ''}{parent ? ` · pai ${parent.name} (automática)` : ''}
+                {displayNameOf(rom.fileName)} · {coreLabel}{bios ? ` · BIOS ${bios.name}${bios.auto ? ' (automática)' : ''}` : ''}{parent ? ` · pai ${parent.name} (automática)` : ''} {qualityMenu}
               </p>
             </div>
           )}

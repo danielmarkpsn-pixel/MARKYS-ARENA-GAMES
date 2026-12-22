@@ -895,13 +895,68 @@ function validBlobUrl(url: string): boolean {
   return typeof url === 'string' && url.startsWith('blob:') && !/["'<>\s]/.test(url);
 }
 
-export function coreDefaultOptions(core: string): Record<string, string> | null {
-  if (core !== 'mame2003_plus') return null;
-  return {
-    'mame2003-plus_skip_disclaimer': 'enabled',
-    'mame2003-plus_skip_warnings': 'enabled',
-    'mame2003-plus_display_setup': 'disabled',
-  };
+// Qualidade do player (menu Qualidade, celular e PC): 'leve' corta o
+// que mais pesa no navegador; 'normal' é o visual cheio. N64 e PS1
+// nascem em 'leve' (são os que engasgam); os demais, 'normal'.
+// N64 (mupen64plus_next/GLideN64): resolução interna é o maior custo
+// (320x240 = nativo), MSAA/FXAA/filtro de textura fora, RSP HLE (LLE é
+// muito mais pesado), RDP GLideN64 (Angrylion/ParaLLEl são precisos e
+// lentos), dynarec pedido (no WebAssembly o core cai pro interpretador
+// em cache se não houver JIT — não há como forçar), FrameDuping ligado
+// (sem ele o core segura o ritmo e o FPS despenca), cópia de depth
+// desligada e blending menos preciso (efeitos podem falhar em alguns
+// jogos — é o preço do leve; Normal volta tudo).
+// PS1 (pcsx_rearmed): frameskip automático por limiar só pula quadro
+// quando o áudio ameaça falhar, dithering fora, sem thread de GPU
+// (WebAssembly sem threads aqui — ver EJS_threads abaixo).
+export type EmulatorQuality = 'leve' | 'normal';
+export function defaultQualityFor(systemId: EmulatorSystemId): EmulatorQuality {
+  return systemId === 'n64' || systemId === 'psx' ? 'leve' : 'normal';
+}
+export function coreDefaultOptions(
+  core: string,
+  quality: EmulatorQuality = 'normal',
+  systemId?: EmulatorSystemId,
+): Record<string, string> | null {
+  if (core === 'mame2003_plus') {
+    return {
+      'mame2003-plus_skip_disclaimer': 'enabled',
+      'mame2003-plus_skip_warnings': 'enabled',
+      'mame2003-plus_display_setup': 'disabled',
+    };
+  }
+  if (systemId === 'n64' || core === 'n64') {
+    const leve = quality === 'leve';
+    return {
+      'mupen64plus-cpucore': 'dynamic_recompiler',
+      'mupen64plus-rspmode': 'HLE',
+      'mupen64plus-rsp-plugin': 'hle',
+      'mupen64plus-rdp-plugin': 'gliden64',
+      'mupen64plus-aspect': '4:3',
+      'mupen64plus-43screensize': leve ? '320x240' : '640x480',
+      'mupen64plus-169screensize': leve ? '640x360' : '1280x720',
+      'mupen64plus-MultiSampling': '0',
+      'mupen64plus-FXAA': 'False',
+      'mupen64plus-txEnhancementMode': 'None',
+      'mupen64plus-txFilterMode': 'None',
+      'mupen64plus-FrameDuping': 'True',
+      'mupen64plus-EnableCopyColorToRDRAM': 'Async',
+      'mupen64plus-EnableCopyDepthToRDRAM': leve ? 'Off' : 'Software',
+      'mupen64plus-EnableLegacyBlending': leve ? 'True' : 'False',
+      'mupen64plus-ThreadedRenderer': leve ? 'True' : 'False',
+    };
+  }
+  if (systemId === 'psx' || core === 'psx') {
+    const leve = quality === 'leve';
+    return {
+      'pcsx_rearmed_frameskip_type': leve ? 'auto_threshold' : 'disabled',
+      'pcsx_rearmed_frameskip_threshold': '33',
+      'pcsx_rearmed_dithering': leve ? 'disabled' : 'enabled',
+      'pcsx_rearmed_gpu_thread_rendering': 'disabled',
+      'pcsx_rearmed_duping_enable': 'enabled',
+    };
+  }
+  return null;
 }
 
 export function buildEmulatorHtml(opts: {
@@ -912,6 +967,7 @@ export function buildEmulatorHtml(opts: {
   systemId?: EmulatorSystemId;
   bios?: { name: string; url: string };
   parent?: { name: string; url: string };
+  quality?: EmulatorQuality;
 }): string {
   const system = systemById(opts.systemId ?? 'arcade');
   if (!validLocalFileName(opts.gameFileName) || !validBlobUrl(opts.gameUrl)) {
@@ -932,7 +988,7 @@ export function buildEmulatorHtml(opts: {
   const external: Record<string, string> = {};
   if (opts.bios) external['/' + opts.bios.name] = opts.bios.url;
   if (opts.parent) external['/' + opts.parent.name] = opts.parent.url;
-  const defaultOptions = coreDefaultOptions(opts.core);
+  const defaultOptions = coreDefaultOptions(opts.core, opts.quality ?? defaultQualityFor(system.id), system.id);
   return [
     '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width, initial-scale=1">',

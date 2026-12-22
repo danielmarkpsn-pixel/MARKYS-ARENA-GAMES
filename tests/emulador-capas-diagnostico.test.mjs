@@ -22,7 +22,7 @@ test('capa automática: determinística, título limpo, jogos diferentes diferem
 
 test('capa real de COVERS vence; automática entra carrossel/grade/lista', () => {
   const src = readFileSync(new URL('../src/games/Emulador.tsx', import.meta.url), 'utf8');
-  assert.match(src, /if \(coverUrls\[entry\.path\]\)/);
+  assert.match(src, /const coverUrl = coverUrlOf\(entry\)/);
   assert.match(src, /emu-auto-cover pattern-/);
   assert.equal((src.match(/coverOf\(entry/g) ?? []).length >= 3, true);
 });
